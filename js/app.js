@@ -13,7 +13,7 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow } from './modules/sync.js';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, isCsvFile } from './modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile } from './modules/dataio.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { summarizeDataQuality, isPlausibleHumidity, isPlausibleTemperature } from './modules/data-quality.js';
@@ -635,8 +635,11 @@ $('fx').onchange=async e=>{
   const headerIndex=findVmiHeaderRowIndex(rows);
   if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
   const columnMapping=getColumnMapping(rows[headerIndex]);
-  const recs=[];for(let i=headerIndex+1;i<rows.length;i++){const r=recFrom(rows[i],spreadsheet,columnMapping);if(r)recs.push(r)}
-  await ingest(recs,'Import');
+  const imported=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping);
+  await ingest(imported.records,'Import');
+  const details=`Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) exploitable(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure.`;
+  $('importInfo').textContent+=` ${details}`;
+  log(details);
  }catch(err){showError('Import impossible : '+err.message)}
  input.value='';
 };
