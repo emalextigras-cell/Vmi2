@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,11 +30,22 @@ test('APP_SHELL contient tous les fichiers JavaScript de js/ et aucun outil de v
     .sort();
   const sourceFiles = await listJavaScriptFiles(fileURLToPath(new URL('../js/', import.meta.url)));
   assert.deepEqual(cachedFiles, sourceFiles, 'APP_SHELL doit correspondre exactement aux fichiers JavaScript de js/');
+  assert.ok(declaration.includes("'./vendor/xlsx.full.min.js'"), 'La bibliothèque Excel locale doit être disponible hors ligne');
   assert.ok(!declaration.includes('./tests/'), 'Les pages de test ne doivent pas être dans le cache de production');
   const versionLine = core.split('\n').find(line => line.startsWith('export const APP_VERSION = '));
   const appVersion = versionLine?.split("'")[1];
   assert.ok(appVersion, 'APP_VERSION introuvable dans core.js');
   assert.ok(serviceWorker.includes(`const CACHE_NAME = 'vmi-test-v${appVersion}-cache-`), 'Le cache du service worker doit utiliser la même version applicative');
+});
+
+test('SheetJS est chargé depuis le bundle local avec une empreinte SRI', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const bundle = await readFile(new URL('../vendor/xlsx.full.min.js', import.meta.url), 'utf8');
+  const core = await readFile(new URL('../js/modules/core.js', import.meta.url), 'utf8');
+  const integrity = createHash('sha384').update(bundle).digest('base64');
+  assert.ok(app.includes(`url:'./vendor/xlsx.full.min.js',integrity:'sha384-${integrity}'`));
+  assert.match(bundle, /^\/\*! xlsx\.js \(C\) 2013-present SheetJS/);
+  assert.match(core, /APP_VERSION = '15'/);
 });
 
 

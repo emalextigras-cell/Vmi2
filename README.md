@@ -26,7 +26,8 @@ L'application fonctionne dans le navigateur. Les analyses sont réalisées local
 
 - **Connexion Bluetooth LE** à la VMI : lecture de l'état, des capteurs et téléchargement de l'historique.
 - **Historique et supervision instantanée** : consultation de l'historique et affichage des mesures reçues pendant une connexion Bluetooth. Les mesures instantanées ne sont plus enregistrées périodiquement dans un historique séparé.
-- **Import VMI+** : CSV lu par le parseur natif ; XLS et XLSX lus avec SheetJS. Le premier import Excel nécessite une connexion internet pour charger la bibliothèque depuis un CDN.
+- **Import VMI+** : CSV lu par le parseur natif ; XLS et XLSX lus avec SheetJS, fourni localement pour rester disponible hors ligne.
+- Le bundle SheetJS Community Edition 0.20.3 est distribué sous Apache-2.0 ; sa licence accompagne le fichier dans `vendor/`.
 - **Graphiques et qualité des données** : visualisation, contrôle des valeurs et de la couverture temporelle.
 - **Analyses hygrométriques** : humidité absolue, point de rosée calculé, évolution dans le temps et comparaison entre salon et air entrant.
 - **Comparaisons de fonctionnement** : profils descriptifs par mode manuel déclaré et comparaison de périodes lorsque les données sont suffisantes.

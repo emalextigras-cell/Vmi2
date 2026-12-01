@@ -1,4 +1,6 @@
 ## [Non publié]
+- L’import XLS/XLSX utilise désormais le bundle local SheetJS Community Edition 0.20.3, précaché par la PWA pour rester disponible hors ligne ; l’empreinte SRI est vérifiée par un test.
+- Version applicative portée à 15 et cache du service worker renouvelé pour distribuer le nouveau bundle.
 - L’import CSV/Excel détaille les lignes exploitables, vides, à date invalide et sans mesure, sans modifier les règles de conservation.
 - L’export CSV analytique ajoute la date brute VMI+ et un indicateur explicite de date reconstruite, en conservant les colonnes précédentes.
 - Les relevés dont la date brute est ancienne restent archivés, mais sont écartés des graphiques, diagnostics, exports analytiques, profils, repères et signatures de synchronisation.
