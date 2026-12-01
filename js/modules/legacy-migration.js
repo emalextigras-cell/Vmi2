@@ -48,3 +48,17 @@ export const fromOldRow = row => {
     hol: null
   };
 };
+
+/** Lit l'historique de secours sans confondre une erreur d'accès avec une base vide.
+ * @param {{getItem:(key:string)=>string|null}|null} [storage] Stockage à lire, ou localStorage global.
+ * @returns {{status:'read',rows:unknown[]}|{status:'unavailable',error:unknown}} Résultat de lecture.
+ */
+export function readLegacyLocalStorageHistory(storage) {
+  try {
+    const source = storage ?? globalThis.localStorage;
+    const parsed = JSON.parse(source.getItem('vmi_hist') || '[]');
+    return { status: 'read', rows: Array.isArray(parsed) ? parsed : [] };
+  } catch (error) {
+    return { status: 'unavailable', error };
+  }
+}

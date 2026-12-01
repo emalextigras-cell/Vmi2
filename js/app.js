@@ -5,7 +5,7 @@ import { createBackupSnapshot, mergeBackupData } from './modules/backup.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
 import { requestPersistentStorage } from './modules/storage-persistence.js';
-import { fromOldRow } from './modules/legacy-migration.js';
+import { fromOldRow, readLegacyLocalStorageHistory } from './modules/legacy-migration.js';
 import { median, analyzeSpeedLevels, analyzeSpeedTimeContext, analyzeHygrometricPeriods, summarizeDailyTrends, analyzeHourlyPatterns, detectRapidChanges, compareOperatingPeriods, buildHygrometricDiagnosis } from './modules/analysis.js';
 import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
@@ -172,15 +172,22 @@ async function init(){
   if(old.status==='unavailable'){
    $('importInfo').textContent='Migration de l’ancien historique en attente : le navigateur ne permet pas de vérifier l’ancienne base. Les données actuelles sont conservées ; réessaie avec Chrome à jour ou importe une sauvegarde.';
   }else{
+   migrationCompleted=true;
    let oldHist=[];
    if(old.status==='read'){
     if(Array.isArray(old.hist))oldHist=old.hist.map(fromOldRow).filter(Boolean);
    }
-   if(!oldHist.length){try{const x=JSON.parse(localStorage.getItem('vmi_hist')||'[]');if(Array.isArray(x))oldHist=x.map(fromOldRow).filter(Boolean)}catch(e){const message='Récupération de l’ancien historique local impossible : '+(e?.message||e);log(message);recordError(message)}}
+   if(!oldHist.length){
+    const fallback=readLegacyLocalStorageHistory();
+    if(fallback.status==='read')oldHist=fallback.rows.map(fromOldRow).filter(Boolean);
+    else{
+     const message='Récupération de l’ancien historique local impossible : '+String(fallback.error);
+     log(message);recordError(message);migrationCompleted=false;
+    }
+   }
    // Fusion par horodatage : une nouvelle tentative ne remplace jamais un historique
    // plus récent déjà enregistré dans la base de préversion.
    hist=mergeImportedHistory(hist,oldHist);
-   migrationCompleted=true;
   }
  }
  hist.sort((a,b)=>(Number.isFinite(a?.t)?a.t:Infinity)-(Number.isFinite(b?.t)?b.t:Infinity));
