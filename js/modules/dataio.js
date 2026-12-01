@@ -196,6 +196,30 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
   return Object.keys(record).some(key => !['t','rk','vit','boost','hol'].includes(key) && record[key] != null) ? record : null;
 }
 
+/** Analyse les lignes qui suivent l'en-tête d'un fichier VMI+.
+ * @param {unknown[][]} rows Lignes de données.
+ * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
+ * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
+ * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number}} Résultats et compteurs d'import.
+ */
+export function parseVmiImportRows(rows, spreadsheet = null, mapping = null) {
+  const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0 };
+  if (!Array.isArray(rows)) return result;
+  const dateColumn = mapping?.date ?? FALLBACK_COLUMN.date;
+  for (const row of rows) {
+    result.rowCount++;
+    if (!Array.isArray(row) || row.every(value => value == null || String(value).trim() === '')) {
+      result.blankRows++;
+      continue;
+    }
+    const record = recFrom(row, spreadsheet, mapping);
+    if (record) result.records.push(record);
+    else if (!parseCell(row[dateColumn], spreadsheet)) result.invalidDateRows++;
+    else result.noMeasurementRows++;
+  }
+  return result;
+}
+
 /** Convertit une date en numéro de jour civil.
  * @param {number} timestamp Horodatage en millisecondes.
  * @returns {number} Numéro de jour.
