@@ -1234,6 +1234,7 @@ function installRenderBenchmark(){
  panel.style.border='2px solid #245b43';
  panel.innerHTML='<h2>Mesure temporaire du rendu</h2><p>Mesure du temps synchrone de render(), sans Bluetooth ni commande VMI. Importe le même CSV dans les deux versions avant de lancer.</p><button type="button" id="runRenderBenchmark">Mesurer 15 rendus</button><p id="renderBenchmarkResult" role="status">En attente de l’historique.</p>';
  document.querySelector('main')?.prepend(panel);
+ /** @type {HTMLButtonElement|null} */
  const button=panel.querySelector('#runRenderBenchmark');
  const output=panel.querySelector('#renderBenchmarkResult');
  button.addEventListener('click',async()=>{
