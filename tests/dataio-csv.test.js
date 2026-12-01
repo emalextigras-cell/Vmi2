@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsvRows, getColumnMapping, recFrom, isCsvFile } from '../js/modules/dataio.js';
+import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile } from '../js/modules/dataio.js';
 import { historyToCsv } from '../js/modules/history-csv.js';
 
 test('parse les champs CSV entre guillemets contenant une virgule décimale',()=>{
@@ -33,6 +33,20 @@ test('importe un CSV VMI+ natif avec ses 124 colonnes et sans SheetJS',()=>{
 
 
 
+
+test('compte les lignes vides, dates invalides et lignes sans mesure sans perdre les relevés valides',()=>{
+ const mapping=getColumnMapping(['Date','Mode','Debit']);
+ const rows=[
+  ['10/11/2026 16:45:35','1','121'],
+  ['', '', ''],
+  ['date illisible','1','121'],
+  ['11/11/2026 16:45:35','','']
+ ];
+ const before=structuredClone(rows);
+ const result=parseVmiImportRows(rows,null,mapping);
+ assert.deepEqual(result,{records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,noMeasurementRows:1});
+ assert.deepEqual(rows,before);
+});
 
 test('reconnaît les fichiers CSV, quelle que soit la casse',()=>{
  assert.equal(isCsvFile('export.csv'),true);

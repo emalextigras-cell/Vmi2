@@ -1,4 +1,5 @@
 ## [Non publié]
+- L’import CSV/Excel détaille les lignes exploitables, vides, à date invalide et sans mesure, sans modifier les règles de conservation.
 - L’export CSV analytique ajoute la date brute VMI+ et un indicateur explicite de date reconstruite, en conservant les colonnes précédentes.
 - Les relevés dont la date brute est ancienne restent archivés, mais sont écartés des graphiques, diagnostics, exports analytiques, profils, repères et signatures de synchronisation.
 - La lecture d’IndexedDB et la restauration JSON ne filtrent plus l’archive ; les fusions conservent les lignes non éligibles au lieu de les effacer silencieusement.
