@@ -21,6 +21,18 @@ test('selectDataRange sélectionne une journée locale complète', () => {
   assert.deepEqual(result.map(row => row.t), [start + 3600000]);
 });
 
+test('selectDataRange exclut les dates brutes anciennes non corrigées sans altérer la source', () => {
+  const now = new Date(2026, 10, 15, 12).getTime();
+  const corrected = { t: now - 60_000, rk: '09/04/2018 12:00:00', fixed: true };
+  const uncorrectedWithWrongTimestamp = { t: now - 30_000, rk: '09/04/2018 12:00:00', rpm: 900 };
+  const modernRaw = { t: now - 10_000, rk: '15/11/2026 11:59:50', rpm: 700 };
+  const source = [uncorrectedWithWrongTimestamp, corrected, modernRaw];
+
+  assert.deepEqual(selectDataRange(source, { daysSetting: 0, maxTimestamp: now }), [corrected, modernRaw]);
+  assert.equal(source[0], uncorrectedWithWrongTimestamp);
+  assert.equal(source.length, 3);
+});
+
 test('selectDataRange limite la période aux derniers jours depuis le relevé le plus récent', () => {
   const end = new Date(2026, 10, 15, 12).getTime();
   const result = selectDataRange([

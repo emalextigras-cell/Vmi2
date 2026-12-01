@@ -1,3 +1,8 @@
+## [Non publié]
+- Les relevés dont la date brute est ancienne restent archivés, mais sont écartés des graphiques, diagnostics, exports analytiques, profils, repères et signatures de synchronisation.
+- La lecture d’IndexedDB et la restauration JSON ne filtrent plus l’archive ; les fusions conservent les lignes non éligibles au lieu de les effacer silencieusement.
+- Ajout de tests de non-régression sur les lignes `rk` anciennes avec horodatage moderne, les lignes corrigées et la restitution intégrale du stockage.
+
 ## Analyse des débits VMI+ par mode manuel et vitesse
 - Enrichissement de la matrice existante dans « Historique et graphiques » : chaque couple mode/vitesse affiche les débits réellement présents dans la colonne `Debit` de l’export VMI+, avec leur effectif.
 - Les valeurs multiples et les débits absents sont conservés explicitement ; aucun débit n’est déduit du code vitesse ou de la télémétrie Bluetooth.

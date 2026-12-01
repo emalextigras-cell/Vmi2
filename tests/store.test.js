@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../js/modules/store.js';
 
-function installIndexedDB({ fail = false, failRead = false } = {}) {
+function installIndexedDB({ fail = false, failRead = false, readResult } = {}) {
   const writes = [];
   const database = {
     objectStoreNames: { contains: () => true },
@@ -14,7 +14,7 @@ function installIndexedDB({ fail = false, failRead = false } = {}) {
           return {
             put(value, key) { writes.push([key, value]); },
             get() {
-              const request = { result: undefined, error: failRead ? new Error('read failed') : null };
+              const request = { result: readResult, error: failRead ? new Error('read failed') : null };
               queueMicrotask(() => {
                 if (failRead) request.onerror?.();
                 else request.onsuccess?.();
@@ -47,6 +47,20 @@ function installIndexedDB({ fail = false, failRead = false } = {}) {
     }
   };
 }
+
+test('get restitue toutes les lignes historiques sans nettoyer les archives à la lecture', async () => {
+  const archive = [
+    { t: Date.UTC(2026, 10, 15), rk: '09/04/2018 12:00:00', rpm: 900 },
+    { t: Date.UTC(2026, 10, 16), rk: '09/04/2018 12:00:00', fixed: true }
+  ];
+  const mock = installIndexedDB({ readResult: archive });
+  try {
+    const store = createStore({ databaseName: 'test', storeName: 'data' });
+    assert.strictEqual(await store.get('hist'), archive);
+  } finally {
+    mock.restore();
+  }
+});
 
 test('setMany écrit toutes les clés dans une transaction unique', async () => {
   const mock = installIndexedDB();

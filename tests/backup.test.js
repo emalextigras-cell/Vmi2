@@ -11,11 +11,22 @@ test('createBackupSnapshot conserve le format JSON v13', () => {
 
 test('mergeBackupData ajoute et enrichit sans perdre les champs existants', () => {
   const result=mergeBackupData({backup:{app:'vmi-purevent',hist:[{t:MIN_VALID,sh:99,st:null,te:16.4},{t:MIN_VALID+1,sh:52},{t:MIN_VALID-1,sh:30}]},currentHist:[{t:MIN_VALID,sh:48,st:19.2,te:null}],minValid:MIN_VALID});
-  assert.equal(result.hist.length,2);
-  assert.deepEqual(result.hist[0],{t:MIN_VALID,sh:99,st:19.2,te:16.4});
-  assert.equal(result.hist[1].sh,52);
-  assert.equal(result.addedHistory,1);
+  assert.equal(result.hist.length,3);
+  assert.deepEqual(result.hist[1],{t:MIN_VALID,sh:99,st:19.2,te:16.4});
+  assert.equal(result.hist[2].sh,52);
+  assert.equal(result.hist[0].sh,30);
+  assert.equal(result.addedHistory,2);
   assert.equal(result.enrichedHistory,1);
+});
+
+test('mergeBackupData conserve une ligne brute ancienne en archive sans la rendre exploitable', () => {
+  const raw={t:MIN_VALID+1000,rk:'09/04/2018 12:00:00',rpm:900};
+  const result=mergeBackupData({
+    backup:{app:'vmi-purevent',hist:[raw]},
+    minValid:MIN_VALID
+  });
+  assert.deepEqual(result.hist,[raw]);
+  assert.equal(result.addedHistory,1);
 });
 
 test('mergeBackupData ignore les relevés historiques futurs', () => {
