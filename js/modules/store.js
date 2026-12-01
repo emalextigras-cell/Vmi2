@@ -1,5 +1,3 @@
-import { filterRawDateHistory } from './history.js';
-
 /** Normalise les conteneurs du snapshot persistant sans valider ni transformer les relevés bruts.
  * @param {{history?:unknown,live?:unknown,meta?:unknown}} [values] Valeurs lues depuis IndexedDB.
  * @returns {import('../types/vmi-types.js').StoreSnapshot} Snapshot avec des conteneurs de premier niveau sûrs.
@@ -38,7 +36,9 @@ export function createStore({ databaseName, storeName, onError = () => {} }) {
       const database = await db();
       return await new Promise((resolve, reject) => {
         const req = database.transaction(storeName, 'readonly').objectStore(storeName).get(key);
-        req.onsuccess = () => resolve(key === 'hist' ? filterRawDateHistory(req.result) : req.result);
+        // La lecture du stockage restitue l'archive à l'identique. L'éligibilité
+        // est appliquée par les vues analytiques, jamais par la persistance.
+        req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     } catch (error) {

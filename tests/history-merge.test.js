@@ -7,10 +7,10 @@ test('mergeImportedHistory trie les relevés par date', () => {
   assert.deepEqual(result.map(row => row.t), [10, 20, 30]);
 });
 
-test('mergeImportedHistory retire les relevés futurs lors d’une reconnexion', () => {
+test('mergeImportedHistory conserve les relevés futurs archivés et rejette les entrants futurs', () => {
   const now = 1000;
   const result = mergeImportedHistory([{ t: 900 }, { t: 1100 }], [{ t: 950 }, { t: 1200 }], now);
-  assert.deepEqual(result.map(row => row.t), [900, 950]);
+  assert.deepEqual(result.map(row => row.t), [900, 950, 1100]);
 });
 
 test('mergeImportedHistory complète un relevé existant sans perdre ses champs', () => {
@@ -75,4 +75,10 @@ test('mergeImportedHistory fusionne les champs de tous les doublons locaux avant
     { t: 100, sh: 48 },
     { t: 100, st: 19.2 }
   ]);
+});
+
+test('mergeImportedHistory conserve les lignes locales brutes exclues des analyses', () => {
+  const raw = { t: Date.UTC(2026, 10, 15), rk: '09/04/2018 12:00:00', rpm: 900 };
+  const corrected = { t: Date.UTC(2026, 10, 15, 1), rk: raw.rk, fixed: true, rpm: 700 };
+  assert.deepEqual(mergeImportedHistory([raw], [corrected]), [raw, corrected]);
 });

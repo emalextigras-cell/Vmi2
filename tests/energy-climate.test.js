@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { summarizeDailyEnergyClimateContext } from '../js/modules/energy-climate.js';
 
 const HOUR=3600000;
-const day=Date.UTC(2026,0,1);
+// Les regroupements utilisent le jour civil local ; ancrer le fixture au début
+// du jour local pour que ce test reste valable quel que soit le fuseau du runner.
+const day=new Date(2026,0,1).getTime();
 const row=(hours,debit=125,extra={})=>({t:day+hours*HOUR,debit,st:20,sh:60,te:10,he:80,...extra});
 
 test('apparie une journée lorsque énergie estimée et climat ont une couverture suffisante',()=>{

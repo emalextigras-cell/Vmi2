@@ -1,5 +1,5 @@
 import { DAY, pad, localDay, shiftDay, fmt, num, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
-import { pruneHistory, mergeImportedHistory } from './modules/history.js';
+import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, mergeBackupData } from './modules/backup.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
@@ -182,15 +182,11 @@ async function init(){
    migrationCompleted=true;
   }
  }
- /* Les relevés datés d'avant 2025 ont une date fausse (horloge de la VMI) et ne peuvent pas être corrigés
-    sans leur compteur de jours : on les retire, un nouvel import ou téléchargement les rétablit avec la bonne date. */
- const bad=hist.filter(r=>!(r&&r.t>=MIN_VALID)).length;
- if(bad){hist=hist.filter(r=>r&&r.t>=MIN_VALID);$('importInfo').textContent=`${bad} anciens relevés à date invalide ont été retirés. Réimporte ton export VMI+ ou récupère l’historique : ils reviendront avec la bonne date.`}
- hist.sort((a,b)=>a.t-b.t);
+ hist.sort((a,b)=>(Number.isFinite(a?.t)?a.t:Infinity)-(Number.isFinite(b?.t)?b.t:Infinity));
  // Initialiser une seule fois la référence persistante à partir du dernier relevé daté.
  // Elle sera ensuite actualisée uniquement après une synchronisation Bluetooth complète.
  if(!meta.counterBaseline){
-  const baselineRecord=[...hist].reverse().find(record=>Number.isFinite(record.d)&&Number.isFinite(record.t));
+  const baselineRecord=filterRawDateHistory(hist,MIN_VALID).reverse().find(record=>Number.isFinite(record.d));
   if(baselineRecord){meta.counterBaseline={d:baselineRecord.d,observedAt:baselineRecord.t};await dbSet('meta',meta)}
  }
  if(migrationPending&&migrationCompleted){
@@ -262,7 +258,7 @@ function renderStateTelemetryPanel(){
   });
  }
  if(operatingProfileContainer){
-  renderOperatingProfile(operatingProfileContainer,hist,stateTelemetryRangeDays,Date.now(),selectedDate);
+  renderOperatingProfile(operatingProfileContainer,filterRawDateHistory(hist,MIN_VALID),stateTelemetryRangeDays,Date.now(),selectedDate);
  }
 }
 
@@ -450,7 +446,7 @@ $('clk').onclick=()=>setClock(false);
 async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  const future=recs.filter(record=>Number.isFinite(record.t)&&record.t>maxTimestamp);
  if(future.length)log(`${label} : dates futures reçues (${future.map(record=>record.rk+' · +'+Math.round((record.t-maxTimestamp)/1000)+' s').join(' ; ')})`);
- const {fixed,kept,futureDetails,counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate}=fixClock(recs,hist,MIN_VALID,maxTimestamp,options);
+ const {fixed,kept,futureDetails,counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate}=fixClock(recs,filterRawDateHistory(hist,MIN_VALID,maxTimestamp),MIN_VALID,maxTimestamp,options);
  if(counterReset)log(`${label} : discontinuité du compteur d détectée (${counterResetDetails.current} après ${counterResetDetails.previousMax}) ; ancien historique exclu des repères. ${referenceCount?`Nouveau recalage établi avec ${referenceCount} repère(s) entrant(s).`:'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'}`);
  else if(referenceCount)log(`${label} : repères date/compteur ${concordantCount}/${referenceCount} concordants (${concordanceRate} %).`);
  if(futureDetails.length)log(`${label} : dates futures après correction (${futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')})`);
@@ -576,9 +572,10 @@ async function startDownload(auto=false){
   if(download.on)void finishDownload(false,true,true);
  };
  showError('');dlFrames=0;
- const baselineRecords=hist.filter(r=>isHistorySyncBaseline(r)&&r.rk&&Number.isFinite(r.d));
+ const eligibleHistory=filterRawDateHistory(hist,MIN_VALID);
+ const baselineRecords=eligibleHistory.filter(r=>isHistorySyncBaseline(r)&&r.rk&&Number.isFinite(r.d));
  const baselineSigs=new Set(baselineRecords.map(sigOf));
- const knownSigs=new Set(hist.filter(r=>r.rk&&Number.isFinite(r.d)).map(sigOf));
+ const knownSigs=new Set(eligibleHistory.filter(r=>r.rk&&Number.isFinite(r.d)).map(sigOf));
  download={on:true,rows:[],buf:'',sigs:baselineSigs,knownSigs,seenSigs:new Set(),bootstrap:baselineSigs.size===0,got:false,lastPacket:Date.now(),timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
  $('dlh').disabled=true;setCommandsDisabled(true);
  $('dlp').textContent=auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
@@ -681,7 +678,7 @@ async function restoreBackup(obj){
  return {add:result.addedHistory,enriched:result.enrichedHistory};
 }
 $('expHist').onclick=()=>{
- const rows=hist.filter(r=>r.t>=MIN_VALID&&r.t<=Date.now());
+ const rows=filterRawDateHistory(hist,MIN_VALID);
  if(!rows.length){$('backupInfo').textContent='Aucun historique à exporter.';return}
  downloadText(histToCsv(rows),`vmi-historique-${localDay()}.csv`,'text/csv;charset=utf-8');
  $('backupInfo').textContent=`${rows.length} relevés exportés (séparateur « ; », virgule décimale, prêt pour Excel).`;
@@ -719,7 +716,7 @@ $('restoreFile').onchange=async e=>{
 /* La VMI ne garde que ~800 relevés : on estime sa capacité en jours d'après le rythme réel des relevés
    et on prévient avant que des relevés non téléchargés soient écrasés. */
 function renderFreshness(){
- renderHistoryFreshness({container:$('fresh'),history:hist,metadata:meta,dayMs:DAY,minValid:MIN_VALID,formatShort:fmtShort});
+ renderHistoryFreshness({container:$('fresh'),history:filterRawDateHistory(hist,MIN_VALID),metadata:meta,dayMs:DAY,minValid:MIN_VALID,formatShort:fmtShort});
 }
 setInterval(renderFreshness,60000);
 
@@ -730,7 +727,7 @@ function buildDiagnostic(){
  L.push(`VMI Purevent – diagnostic – version ${APP_VERSION} – ${new Date().toLocaleString('fr-FR')}`);
  L.push('Navigateur : '+navigator.userAgent);
  L.push(`Bluetooth : ${bluetoothService?.isAvailable()?'disponible':'indisponible'} · connecté : ${connected()?'oui':'non'} · service worker : ${'serviceWorker' in navigator?(navigator.serviceWorker.controller?'actif':'non actif'):'absent'} · SheetJS : ${window.XLSX?'chargé':'non chargé'}`);
- const valid=hist.filter(r=>r.t>=MIN_VALID&&r.t<=Date.now());
+ const valid=filterRawDateHistory(hist,MIN_VALID);
  L.push(`Historique : ${hist.length} relevés dont ${valid.length} valides`);
  if(valid.length){
   const ts=valid.map(r=>r.t);
@@ -1079,7 +1076,7 @@ function render(){
  dashboardAnalysis.textContent=dashboardDiagnosis.status==='analysis-available'?'Des constats hygrométriques peuvent être établis à partir de l’historique.':'Historique encore insuffisant pour établir un diagnostic fiable.';
   const rangeLabel=selectedDate?'jour '+selectedDate:(daysSetting?daysSetting+' derniers jours':'toute la période');
  $('historyStatus').textContent=`Graphiques : ${data.length} relevés · historique importé / VMI · ${rangeLabel}.`;
- const lastRpm=[...hist].reverse().find(r=>Number.isFinite(r.rpm));
+ const lastRpm=filterRawDateHistory(hist,MIN_VALID).reverse().find(r=>Number.isFinite(r.rpm));
  $('rpm').textContent=lastRpm?String(lastRpm.rpm):'–';
  const quality=getDataQuality(analysisData);
  renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),onError:log});

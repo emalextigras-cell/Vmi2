@@ -41,7 +41,7 @@ export function isRawDateEligible(record, minValid = MIN_VALID) {
  */
 export function filterRawDateHistory(records, minValid = MIN_VALID, maxTimestamp = Date.now()) {
   return (Array.isArray(records) ? records : []).filter(record =>
-    isRawDateEligible(record, minValid) && record.t <= maxTimestamp
+    isRawDateEligible(record, minValid) && record.t >= minValid && record.t <= maxTimestamp
   );
 }
 /** Filtre les relevés vides puis limite la taille de l'historique.
@@ -100,13 +100,32 @@ export function mergeImportedHistory(currentRecords, importedRecords, maxTimesta
     : 0;
   const maxAcceptedTimestamp = maxTimestamp + Math.min(120_000, requestedTolerance);
   const byTimestamp = new Map();
-  for (const record of (Array.isArray(currentRecords) ? currentRecords : [])
-    .filter(record => isRawDateEligible(record) && record.t <= maxAcceptedTimestamp)) {
+  const archived = [];
+  for (const record of (Array.isArray(currentRecords) ? currentRecords : [])) {
+    if (!isRawDateEligible(record) || record.t > maxAcceptedTimestamp) {
+      archived.push(record);
+      continue;
+    }
     const existing = byTimestamp.get(record.t);
     byTimestamp.set(record.t, existing ? mergeRecordFields(existing, record) : record);
   }
-  (Array.isArray(importedRecords) ? importedRecords : [])
-    .filter(record => isRawDateEligible(record) && record.t <= maxAcceptedTimestamp)
-    .forEach(record => byTimestamp.set(record.t, mergeRecordFields(byTimestamp.get(record.t), record)));
-  return [...byTimestamp.values()].sort((a, b) => a.t - b.t);
+  const archivedEntries = new Set(archived.map(record => JSON.stringify(record)));
+  (Array.isArray(importedRecords) ? importedRecords : []).forEach(record => {
+    if (!record || !Number.isFinite(record.t) || !Number.isFinite(new Date(record.t).getTime()) ||
+        record.t > maxAcceptedTimestamp) return;
+    if (!isRawDateEligible(record)) {
+      const serialized = JSON.stringify(record);
+      if (!archivedEntries.has(serialized)) {
+        archived.push(record);
+        archivedEntries.add(serialized);
+      }
+      return;
+    }
+    byTimestamp.set(record.t, mergeRecordFields(byTimestamp.get(record.t), record));
+  });
+  return [...archived, ...byTimestamp.values()].sort((a, b) => {
+    const left = Number.isFinite(a?.t) ? a.t : Number.POSITIVE_INFINITY;
+    const right = Number.isFinite(b?.t) ? b.t : Number.POSITIVE_INFINITY;
+    return left - right;
+  });
 }

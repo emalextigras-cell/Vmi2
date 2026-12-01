@@ -2,6 +2,7 @@
  * Sélectionne les relevés affichés sans modifier l'historique source.
  */
 import { dayStart, shiftDay, MIN_VALID } from './date-utils.js';
+import { isRawDateEligible } from './history.js';
 
 /**
  * Vérifie qu'un relevé possède la structure minimale requise pour l'affichage.
@@ -20,7 +21,8 @@ export function isDisplayVmiRecord(record) {
 
 export function selectDataRange(records, { selectedDate = null, daysSetting = 30, maxTimestamp = Date.now() } = {}) {
   const data = (Array.isArray(records) ? records : [])
-    .filter(record => isDisplayVmiRecord(record) && record.t >= MIN_VALID && record.t <= maxTimestamp)
+    .filter(record => isDisplayVmiRecord(record) && record.t >= MIN_VALID &&
+      record.t <= maxTimestamp && isRawDateEligible(record, MIN_VALID))
     .sort((a, b) => a.t - b.t);
 
   if (selectedDate) {

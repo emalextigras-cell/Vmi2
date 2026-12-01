@@ -344,7 +344,7 @@ test('la fusion des imports conserve les anciennes dates déjà corrigées', () 
   const corrected = { t: new Date(2026, 9, 10).getTime(), rk: '09/04/2018 12:00:00', fixed: true, sh: 50 };
   const uncorrected = { t: new Date(2018, 3, 9).getTime(), rk: '09/04/2018 12:00:00', sh: 49 };
   const recent = { t: new Date(2026, 9, 11).getTime(), rk: '11/10/2026 12:00:00', sh: 51 };
-  assert.deepEqual(mergeImportedHistory([uncorrected], [uncorrected, corrected, recent]), [corrected, recent]);
+  assert.deepEqual(mergeImportedHistory([uncorrected], [uncorrected, corrected, recent]), [uncorrected, corrected, recent]);
 });
 
 test('fixClock rejette une date brute de 2018 au lieu de la reconstruire', () => {
@@ -365,7 +365,7 @@ test('la restauration conserve les dates anciennes déjà corrigées', () => {
     backup: { app: 'vmi-purevent', hist: [corrected, uncorrected, recent] },
     currentHist: [corrected, uncorrected], minValid: MIN_VALID
   });
-  assert.deepEqual(result.hist, [corrected, recent]);
+  assert.deepEqual(result.hist, [uncorrected, corrected, recent]);
   assert.equal(result.addedHistory, 1);
 });
 

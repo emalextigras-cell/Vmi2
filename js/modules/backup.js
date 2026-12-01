@@ -44,13 +44,29 @@ export function mergeBackupData({
   const isUsableHistory = record => isRawDateEligible(record, minValid) &&
     record.t >= minValid && record.t <= maxTimestamp;
   const history = new Map();
-  for (const record of currentHist.filter(isUsableHistory)) {
+  const archived = [];
+  const isArchivable = record => record && Number.isFinite(record.t) &&
+    Number.isFinite(new Date(record.t).getTime()) && record.t <= maxTimestamp;
+  for (const record of currentHist) {
+    if (!isUsableHistory(record)) {
+      if (isArchivable(record)) archived.push(record);
+      continue;
+    }
     const existing = history.get(record.t);
     history.set(record.t, existing ? mergeRecordFields(existing, record) : record);
   }
+  const archivedEntries = new Set(archived.map(record => JSON.stringify(record)));
   let addedHistory = 0, enrichedHistory = 0;
   for (const record of source.hist) {
-    if (!isUsableHistory(record)) continue;
+    if (!isUsableHistory(record)) {
+      const serialized = JSON.stringify(record);
+      if (isArchivable(record) && !archivedEntries.has(serialized)) {
+        archived.push(record);
+        archivedEntries.add(serialized);
+        addedHistory++;
+      }
+      continue;
+    }
     if (!history.has(record.t)) { history.set(record.t, record); addedHistory++; }
     else {
       const previous = history.get(record.t), merged = mergeRecordFields(previous, record);
@@ -58,7 +74,11 @@ export function mergeBackupData({
       history.set(record.t, merged);
     }
   }
-  const hist = [...history.values()].sort((a,b) => a.t-b.t);
+  const hist = [...archived, ...history.values()].sort((a,b) => {
+    const left = Number.isFinite(a?.t) ? a.t : Number.POSITIVE_INFINITY;
+    const right = Number.isFinite(b?.t) ? b.t : Number.POSITIVE_INFINITY;
+    return left - right;
+  });
 
   // Les horodatages futurs sont écartés des relevés directs, qu'ils viennent
   // de la sauvegarde ou de l'état local.
