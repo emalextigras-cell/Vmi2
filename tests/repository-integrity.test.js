@@ -101,7 +101,7 @@ test('la CSP définit une politique par défaut et SheetJS est protégé par SRI
   assert.match(csp, /object-src 'none'/);
   assert.match(app, /sc\.integrity\s*=\s*integrity/);
   assert.match(app, /sc\.crossOrigin\s*=\s*'anonymous'/);
-  assert.match(app, /xlsx\/0\.18\.5\/xlsx\.full\.min\.js/);
+  assert.match(app, /\.\/vendor\/xlsx\.full\.min\.js/);
   assert.match(app, /sha384-[A-Za-z0-9+/=]{64}/);
 });
 

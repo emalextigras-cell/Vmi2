@@ -604,7 +604,7 @@ function autoHistory(){
 }
 
 /* Import tableur */
-const XLSX_SOURCES=[{url:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',integrity:'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw'}];
+const XLSX_SOURCES=[{url:'./vendor/xlsx.full.min.js',integrity:'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'}];
 function loadScript(url,integrity,ms=15000){
  return new Promise((res,rej)=>{
   const sc=document.createElement('script');
@@ -618,7 +618,7 @@ function loadXLSX(){
  if(window.XLSX)return Promise.resolve();
  if(!xlsxPromise)xlsxPromise=(async()=>{
   for(const source of XLSX_SOURCES){try{await loadScript(source.url,source.integrity);if(window.XLSX)return}catch(e){log('SheetJS : '+e.message+' ('+source.url+')')}}
-  throw new Error('Impossible de charger la bibliothèque de lecture : l’import CSV/Excel demande une connexion internet (une seule fois). Le téléchargement par Bluetooth n’en a pas besoin.');
+  throw new Error('Impossible de charger la bibliothèque Excel locale. Mets à jour le cache de l’application ; l’import CSV reste disponible.');
  })().catch(e=>{xlsxPromise=null;throw e});
  return xlsxPromise;
 }
