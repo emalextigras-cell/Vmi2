@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCsvRows, getColumnMapping, recFrom, isCsvFile } from '../js/modules/dataio.js';
+import { historyToCsv } from '../js/modules/history-csv.js';
 
 test('parse les champs CSV entre guillemets contenant une virgule décimale',()=>{
  const rows=parseCsvRows('Date,Temp,Hum\r\n10/11/2026 16:45:35,"09,3",73\r\n');
@@ -38,6 +39,31 @@ test('reconnaît les fichiers CSV, quelle que soit la casse',()=>{
  assert.equal(isCsvFile('EXPORT.CSV'),true);
  assert.equal(isCsvFile('export.xlsx'),false);
  assert.equal(isCsvFile('export.csv.tmp'),false);
+});
+
+test('exporte la date brute et le marqueur de reconstruction après les colonnes historiques',()=>{
+ const records=[
+  {t:Date.UTC(2026,10,15),rk:'09/04/2018 12:00:00',fixed:true,st:20,sh:50},
+  {t:Date.UTC(2026,10,16),rk:'16/11/2026 12:00:00',st:21}
+ ];
+ const before=structuredClone(records);
+ const csv=historyToCsv(records,{
+  formatTime:timestamp=>String(timestamp),
+  formatNumber:value=>value==null?'':String(value),
+  calculatePsychrometry:()=>({haIn:1,dewIn:2,haOut:3})
+ });
+ const [header,...rows]=csv.split('\r\n');
+ const columns=header.split(';');
+ assert.deepEqual(columns.slice(-2),['date_brute_vmi_plus','date_reconstruite']);
+ assert.equal(columns.length,25);
+ assert.ok(rows.every(row=>row.split(';').length===columns.length));
+ assert.deepEqual(rows.map(row=>row.split(';').slice(-2)),[
+  ['09/04/2018 12:00:00','oui'],
+  ['16/11/2026 12:00:00','non']
+ ]);
+ assert.equal(columns[0],'date_heure');
+ assert.equal(rows[0].split(';')[0],String(Date.UTC(2026,10,15)));
+ assert.deepEqual(records,before);
 });
 
 
