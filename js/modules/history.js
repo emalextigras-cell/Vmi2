@@ -4,6 +4,36 @@
 /** Fonctions pures de nettoyage et de conservation de l'historique local. */
 import { MIN_VALID } from './date-utils.js';
 
+/** Déduplique des relevés triés par horodatage selon les champs pertinents à l'analyse.
+ * Les lignes doivent être triées par t croissant ; le premier relevé d'un groupe
+ * identique est conservé et un groupe contradictoire est entièrement écarté.
+ * @param {Array<{t:number}>} rows Relevés ordonnés par horodatage.
+ * @param {(row:any)=>unknown} fingerprint Valeurs qui définissent l'identité métier d'un relevé.
+ * @returns {{rows:Array<{t:number}>,duplicateTimestampCount:number,conflictingTimestampCount:number}} Résultat dédupliqué et compteurs.
+ */
+export function deduplicateByRelevantValues(rows, fingerprint) {
+  const groups = [];
+  for (const row of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last.timestamp === row.t) last.rows.push(row);
+    else groups.push({ timestamp: row.t, rows: [row] });
+  }
+  const unique = [];
+  let duplicateTimestampCount = 0, conflictingTimestampCount = 0;
+  for (const group of groups) {
+    if (group.rows.length > 1) duplicateTimestampCount++;
+    const signatures = new Set(group.rows.map(row => JSON.stringify(fingerprint(row))));
+    if (signatures.size > 1) {
+      conflictingTimestampCount++;
+      continue;
+    }
+    unique.push(group.rows[0]);
+  }
+  return { rows: unique, duplicateTimestampCount, conflictingTimestampCount };
+}
+
+
+
 /**
  * La date brute rk fait foi pour les nouveaux relevés : les anciens relevés
  * déjà validés par une correction d'horloge restent conservés.
