@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { localDay, localDateKey, localDaySegments, shiftDay, shiftLocalDate, formatDuration } from '../js/modules/date-utils.js';
 
 test('localDaySegments garde un intervalle contenu dans un jour local', () => {
@@ -57,4 +58,23 @@ test('formatDuration conserve le format partagé en minutes, heures et jours', (
   assert.equal(formatDuration(3_600_000), '1 h 0 min');
   assert.equal(formatDuration(86_400_000), '1 j 0 h');
   assert.equal(formatDuration(90_000_000), '1 j 1 h');
+});
+
+
+test('localDayBounds retourne deux minuits locaux consécutifs', () => {
+  const range = localDayBounds('2026-11-10');
+  assert.equal(localDateKey(range.start), '2026-11-10');
+  assert.equal(localDateKey(range.end), '2026-11-11');
+  assert.equal(new Date(range.start).getHours(), 0);
+  assert.equal(new Date(range.end).getHours(), 0);
+});
+
+test('localDayBounds respecte les journées de 23 h et 25 h lors des changements DST', () => {
+  const script = `import { localDayBounds } from './js/modules/date-utils.js';\nfor (const date of ['2026-03-29','2026-10-25']) { const range=localDayBounds(date); console.log(range.end-range.start); }`;
+  const durations = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: process.cwd(),
+    env: { ...process.env, TZ: 'Europe/Paris' },
+    encoding: 'utf8'
+  }).trim().split(/\\s+/).map(Number);
+  assert.deepEqual(durations, [23 * 3600000, 25 * 3600000]);
 });
