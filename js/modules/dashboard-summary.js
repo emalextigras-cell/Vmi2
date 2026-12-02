@@ -78,6 +78,13 @@ export function buildDashboardDecisionSummary(input = {}, now = Date.now()) {
   const lastSeen = live.lastSeen || {};
   const observedValue = value =>
     typeof value === 'boolean' || Number.isFinite(value) ? value : null;
+  const seenAt = {
+    salon: finiteOrNull(lastSeen.salon),
+    probes: finiteOrNull(lastSeen.probes),
+    state: finiteOrNull(lastSeen.state)
+  };
+  const ageOf = timestamp =>
+    validTimestamp(timestamp) && timestamp <= now ? now - timestamp : null;
 
   return {
     status,
@@ -140,11 +147,24 @@ export function buildDashboardDecisionSummary(input = {}, now = Date.now()) {
       connection: live.connected === true ? 'connected'
         : live.connected === false ? 'disconnected' : 'unknown',
       source: 'bluetooth-live',
-      lastStateAt: finiteOrNull(lastSeen.state),
+      lastStateAt: seenAt.state,
+      lastSeen: seenAt,
+      agesMs: {
+        salon: ageOf(seenAt.salon),
+        probes: ageOf(seenAt.probes),
+        state: ageOf(seenAt.state)
+      },
       displayedSpeed: finiteOrNull(current.vit),
       boostValue: observedValue(current.boost),
       vacationValue: observedValue(current.hol)
     },
+    findings: observations.map(item => ({
+      code: item.code,
+      level: item.level,
+      title: item.title,
+      detail: item.detail,
+      recommendation: item.recommendation
+    })),
     recommendations: Array.isArray(assistantSummary.recommendations)
       ? assistantSummary.recommendations : [],
     limits: [
