@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localDay, localDateKey, localDaySegments, shiftDay, shiftLocalDate } from '../js/modules/date-utils.js';
+import { localDay, localDateKey, localDaySegments, shiftDay, shiftLocalDate, formatDuration } from '../js/modules/date-utils.js';
 
 test('localDaySegments garde un intervalle contenu dans un jour local', () => {
   const start = new Date(2026, 0, 5, 8).getTime();
@@ -49,4 +49,12 @@ test('shiftLocalDate conserve les dates locales et invalide les débordements Ja
   const previous = shiftLocalDate(new Date(2024, 2, 1, 12), -1);
   assert.equal(localDateKey(previous.getTime()), '2024-02-29');
   assert.ok(Number.isNaN(shiftLocalDate(new Date(2026, 0, 1), -200_000_000).getTime()));
+});
+
+test('formatDuration conserve le format partagé en minutes, heures et jours', () => {
+  assert.equal(formatDuration(0), '0 min');
+  assert.equal(formatDuration(59_000), '1 min');
+  assert.equal(formatDuration(3_600_000), '1 h 0 min');
+  assert.equal(formatDuration(86_400_000), '1 j 0 h');
+  assert.equal(formatDuration(90_000_000), '1 j 1 h');
 });
