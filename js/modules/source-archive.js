@@ -361,6 +361,7 @@ export async function prepareSourceArchiveRestoreEntries(sourceArchives, store, 
   if (!recordsById.size) return { entries: [], archiveCount: 0 };
   const index = normalizeIndex(await store.get(INDEX_KEY));
   const indexed = new Map(index.archives.map(entry => [entry.id, entry]));
+  /** @type {Array<[IDBValidKey,unknown]>} */
   const entries = [];
   for (const record of recordsById.values()) {
     const key = ARCHIVE_KEY_PREFIX + record.id;
