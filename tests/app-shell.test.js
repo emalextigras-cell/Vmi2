@@ -45,12 +45,20 @@ test('les commandes avancées non validées restent masquées et bloquées à l�
 });
 
 
-test('la navigation expose les données et les aides au réglage sans déplacer le bloc de supervision', async () => {
+test('la navigation principale expose les six rubriques UX sans déplacer le bloc de supervision', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const nav = html.slice(html.indexOf('<nav class="main-nav"'), html.indexOf('</nav>'));
-  assert.match(nav, /href="#donnees">Données/);
-  assert.match(nav, /href="#reglageAides">Réglages/);
-  assert.match(nav, /href="#reglages">Bluetooth/);
+  for (const [id, label] of [
+    ['accueil', 'Accueil'],
+    ['diagnosisStatus', 'Diagnostic'],
+    ['analyses', 'Analyses'],
+    ['historique', 'Historique'],
+    ['reglages', 'Connexion'],
+    ['donnees', 'Données']
+  ]) {
+    assert.ok(nav.includes(`href="#${id}">${label}</a>`), `Rubrique ${label} présente dans la navigation`);
+  }
+  assert.equal((nav.match(/<a href="#/g) || []).length, 6, 'La navigation contient exactement six rubriques');
   const liveMeasurements = html.indexOf('<details class="card compact"><summary>Mesures en direct</summary>');
   const dataSection = html.indexOf('id="donnees"');
   assert.ok(liveMeasurements > -1 && dataSection > liveMeasurements, 'Le bloc de mesures existant reste avant les nouvelles rubriques');
