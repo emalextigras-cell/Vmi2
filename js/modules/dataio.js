@@ -5,7 +5,7 @@
 import { pad } from './date-utils.js';
 
 // Indices de secours du CSV VMI+ réel (en-tête sur la 4e ligne).
-// 39 = Tempext extérieur ; 40–42 = sonde résistances ; 43–45 = air après résistance.
+// 39 = Tempext extérieur ; P0 = sortie résistance ; P1 = entrée d'air.
 const FALLBACK_COLUMN = Object.freeze({
   date: 0, event: 1, volume: 2, mode: 3, consRes: 4, consHydroR: 5,
   consTmax: 7, durationDays: 11, season: 12, systemState: 13, failure: 14,
@@ -87,9 +87,32 @@ const HEADER_ALIASES = {
  * @param {unknown[]} headerRow Ligne d'en-tête.
  * @returns {Record<string, number>} Correspondance champ vers indice de colonne.
  */
-export function getColumnMapping(headerRow) {
+export function getColumnMapping(headerRow, groupRow = null) {
   const headers = Array.isArray(headerRow) ? headerRow.map(normalizeHeader) : [];
   const mapping = /** @type {Record<string, number>} */ ({ ...FALLBACK_COLUMN });
+  // La troisième ligne des exports VMI+ identifie les groupes des en-têtes
+  // génériques répétés. Elle prime sur les indices de secours historiques.
+  const groups = Array.isArray(groupRow) ? groupRow.map(normalizeHeader) : [];
+  const groupStart = label => groups.indexOf(normalizeHeader(label));
+  const p0Start = groupStart('P0_SortieResitance');
+  const p1Start = groupStart('P1_EntreeAir');
+  const assistantStart = groupStart('Asst');
+  if (p0Start >= 0) {
+    mapping.probeTemp = p0Start;
+    mapping.probeHumidity = p0Start + 1;
+    mapping.probeAbsHumidity = p0Start + 2;
+  }
+  if (p1Start >= 0) {
+    mapping.incomingTemp = p1Start;
+    mapping.incomingHumidity = p1Start + 1;
+    mapping.incomingAbsHumidity = p1Start + 2;
+  }
+  if (assistantStart >= 0) {
+    // Correspondance confirmée : ASSIS/01, ID 042EF33A, Data1 = température
+    // intérieure (°C) et Data2 = humidité relative intérieure (%).
+    mapping.salonTemp = assistantStart + 2;
+    mapping.salonHumidity = assistantStart + 3;
+  }
   for (const [key, aliases] of Object.entries(HEADER_ALIASES)) {
     const index = headers.findIndex(header => aliases.includes(header));
     if (index >= 0) mapping[key] = index;
@@ -195,7 +218,7 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
     h1: parseNumericCell(row[columns.probeHumidity]),
     // Les valeurs Hum abs de VMI+ restent brutes : leur unité n'est pas confirmée.
     vmiAbsP0: parseNumericCell(row[columns.probeAbsHumidity]),
-    // Température et humidité de l’air après résistance (colonnes VMI+ 43–44).
+    // P1_EntreeAir : température et humidité de l'air à l'entrée de la VMI.
     te: parseNumericCell(row[columns.incomingTemp]),
     he: parseNumericCell(row[columns.incomingHumidity]),
     vmiAbsP1: parseNumericCell(row[columns.incomingAbsHumidity]),
@@ -215,24 +238,65 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
  * @param {unknown[][]} rows Lignes de données.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
  * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
- * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number}} Résultats et compteurs d'import.
+ * @param {{sourceRowOffset?:number}} [options] Numéro de la première ligne physique (base 1) pour tracer les relevés.
+ * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
  */
-export function parseVmiImportRows(rows, spreadsheet = null, mapping = null) {
-  const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0 };
+export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, options = {}) {
+  const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0, duplicateTimestampCount: 0, conflictingTimestampCount: 0, conflictingTimestamps: /** @type {number[]} */ ([]) };
   if (!Array.isArray(rows)) return result;
   const dateColumn = mapping?.date ?? FALLBACK_COLUMN.date;
-  for (const row of rows) {
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index];
     result.rowCount++;
     if (!Array.isArray(row) || row.every(value => value == null || String(value).trim() === '')) {
       result.blankRows++;
       continue;
     }
     const record = recFrom(row, spreadsheet, mapping);
-    if (record) result.records.push(record);
+    if (record) {
+      if (Number.isSafeInteger(options.sourceRowOffset) && options.sourceRowOffset > 0) {
+        record.sourceRow = options.sourceRowOffset + index;
+      }
+      result.records.push(record);
+    }
     else if (!parseCell(row[dateColumn], spreadsheet)) result.invalidDateRows++;
     else result.noMeasurementRows++;
   }
+  const timestampGroups = new Map();
+  for (const record of result.records) {
+    const group = timestampGroups.get(record.t) ?? [];
+    group.push(record);
+    timestampGroups.set(record.t, group);
+  }
+  for (const group of timestampGroups.values()) {
+    if (group.length < 2) continue;
+    result.duplicateTimestampCount++;
+    const signatures = new Set(group.map(record => JSON.stringify(
+      Object.fromEntries(Object.entries(record).filter(([key]) => !['t', 'rk', 'sourceRow'].includes(key)))
+    )));
+    if (signatures.size > 1) {
+      result.conflictingTimestampCount++;
+      result.conflictingTimestamps.push(group[0].t);
+    }
+  }
   return result;
+}
+
+/** Sépare les relevés appartenant à des groupes d'horodatages contradictoires.
+ * Les groupes contradictoires restent dans l'archive source mais ne doivent pas
+ * être fusionnés dans l'historique normalisé.
+ * @param {Partial<VmiRecord>[]} records Relevés parsés.
+ * @param {number[]} conflictingTimestamps Horodatages des groupes contradictoires.
+ * @returns {{acceptedRecords:Partial<VmiRecord>[],conflictingRecords:Partial<VmiRecord>[]}}
+ */
+export function partitionConflictingImportRecords(records, conflictingTimestamps = []) {
+  const timestamps = new Set(Array.isArray(conflictingTimestamps) ? conflictingTimestamps : []);
+  const acceptedRecords = [];
+  const conflictingRecords = [];
+  for (const record of (Array.isArray(records) ? records : [])) {
+    (timestamps.has(record?.t) ? conflictingRecords : acceptedRecords).push(record);
+  }
+  return { acceptedRecords, conflictingRecords };
 }
 
 /** Parse un CSV délimité en respectant les champs entre guillemets et les guillemets doublés. */

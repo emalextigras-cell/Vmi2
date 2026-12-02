@@ -97,16 +97,34 @@ test('si le traitement échoue après archivage, l’original reste conservé et
 test('le gestionnaire d’import réel archive avant le parseur et l’ingestion', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /import \{ archiveAndImportSource, SourceImportError \} from '\.\/modules\/source-import\.js';/);
-  assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async sourceFile\s*=>\s*\{/);
+  assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async \(sourceFile,sourceArchive\)\s*=>\s*\{/);
   const handlerStart = app.indexOf('archiveAndImportSource(file');
   const handlerEnd = app.indexOf('const details=', handlerStart);
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
-  assert.ok(handler.includes("await ingest(parsed.records,'Import')"));
+  assert.ok(handler.includes('partitionConflictingImportRecords(records,parsed.conflictingTimestamps)'));
+  assert.ok(handler.includes("await ingest(records,'Import',Date.now(),{excludedRecords:conflictPartition.conflictingRecords})"));
+  assert.ok(handler.includes('getColumnMapping(rows[headerIndex],rows[headerIndex-1])'));
+  assert.ok(handler.includes('sourceArchiveId:sourceArchive.id'));
+  assert.ok(handler.includes('sourceFileName:sourceArchive.fileName'));
+  assert.ok(handler.includes('conflictingRecordCount:conflictPartition.conflictingRecords.length'));
   assert.ok(handler.indexOf('await ingest(') > handler.indexOf('parseVmiImportRows('));
 });
 
 test('le nouveau module est ajouté au précache hors ligne', async () => {
   const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(serviceWorker, /'\.\/js\/modules\/source-import\.js'/);
+});
+
+
+test('transmet les métadonnées de l’archive au traitement pour tracer chaque import', async () => {
+  const file = createFile('Date,Mode,Debit\\n02/12/2026 10:00:00,1,125');
+  const store = createStore();
+  let callbackArchive = null;
+  const result = await archiveAndImportSource(file, store, async (_source, archive) => {
+    callbackArchive = archive;
+    return { archiveId: archive.id, fileName: archive.fileName };
+  }, { importedAt: '2026-12-02T10:00:00.000Z' });
+  assert.equal(result.result.archiveId, result.archive.id);
+  assert.equal(callbackArchive.fileName, 'mesures.csv');
 });

@@ -48,6 +48,10 @@ export interface VmiRecord {
   fixed?: boolean;
   syncPartial?: boolean;
   id?: string | number;
+  /** Provenance d'un import source VMI+ (archive SHA-256, nom et ligne physique). */
+  sourceArchiveId?: string;
+  sourceFileName?: string;
+  sourceRow?: number;
 }
 
 /** Relevé prêt pour l'affichage : horodatage numérique valide obligatoire à l'exécution. */
