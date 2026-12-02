@@ -48,5 +48,5 @@ test('shiftLocalDate conserve les dates locales et invalide les débordements Ja
   assert.equal(next.getHours(), 0);
   const previous = shiftLocalDate(new Date(2024, 2, 1, 12), -1);
   assert.equal(localDateKey(previous.getTime()), '2024-02-29');
-  assert.ok(Number.isNaN(shiftLocalDate(new Date(2026, 0, 1), -100_000_000).getTime()));
+  assert.ok(Number.isNaN(shiftLocalDate(new Date(2026, 0, 1), -200_000_000).getTime()));
 });
