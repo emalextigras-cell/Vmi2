@@ -1,7 +1,7 @@
 import { DAY, pad, localDay, shiftDay, fmt, num, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
-import { createBackupSnapshot, createBackupSnapshotV2, mergeBackupData } from './modules/backup.js';
+import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from './modules/backup.js';
 import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
@@ -23,6 +23,7 @@ import { isPlausibleHumidity, isPlausibleTemperature } from './modules/data-qual
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
+import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample, escapeLiveSensorCsvCell } from './modules/live-sensor-capture.js';
 import { applyAdvancedCommand } from './modules/bluetooth-advanced-commands.js';
 import { createStateTelemetryRecord, appendStateTelemetry, normalizeStateTelemetry } from './modules/bluetooth-state-telemetry.js';
 import { renderStateTelemetryChart, renderOperatingProfile } from './modules/bluetooth-telemetry-chart.js';
@@ -74,6 +75,10 @@ let manualCommandPending=false,bluetoothService=null;
 /** @type {UnknownRecord} */ let meta={};
 let cur={},lastSeen={};
 let stateTelemetry=[];
+let liveSamples=[];
+let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
+let liveCaptureStartPending=false;
+let liveSampleWrite=Promise.resolve();
 let stateTelemetryRangeDays=30;
 let stateTelemetryWrite=Promise.resolve();
 /** @type {VmiRecord[]} */ let hist=[];
@@ -154,6 +159,8 @@ async function readOldDatabase(){
 }
 async function init(){
  const storedHistory=await dbGet('hist');
+ const storedLiveSamples=await dbGet('liveSamples');
+ liveSamples=normalizeLiveSensorSamples(storedLiveSamples);
  const storedMeta=await dbGet('meta');
  const storedStateTelemetry=await dbGet('stateTelemetry');
  stateTelemetry=normalizeStateTelemetry(storedStateTelemetry);
@@ -209,6 +216,7 @@ async function init(){
   await dbSet('live',[]);
  }
  render();
+ refreshLiveCaptureControls();
 }
 
 /* Psychrométrie : approximation de Magnus */
@@ -239,6 +247,98 @@ async function setClock(allowDuringDownload=false){
  $('dlp').textContent=ok?'Heure confirmée par la VMI : '+d.toLocaleString('fr-FR'):'Mise à l’heure écrite, mais accusé protocolaire absent.';
  return ok;
 }
+
+function refreshLiveCaptureControls(message=null){
+ const start=$('startLiveCapture'),stop=$('stopLiveCapture'),exportButton=$('exportLiveCapture'),status=$('liveCaptureStatus');
+ if(start instanceof HTMLButtonElement)start.disabled=!connected()||liveCaptureState.active||liveCaptureStartPending;
+ if(stop instanceof HTMLButtonElement)stop.disabled=!liveCaptureState.active;
+ if(exportButton instanceof HTMLButtonElement)exportButton.disabled=!liveSamples.length;
+ if(status){
+  if(message)status.textContent=message;
+  else if(liveCaptureState.active){
+   const count=liveSamples.filter(sample=>sample.sessionId===liveCaptureState.sessionId).length;
+   status.textContent='Capture active · '+count+' relevé(s) dans cette session · un relevé toutes les 5 minutes. Arrêt automatique à la déconnexion.';
+  }else{
+   status.textContent='Capture inactive · '+liveSamples.length+' relevé(s) conservé(s) localement. Démarre-la manuellement pendant une connexion Bluetooth.';
+  }
+ }
+}
+function stopLiveSensorCapture(reason='Capture arrêtée.'){
+ if(!liveCaptureState.active){refreshLiveCaptureControls(reason);return;}
+ liveCaptureState.active=false;
+ liveCaptureState.nextSampleAt=null;
+ liveCaptureState.sessionId=null;
+ liveCaptureState.startedAt=null;
+ refreshLiveCaptureControls(reason+' '+liveSamples.length+' relevé(s) conservé(s).');
+}
+async async function startLiveSensorCapture(){
+ if(!connected()){refreshLiveCaptureControls('Connecte-toi à la VMI avant de démarrer la capture.');return}
+ if(liveCaptureState.active||liveCaptureStartPending)return;
+ liveCaptureStartPending=true;
+ refreshLiveCaptureControls('Préparation de la nouvelle session après sauvegarde de la mesure précédente…');
+ try{
+  // Un arrêt suivi d'un redémarrage ne doit pas construire un snapshot avant la fin
+  // de l'écriture précédente, sinon le nouvel array pourrait écraser le dernier échantillon.
+  await liveSampleWrite;
+  if(!connected()){refreshLiveCaptureControls('Connexion Bluetooth interrompue avant le démarrage.');return}
+  const now=Date.now();
+  const sessionId=globalThis.crypto?.randomUUID?.()||('capture-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,10));
+  liveCaptureState={active:true,sessionId,startedAt:now,nextSampleAt:now,pending:false};
+  refreshLiveCaptureControls('Capture démarrée. Première mesure dès que les trois flux Bluetooth sont frais.');
+  void tickLiveSensorCapture(now);
+ }finally{
+  liveCaptureStartPending=false;
+  refreshLiveCaptureControls();
+ }
+}
+async function tickLiveSensorCapture(now=Date.now()){
+ if(!liveCaptureState.active||liveCaptureState.pending||now<(liveCaptureState.nextSampleAt??Infinity))return;
+ if(!connected()){stopLiveSensorCapture('Connexion Bluetooth interrompue : capture arrêtée.');return}
+ const readiness=getLiveSensorCaptureReadiness({now,cur,lastSeen});
+ if(!readiness.ready){
+  liveCaptureState.nextSampleAt=now+5000;
+  refreshLiveCaptureControls('Capture active · en attente de mesures fraîches : '+readiness.reasons.join(' ; ')+'.');
+  return;
+ }
+ const sample=createLiveSensorSample({now,sessionId:liveCaptureState.sessionId,cur,lastSeen});
+ if(!sample){
+  liveCaptureState.nextSampleAt=now+5000;
+  refreshLiveCaptureControls('Capture active · échantillon non valide, nouvelle tentative dans 5 secondes.');
+  return;
+ }
+ const next=appendLiveSensorSample(liveSamples,sample);
+ liveCaptureState.pending=true;
+ const snapshot=next;
+ liveSampleWrite=liveSampleWrite.then(async()=>{
+  await persist('liveSamples',snapshot,'Enregistrement des captures Bluetooth');
+  liveSamples=snapshot;
+  liveCaptureState.nextSampleAt=sample.t+LIVE_SENSOR_CAPTURE_INTERVAL_MS;
+  refreshLiveCaptureControls('Mesure enregistrée à '+new Date(sample.t).toLocaleTimeString('fr-FR')+'. Prochaine capture dans 5 minutes.');
+ }).catch(error=>{
+  liveCaptureState.nextSampleAt=Date.now()+5000;
+  refreshLiveCaptureControls('Échec de sauvegarde de la capture : '+(error?.message||error)+'. Nouvelle tentative dans 5 secondes.');
+ }).finally(()=>{liveCaptureState.pending=false});
+ await liveSampleWrite;
+}
+function exportLiveSensorSamplesCsv(){
+ if(!liveSamples.length){refreshLiveCaptureControls('Aucune capture Bluetooth à exporter.');return}
+ const fields=['Date','Session','Temp salon filtrée °C','HR salon filtrée %','Temp salon brute °C','HR salon brute %','Temp sonde 1 filtrée °C','HR sonde 1 filtrée %','Temp sonde 1 brute °C','HR sonde 1 brute %','Temp air entrant filtrée °C','HR air entrant filtrée %','Temp air entrant brute °C','HR air entrant brute %','Code vitesse brut','Boost','Vacances','Renouvellement brut','Renouvellement vol/h','Débit m3/h','Débit fixe','Horodatage salon','Horodatage sondes','Horodatage état'];
+ const cell=escapeLiveSensorCsvCell;
+ const rows=[fields.map(cell).join(';')];
+ for(const sample of liveSamples){
+  rows.push([
+   fmtLocal(sample.t),sample.sessionId,sample.st,sample.sh,sample.stRaw,sample.shRaw,sample.t1,sample.h1,sample.t1Raw,sample.h1Raw,sample.te,sample.he,sample.teRaw,sample.heRaw,
+   sample.rawSpeed,sample.boost,sample.holiday,sample.renewal,sample.airChangesPerHour,
+   sample.airflowM3h,sample.fixedAirflow,
+   fmtLocal(sample.sourceTimestamps.salon),fmtLocal(sample.sourceTimestamps.probes),fmtLocal(sample.sourceTimestamps.state)
+  ].map(cell).join(';'));
+ }
+ downloadText(rows.join('\r\n'), 'vmi-captures-bluetooth-'+localDay()+'.csv','text/csv;charset=utf-8');
+ refreshLiveCaptureControls(liveSamples.length+' capture(s) exportée(s) en CSV.');
+}
+$('startLiveCapture').onclick=startLiveSensorCapture;
+$('stopLiveCapture').onclick=()=>stopLiveSensorCapture('Capture arrêtée manuellement.');
+$('exportLiveCapture').onclick=exportLiveSensorSamplesCsv;
 
 function recordStateTelemetry({timestamp,decoded}){
  const record=createStateTelemetryRecord({timestamp,decoded});
@@ -303,8 +403,15 @@ bluetoothService=createBluetoothService({
  onConnected:()=>{
   liveMeasurementFilters.resetAll();
   lastSeen={};
+  refreshLiveCaptureControls();
  },
  onSessionCleanup:()=>{
+  stopLiveSensorCapture('Déconnexion Bluetooth : capture arrêtée.');
+  // Le service appelle ce callback juste avant de libérer la caractéristique GATT.
+  const startCaptureButton=$('startLiveCapture');
+  const stopCaptureButton=$('stopLiveCapture');
+  if(startCaptureButton instanceof HTMLButtonElement)startCaptureButton.disabled=true;
+  if(stopCaptureButton instanceof HTMLButtonElement)stopCaptureButton.disabled=true;
   liveMeasurementFilters.resetAll();
   if(download.on)void finishDownload(false,true,true);
   manualCommandPending=false;
@@ -316,6 +423,7 @@ bluetoothService=createBluetoothService({
  },
  onManualConnectSettled:isConnected=>{
   $('conn').disabled=isConnected;
+  refreshLiveCaptureControls();
  }
 });
 
@@ -789,19 +897,24 @@ function histToCsv(rows){
 /** @param {UnknownRecord} obj Sauvegarde JSON validée comme objet. */
 async function restoreBackup(obj){
  await stateTelemetryWrite;
- const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentMeta:meta,minValid:MIN_VALID});
+ await liveSampleWrite;
+ const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentLiveSamples:liveSamples,currentMeta:meta,minValid:MIN_VALID});
  const nextHist=pruneHistory(result.hist,HIST_MAX).records;
  const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
+ const nextLiveSamples=Array.isArray(result.liveSamples)?result.liveSamples:liveSamples;
  const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
+ if((obj.version??1)===3)entries.push(['liveSamples',nextLiveSamples]);
  if(result.meta.lastSync!==meta.lastSync)entries.push(['meta',result.meta]);
- const sourceRestore = (obj.version ?? 1) === 2
+ const hasSourceArchives=(obj.version??1)===2||(obj.version??1)===3&&Array.isArray(obj.sourceArchives);
+ const sourceRestore=hasSourceArchives
   ? await prepareSourceArchiveRestoreEntries(obj.sourceArchives,dbStore)
   : {entries:[],archiveCount:0};
  // Toutes les archives sont décodées et vérifiées avant cette transaction unique.
- // Une archive invalide empêche donc aussi la fusion de l'historique.
+ // Une archive invalide empêche donc aussi la fusion de l'historique et des captures.
  await dbSetMany([...entries,...sourceRestore.entries]);
- hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;
- return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount};
+ hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;liveSamples=nextLiveSamples;
+ refreshLiveCaptureControls();
+ return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount,liveSamplesRestored:(obj.version??1)===3?nextLiveSamples.length:0};
 }
 $('expHist').onclick=()=>{
  const rows=filterRawDateHistory(hist,MIN_VALID);
@@ -811,17 +924,29 @@ $('expHist').onclick=()=>{
 };
 async function exportBackup(){
  try{
+  await stateTelemetryWrite;
+  await liveSampleWrite;
   const nextMeta={...meta,lastBackupAt:Date.now()};
   const includeInput=$('includeSourceArchives');
   const includeSources=includeInput instanceof HTMLInputElement && includeInput.checked;
-  let backup;
+  const includeLiveElement=$('includeLiveSamples');
+  const includeLive=includeLiveElement instanceof HTMLInputElement&&includeLiveElement.checked;
+  let sourceRecords;
   if(includeSources){
    const sourceMetadata=await listSourceArchives(dbStore);
-   const sourceRecords=await Promise.all(sourceMetadata.map(async entry=>{
+   sourceRecords=await Promise.all(sourceMetadata.map(async entry=>{
     const record=await getSourceArchive(dbStore,entry.id);
     if(!record)throw new Error(`Archive source absente du stockage : ${entry.fileName}`);
     return record;
    }));
+  }
+  let backup;
+  if(includeLive){
+   backup=await createBackupSnapshotV3({
+    hist,live:[],meta:nextMeta,stateTelemetry,liveSamples,
+    ...(includeSources?{sourceArchives:sourceRecords}:{})
+   });
+  }else if(includeSources){
    backup=await createBackupSnapshotV2({hist,live:[],meta:nextMeta,stateTelemetry,sourceArchives:sourceRecords});
   }else{
    backup=createBackupSnapshot({hist,live:[],meta:nextMeta,stateTelemetry});
@@ -830,7 +955,8 @@ async function exportBackup(){
   await dbSet('meta',nextMeta);
   meta=nextMeta;
   const sourceCount=Array.isArray(backup.sourceArchives)?backup.sourceArchives.length:0;
-  $('backupInfo').textContent=`Sauvegarde JSON v${backup.version} générée pour ${hist.length} relevés${backup.version===2?` et ${sourceCount} fichier(s) source original(aux)`:''}. Vérifie le téléchargement et conserve ce fichier hors de ce navigateur.`;
+  const sampleCount=Array.isArray(backup.liveSamples)?backup.liveSamples.length:0;
+  $('backupInfo').textContent=`Sauvegarde JSON v${backup.version} générée pour ${hist.length} relevés${includeSources?` et ${sourceCount} fichier(s) source original(aux)`:''}${includeLive?` et ${sampleCount} capture(s) Bluetooth`:''}. Vérifie le téléchargement et conserve ce fichier hors de ce navigateur.`;
   renderBackupReminder();
  }catch(error){
   $('backupInfo').textContent='Sauvegarde impossible : '+(error?.message||error);
@@ -839,27 +965,30 @@ async function exportBackup(){
 }
 async function updateBackupSourceEstimate(){
  const box=$('backupSourceEstimate');
- const includeElement=$('includeSourceArchives');
- const include=includeElement instanceof HTMLInputElement?includeElement:null;
- if(!box||!include)return;
- if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
+ const sourceElement=$('includeSourceArchives'),liveElement=$('includeLiveSamples');
+ const includeSources=sourceElement instanceof HTMLInputElement&&sourceElement.checked;
+ const includeLive=liveElement instanceof HTMLInputElement&&liveElement.checked;
+ if(!box)return;
+ if(!includeSources&&!includeLive){box.textContent='Sauvegarde standard : format v1, sans sources originales ni captures Bluetooth.';return;}
  try{
-  const archives=await listSourceArchives(dbStore);
-  if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
+  const archives=includeSources?await listSourceArchives(dbStore):[];
   const sourceBytes=archives.reduce((total,entry)=>total+entry.size,0);
   const base=createBackupSnapshot({hist,live:[],meta,stateTelemetry});
   const baseBytes=new TextEncoder().encode(JSON.stringify(base)).byteLength;
   const archiveHeaders=archives.map(entry=>({...entry,schemaVersion:1,contentBase64:''}));
   const metadataBytes=new TextEncoder().encode(JSON.stringify(archiveHeaders)).byteLength;
   const base64Bytes=Math.ceil(sourceBytes/3)*4;
-  const estimate=baseBytes+metadataBytes+base64Bytes;
+  const samplesBytes=includeLive?new TextEncoder().encode(JSON.stringify(liveSamples)).byteLength:0;
+  const estimate=baseBytes+metadataBytes+base64Bytes+samplesBytes;
   const formatBytes=value=>value<1024?`${value} o`:value<1024*1024?`${(value/1024).toFixed(1)} Ko`:`${(value/1048576).toFixed(2)} Mo`;
-  box.textContent=`Format v2 : ${archives.length} fichier(s) source, ${formatBytes(sourceBytes)} originaux. Taille JSON estimée : environ ${formatBytes(estimate)} (encodage base64 inclus).`;
+  const version=includeLive?3:2;
+  box.textContent=`Format v${version} : ${includeLive?liveSamples.length+' capture(s) Bluetooth, ':''}${includeSources?archives.length+' fichier(s) source, '+formatBytes(sourceBytes)+' originaux, ':''}taille JSON estimée : environ ${formatBytes(estimate)}.`;
  }catch(error){
   box.textContent='Estimation indisponible : '+(error?.message||error);
  }
 }
 $('includeSourceArchives').onchange=()=>{void updateBackupSourceEstimate()};
+$('includeLiveSamples').onchange=()=>{void updateBackupSourceEstimate()};
 $('refreshSourceArchives').onclick=()=>{void refreshSourceArchiveLibrary()};
 void refreshSourceArchiveLibrary();
 $('backupReminderExport').onclick=exportBackup;
@@ -873,8 +1002,8 @@ $('restoreFile').onchange=async e=>{
   const parsed=JSON.parse(await file.text());
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Fichier de sauvegarde invalide : objet attendu.');
   const obj=/** @type {UnknownRecord} */ (parsed);
-  const {add,enriched,sourceArchivesRestored}=await restoreBackup(obj);
-  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) (restauré(s) ou déjà présent(s)).`:'');
+  const {add,enriched,sourceArchivesRestored,liveSamplesRestored}=await restoreBackup(obj);
+  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) (restauré(s) ou déjà présent(s)).`:'')+(liveSamplesRestored?` ${liveSamplesRestored} capture(s) Bluetooth restaurée(s).`:'');
   void updateBackupSourceEstimate();
   await refreshSourceArchiveLibrary();
   render();
@@ -1256,7 +1385,7 @@ function render(){
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;
 
-setInterval(()=>{if(cur.sal_t!==undefined)updateLiveMetrics();else $('sampleAge').textContent=buildLiveFreshnessText(lastSeen);refreshTechnicalDiagnostic()},5000);
+setInterval(()=>{if(cur.sal_t!==undefined)updateLiveMetrics();else $('sampleAge').textContent=buildLiveFreshnessText(lastSeen);refreshTechnicalDiagnostic();void tickLiveSensorCapture(Date.now())},5000);
 refreshTechnicalDiagnostic();
 $('copyLog').onclick=()=>navigator.clipboard.writeText(logLines.join('\n')).then(()=>showError('Journal copié.'),showError);
 $('clearLog').onclick=()=>{logLines=[];$('log').textContent=''};
