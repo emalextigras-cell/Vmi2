@@ -40,7 +40,24 @@ export const dayStart=s=>{const [y,m,d]=s.split('-').map(Number);return new Date
  * @param {number} k Nombre de jours à ajouter ou retirer.
  * @returns {string} Date résultante au format YYYY-MM-DD.
  */
-export const shiftDay=(s,k)=>{const d=new Date(dayStart(s||localDay()));d.setDate(d.getDate()+k);return localDateKey(d.getTime())};
+/**
+ * Décale une date au calendrier local et renvoie un Date à minuit.
+ * @param {Date|number} date Date ou timestamp de départ.
+ * @param {number} days Nombre de jours à ajouter ou retirer.
+ * @returns {Date} Date locale résultante à minuit.
+ */
+export const shiftLocalDate=(date,days)=>{
+  const d=new Date(date);
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate()+days);
+  return d;
+};
+/** Décale une date du nombre de jours demandé.
+ * @param {string} s Date de départ au format YYYY-MM-DD.
+ * @param {number} k Nombre de jours à ajouter ou retirer.
+ * @returns {string} Date résultante au format YYYY-MM-DD.
+ */
+export const shiftDay=(s,k)=>localDateKey(shiftLocalDate(dayStart(s||localDay()),k).getTime());
 /** Formate une valeur numérique pour l'affichage.
  * @param {number} v Valeur à formater.
  * @returns {string} Nombre arrondi ou tiret si non numérique.

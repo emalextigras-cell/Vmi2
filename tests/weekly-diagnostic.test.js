@@ -235,3 +235,15 @@ test('ignore un horodatage fini mais hors plage JavaScript sans faire échouer l
   assert.equal(result.periods[1].dayCount,7);
   assert.equal(result.duplicateTimestampCount,0);
 });
+
+test('conserve les bornes calendaires locales autour du 29 février', () => {
+  const history = [new Date(2024, 1, 29, 12).getTime(), new Date(2024, 2, 1, 12).getTime()]
+    .map(t => ({ t, st: 20, sh: 50, te: 10, he: 40, debit: 125 }));
+  const result = summarizeWeeklyDiagnostic(history, {
+    windowDays: 1, minSamplesPerDay: 1, minDaysPerWindow: 1, minEnergyDays: 1
+  });
+  assert.deepEqual(result.periods.map(period => [period.start, period.end]), [
+    ['2024-02-29', '2024-02-29'],
+    ['2024-03-01', '2024-03-01']
+  ]);
+});
