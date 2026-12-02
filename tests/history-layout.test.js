@@ -29,5 +29,6 @@ test('les captures live et la télémétrie restent stockées séparément de l�
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /history:data,sourceArchives,liveSamples,stateTelemetry/);
   assert.match(app, /metadata:meta/);
-  assert.match(app, /import\('.*history-chronology/);
+  assert.match(app, /from '\.\/modules\/history-chronology\.js'/);
+  assert.match(app, /from '\.\/modules\/history-chronology-renderer\.js'/);
 });
