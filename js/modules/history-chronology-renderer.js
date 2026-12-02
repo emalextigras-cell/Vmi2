@@ -93,7 +93,7 @@ function renderHistoryDay(doc, item, formatDate, formatNumber) {
 
 /**
  * @param {Document} doc
- * @param {object} item
+ * @param {Record<string, any>} item
  * @param {(timestamp:number)=>string} formatDate
  */
 function renderEvent(doc, item, formatDate) {
