@@ -115,6 +115,15 @@ summary{cursor:pointer}
 }
 .dashboard-status b{font-size:.78rem;color:var(--muted);font-weight:700}
 .dashboard-status p{margin:5px 0 0;font-size:.9rem;font-weight:650;overflow-wrap:anywhere}
+.dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dashboard-conclusion{margin:13px 0;font-size:.94rem;line-height:1.5}
+.dashboard-section-title{margin:17px 0 8px;font-size:.96rem}
+.dashboard-indicators .metric{background:var(--surface)}
+.dashboard-indicators .metric small{display:block;margin-top:8px;line-height:1.45}
+.dashboard-status p.note{font-size:.74rem;font-weight:450;color:var(--muted)}
+.dashboard-status p.advice{margin:7px 0 0;padding:8px 10px;font-size:.8rem}
+.dashboard-details{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:.86rem}
+.dashboard-details>summary{color:var(--accent);font-weight:700}
 .main-nav{
   position:sticky;top:0;z-index:20;display:flex;gap:7px;align-items:center;
   overflow-x:auto;padding:9px 10px;margin:0 0 17px;
