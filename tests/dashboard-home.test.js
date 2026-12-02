@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('l’accueil expose le centre de pilotage et ses trois indicateurs sans commandes', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const start = html.indexOf('id="accueil"');
+  const end = html.indexOf('</section>', start);
+  const home = html.slice(start, end);
+
+  for (const id of [
+    'dashboardConclusion','dashboardAnalysisStatus','dashboardDataStatus',
+    'dashboardHistoryFreshness','dashboardCoverage','dashboardConfidence',
+    'dashboardIndoorRH','dashboardIndoorHA','dashboardTrend','dashboardTrendContext',
+    'dashboardDeltaHA','dashboardDeltaContext','dashboardConnectionStatus',
+    'dashboardOperatingSpeed','dashboardOperatingBoost','dashboardOperatingVacation',
+    'dashboardLiveFreshness','dashboardRecommendations','dashboardFindings','dashboardLimits'
+  ]) {
+    assert.ok(home.includes('id="' + id + '"'), 'Identifiant d’accueil présent : ' + id);
+  }
+  assert.equal((home.match(/class="metric"/g) || []).length, 3, 'Trois indicateurs et pas davantage');
+  assert.doesNotMatch(home, /data-r=|data-v=|data-advanced=/, 'Aucune commande VMI sur l’accueil');
+  assert.match(app, /buildDashboardDecisionSummary/);
+  assert.match(app, /renderDashboardDecisionSummary/);
+  assert.match(worker, /\.\/js\/modules\/dashboard-summary\.js/);
+  assert.match(worker, /\.\/js\/modules\/dashboard-renderer\.js/);
+});
