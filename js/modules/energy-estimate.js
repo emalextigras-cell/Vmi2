@@ -1,6 +1,7 @@
 /** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
+import { deduplicateByRelevantValues } from './history.js';
 
 /**
  * Estimation indicative de l'énergie électrique du ventilateur PUREVENT.
@@ -19,26 +20,6 @@ const assertValidEnergyOptions = (maxGapHours, minDays = null) => {
   }
 };
 
-const deduplicateByRelevantValues = (rows, fingerprint) => {
-  const groups=[];
-  for(const row of rows){
-    const last=groups[groups.length-1];
-    if(last&&last.timestamp===row.t)last.rows.push(row);
-    else groups.push({timestamp:row.t,rows:[row]});
-  }
-  const unique=[];
-  let duplicateTimestampCount=0,conflictingTimestampCount=0;
-  for(const group of groups){
-    if(group.rows.length>1)duplicateTimestampCount++;
-    const signatures=new Set(group.rows.map(row=>JSON.stringify(fingerprint(row))));
-    if(signatures.size>1){
-      conflictingTimestampCount++;
-      continue;
-    }
-    unique.push(group.rows[0]);
-  }
-  return {rows:unique,duplicateTimestampCount,conflictingTimestampCount};
-};
 
 export const PUREVENT_FAN_POWER_POINTS = Object.freeze([
   Object.freeze({ flow: 50, powerW: 4 }),

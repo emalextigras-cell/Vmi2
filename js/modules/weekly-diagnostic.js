@@ -5,6 +5,7 @@ import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
 import { median } from './statistics.js';
 import { localDateKey } from './date-utils.js';
 import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
+import { deduplicateByRelevantValues } from './history.js';
 
 
 const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);
@@ -42,33 +43,11 @@ export function summarizeWeeklyDiagnostic(history,{
   const rows=(Array.isArray(history)?history:[])
     .filter(row=>!isPlaceholderSensorRecord(row)&&Number.isFinite(row?.t)&&Number.isFinite(new Date(row.t).getTime()))
     .sort((a,b)=>a.t-b.t);
-  // Un même horodatage ne doit jamais être arbitrairement représenté par
-  // la dernière ligne rencontrée : en cas de valeurs contradictoires,
-  // l'instant est écarté pour éviter de biaiser les médianes et l'énergie.
-  const groups=[];
-  for(const row of rows){
-    const last=groups[groups.length-1];
-    if(last&&last.timestamp===row.t)last.rows.push(row);
-    else groups.push({timestamp:row.t,rows:[row]});
-  }
-  const unique=[];
-  let duplicateTimestampCount=0;
-  let conflictingTimestampCount=0;
-  for(const group of groups){
-    if(group.rows.length>1)duplicateTimestampCount++;
-    // Seules les valeurs réellement utilisées par ce bilan définissent
-    // un conflit : hygrométrie, températures, horodatage et débit estimé.
-    // Les métadonnées brutes sans effet sur ce calcul ne doivent pas écarter
-    // un relevé autrement identique.
-    const fingerprints=new Set(group.rows.map(row=>JSON.stringify(
-      [row.t,row.debit,row.st,row.sh,row.te,row.he]
-    )));
-    if(fingerprints.size>1){
-      conflictingTimestampCount++;
-      continue;
-    }
-    unique.push(group.rows[0]);
-  }
+  // Les conflits sont définis par les seules valeurs utilisées par ce bilan.
+  const deduplicated = deduplicateByRelevantValues(rows, row =>
+    [row.t,row.debit,row.st,row.sh,row.te,row.he]
+  );
+  const { rows: unique, duplicateTimestampCount, conflictingTimestampCount } = deduplicated;
   if(!unique.length){
     return {status:'no-data',periods:[],comparison:null,minSamplesPerDay,minDaysPerWindow,windowDays,duplicateTimestampCount,conflictingTimestampCount};
   }
