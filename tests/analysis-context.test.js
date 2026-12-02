@@ -85,9 +85,11 @@ test('le contexte hygrométrique mutualise la préparation sans changer les règ
   assert.deepEqual(context.dailyTrends, analysis.summarizeDailyTrends(rows));
   assert.deepEqual(context.hourlyPatterns, analysis.analyzeHourlyPatterns(rows, 3));
   assert.deepEqual(context.rapidChanges, analysis.detectRapidChanges(rows));
-  assert.equal(context.hygrometricPeriods.sampleCount, 3);
-  assert.equal(context.hourlyPatterns.buckets.reduce((sum, bucket) => sum + bucket.sampleCount, 0), 3);
-  assert.equal(context.dailyTrends.days.reduce((sum, day) => sum + day.sampleCount, 0), 4);
+  // Les horodatages contradictoires sont exclus ; les relevés intérieurs
+  // sans mesures d'air entrant restent disponibles pour les tendances journalières.
+  assert.equal(context.hygrometricPeriods.sampleCount, 2);
+  assert.equal(context.hourlyPatterns.buckets.reduce((sum, bucket) => sum + bucket.sampleCount, 0), 2);
+  assert.equal(context.dailyTrends.days.reduce((sum, day) => sum + day.sampleCount, 0), 3);
   assert.equal(diagnosis.inputQuality.conflictingTimestampCount, 1);
   assert.deepEqual(rows, before);
 });
