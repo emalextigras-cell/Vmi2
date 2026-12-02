@@ -4,7 +4,7 @@
 import { estimateFanPowerFromFlow } from './energy-estimate.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
-import { localDaySegments } from './date-utils.js';
+import { localDateKey, localDaySegments } from './date-utils.js';
 import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
 import { deduplicateByRelevantValues } from './history.js';
 
