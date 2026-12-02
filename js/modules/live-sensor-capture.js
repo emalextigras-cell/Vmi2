@@ -1,0 +1,98 @@
+import { isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
+
+export const LIVE_SENSOR_CAPTURE_INTERVAL_MS = 5 * 60 * 1000;
+export const LIVE_SENSOR_MAX_AGE_MS = 35 * 1000;
+
+/** Retourne les mesures requises encore fraîches au moment de la capture. */
+export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
+  const reasons = [];
+  const fresh = timestamp => Number.isFinite(timestamp) && timestamp <= now && now - timestamp <= maxAgeMs;
+  if (!fresh(lastSeen.salon)) reasons.push('mesure du salon absente ou trop ancienne');
+  if (!fresh(lastSeen.probes)) reasons.push('mesures des sondes absentes ou trop anciennes');
+  if (!fresh(lastSeen.state)) reasons.push('état VMI absent ou trop ancien');
+  const valid = (value, check) => Number.isFinite(value) && check(value);
+  if (!valid(cur.sal_t, isPlausibleTemperature) || !valid(cur.sal_h, isPlausibleHumidity)) reasons.push('mesures intérieures invalides');
+  if (!valid(cur.s2_t, isPlausibleTemperature) || !valid(cur.s2_h, isPlausibleHumidity)) reasons.push('mesures d’air entrant invalides');
+  return { ready: reasons.length === 0, reasons };
+}
+
+/** Construit un échantillon brut et traçable à partir des dernières notifications BLE. */
+export function createLiveSensorSample({ now = Date.now(), sessionId, cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
+  if (typeof sessionId !== 'string' || !sessionId.trim()) return null;
+  const readiness = getLiveSensorCaptureReadiness({ now, cur, lastSeen, maxAgeMs });
+  if (!readiness.ready) return null;
+  const optional = (value, check) => Number.isFinite(value) && check(value) ? value : null;
+  return {
+    t: now, sessionId,
+    st: cur.sal_t, sh: cur.sal_h,
+    t1: optional(cur.s1_t, isPlausibleTemperature),
+    h1: optional(cur.s1_h, isPlausibleHumidity),
+    te: cur.s2_t, he: cur.s2_h,
+    rawSpeed: Number.isFinite(cur.vit) ? cur.vit - 1 : null,
+    boost: typeof cur.boost === 'boolean' ? cur.boost : null,
+    holiday: typeof cur.hol === 'boolean' ? cur.hol : null,
+    renewal: Number.isFinite(cur.renewal) ? cur.renewal : null,
+    airChangesPerHour: Number.isFinite(cur.airChangesPerHour) ? cur.airChangesPerHour : null,
+    airflowM3h: Number.isFinite(cur.airflowM3h) ? cur.airflowM3h : null,
+    fixedAirflow: typeof cur.fixedAirflow === 'boolean' ? cur.fixedAirflow : null,
+    sourceTimestamps: { salon: lastSeen.salon, probes: lastSeen.probes, state: lastSeen.state },
+    quality: {
+      roomFresh: true, probesFresh: true, stateFresh: true,
+      interiorValid: true, inletValid: true,
+      resistanceProbeValid: Number.isFinite(cur.s1_t) && isPlausibleTemperature(cur.s1_t) &&
+        Number.isFinite(cur.s1_h) && isPlausibleHumidity(cur.s1_h)
+    }
+  };
+}
+
+/** Valide les échantillons persistés ou importés sans modifier leur contenu. */
+export function normalizeLiveSensorSamples(records) {
+  if (!Array.isArray(records)) return [];
+  const byKey = new Map();
+  for (const record of records) {
+    if (!record || typeof record !== 'object' || Array.isArray(record) ||
+        !Number.isFinite(record.t) || typeof record.sessionId !== 'string' || !record.sessionId ||
+        !Number.isFinite(record.st) || !isPlausibleTemperature(record.st) ||
+        !Number.isFinite(record.sh) || !isPlausibleHumidity(record.sh) ||
+        !Number.isFinite(record.te) || !isPlausibleTemperature(record.te) ||
+        !Number.isFinite(record.he) || !isPlausibleHumidity(record.he) ||
+        !record.sourceTimestamps || typeof record.sourceTimestamps !== 'object' ||
+        !record.quality || typeof record.quality !== 'object') continue;
+    const key = record.sessionId + ':' + record.t;
+    byKey.set(key, {
+      t: record.t, sessionId: record.sessionId,
+      st: record.st, sh: record.sh, t1: Number.isFinite(record.t1) ? record.t1 : null,
+      h1: Number.isFinite(record.h1) ? record.h1 : null, te: record.te, he: record.he,
+      rawSpeed: Number.isFinite(record.rawSpeed) ? record.rawSpeed : null,
+      boost: typeof record.boost === 'boolean' ? record.boost : null,
+      holiday: typeof record.holiday === 'boolean' ? record.holiday : null,
+      renewal: Number.isFinite(record.renewal) ? record.renewal : null,
+      airChangesPerHour: Number.isFinite(record.airChangesPerHour) ? record.airChangesPerHour : null,
+      airflowM3h: Number.isFinite(record.airflowM3h) ? record.airflowM3h : null,
+      fixedAirflow: typeof record.fixedAirflow === 'boolean' ? record.fixedAirflow : null,
+      sourceTimestamps: { salon: record.sourceTimestamps.salon, probes: record.sourceTimestamps.probes, state: record.sourceTimestamps.state },
+      quality: {
+        roomFresh: record.quality.roomFresh === true,
+        probesFresh: record.quality.probesFresh === true,
+        stateFresh: record.quality.stateFresh === true,
+        interiorValid: record.quality.interiorValid === true,
+        inletValid: record.quality.inletValid === true,
+        resistanceProbeValid: record.quality.resistanceProbeValid === true
+      }
+    });
+  }
+  return [...byKey.values()].sort((a, b) => a.t - b.t);
+}
+
+/** Ajoute un échantillon, dédoublonné par session et horodatage. */
+export function appendLiveSensorSample(records, sample) {
+  if (!sample) return normalizeLiveSensorSamples(records);
+  return normalizeLiveSensorSamples([...normalizeLiveSensorSamples(records), sample]);
+}
+
+/** Fusionne deux ensembles d'échantillons en conservant les sessions et l'ordre temporel. */
+export function mergeLiveSensorSamples(current = [], imported = [], maxTimestamp = Date.now()) {
+  const eligible = [...normalizeLiveSensorSamples(current), ...normalizeLiveSensorSamples(imported)]
+    .filter(record => record.t <= maxTimestamp);
+  return normalizeLiveSensorSamples(eligible);
+}
