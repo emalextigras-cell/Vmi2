@@ -1,3 +1,5 @@
+import { formatDuration } from './date-utils.js';
+
 /**
  * Rendu de l'historique des états reçus par Bluetooth.
  * Les points représentent les premières trames des états nouveaux ; les répétitions
@@ -225,14 +227,6 @@ export function renderStateTelemetryChart({
   return summary;
 }
 
-function formatDuration(milliseconds) {
-  const minutes = Math.round(milliseconds / 60000);
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
-  if (days) return `${days} j ${hours % 24} h`;
-  if (hours) return `${hours} h ${minutes % 60} min`;
-  return `${minutes} min`;
-}
 
 
 /**
