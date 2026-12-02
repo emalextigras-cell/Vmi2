@@ -195,6 +195,29 @@ export interface DailyTrendDay {
   date:string; sampleCount:number; medianRH:number|null;
   medianTemperature:number|null; medianAbsoluteHumidity:number|null;
 }
+export interface PairedHygrometrySummary {
+  sampleCount:number; enough:boolean;
+  medianIndoorTemperature:number|null; medianIncomingTemperature:number|null;
+  medianIndoorRH:number|null; medianIncomingRH:number|null;
+  medianIndoorHA:number|null; medianIncomingHA:number|null; medianDeltaHA:number|null;
+}
+export interface HourlyProfile24hBucket extends PairedHygrometrySummary {
+  hour:number; label:string;
+}
+export interface HourlyProfile24hResult { buckets:HourlyProfile24hBucket[]; minSamples:number; }
+export interface DailyPairedHygrometryDay extends PairedHygrometrySummary { date:string; }
+export interface DailyPairedHygrometryResult { days:DailyPairedHygrometryDay[]; minSamples:number; }
+export interface SeasonalPairedHygrometrySeason {
+  season:'hiver'|'printemps'|'été'|'automne';
+  sampleCount:number; dayCount:number; representativeDayCount:number; sufficient:boolean;
+  medianIndoorTemperature:number|null; medianIncomingTemperature:number|null;
+  medianIndoorRH:number|null; medianIncomingRH:number|null;
+  medianIndoorHA:number|null; medianIncomingHA:number|null; medianDeltaHA:number|null;
+}
+export interface SeasonalPairedHygrometryResult {
+  minSamplesPerDay:number; minDays:number; seasons:SeasonalPairedHygrometrySeason[];
+}
+
 export interface DailyTrendsResult {
   days:DailyTrendDay[]; sampledDays:number; latest:DailyTrendDay|null;
   previous:DailyTrendDay|null; changeRH:number|null; changeAbsoluteHumidity:number|null;
