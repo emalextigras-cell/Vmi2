@@ -81,7 +81,7 @@ La revue a identifié des candidats à simplification, mais les informations dis
 ### Prochaine passe recommandée
 
 1. Auditer les frontières entre les tests de qualité des mesures (`data-quality`, `measurement-filter`, `measurement-quality-integration`) pour vérifier que chaque suite protège une couche distincte.
-2. Examiner les tests structurels (`app-shell`, `repository-integrity`, `layer-boundaries`, `module-entrypoints)) afin de distinguer les invariants nécessaires des assertions trop liées à l'organisation interne.
+2. Examiner les tests structurels (`app-shell`, `repository-integrity`, `layer-boundaries`, `module-entrypoints`) afin de distinguer les invariants nécessaires des assertions trop liées à l'organisation interne.
 3. Ne supprimer un scénario que si son équivalence est démontrée par les entrées, la fonction testée et les assertions ; comparer le nombre de tests et la CI avant/après.
 
 ## Limites de cet audit
