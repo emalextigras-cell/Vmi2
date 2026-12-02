@@ -1,7 +1,7 @@
 import { DAY, pad, localDay, shiftDay, fmt, num, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
-import { createBackupSnapshot, createBackupSnapshotV2, mergeBackupData } from './modules/backup.js';
+import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from './modules/backup.js';
 import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
@@ -23,6 +23,7 @@ import { isPlausibleHumidity, isPlausibleTemperature } from './modules/data-qual
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
+import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample } from './modules/live-sensor-capture.js';
 import { applyAdvancedCommand } from './modules/bluetooth-advanced-commands.js';
 import { createStateTelemetryRecord, appendStateTelemetry, normalizeStateTelemetry } from './modules/bluetooth-state-telemetry.js';
 import { renderStateTelemetryChart, renderOperatingProfile } from './modules/bluetooth-telemetry-chart.js';
@@ -74,6 +75,9 @@ let manualCommandPending=false,bluetoothService=null;
 /** @type {UnknownRecord} */ let meta={};
 let cur={},lastSeen={};
 let stateTelemetry=[];
+let liveSamples=[];
+let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
+let liveSampleWrite=Promise.resolve();
 let stateTelemetryRangeDays=30;
 let stateTelemetryWrite=Promise.resolve();
 /** @type {VmiRecord[]} */ let hist=[];
@@ -154,6 +158,8 @@ async function readOldDatabase(){
 }
 async function init(){
  const storedHistory=await dbGet('hist');
+ const storedLiveSamples=await dbGet('liveSamples');
+ liveSamples=normalizeLiveSensorSamples(storedLiveSamples);
  const storedMeta=await dbGet('meta');
  const storedStateTelemetry=await dbGet('stateTelemetry');
  stateTelemetry=normalizeStateTelemetry(storedStateTelemetry);
@@ -209,6 +215,7 @@ async function init(){
   await dbSet('live',[]);
  }
  render();
+ refreshLiveCaptureControls();
 }
 
 /* Psychrométrie : approximation de Magnus */
@@ -239,6 +246,87 @@ async function setClock(allowDuringDownload=false){
  $('dlp').textContent=ok?'Heure confirmée par la VMI : '+d.toLocaleString('fr-FR'):'Mise à l’heure écrite, mais accusé protocolaire absent.';
  return ok;
 }
+
+function refreshLiveCaptureControls(message=null){
+ const start=$('startLiveCapture'),stop=$('stopLiveCapture'),exportButton=$('exportLiveCapture'),status=$('liveCaptureStatus');
+ if(start)start.disabled=!connected()||liveCaptureState.active;
+ if(stop)stop.disabled=!liveCaptureState.active;
+ if(exportButton)exportButton.disabled=!liveSamples.length;
+ if(status){
+  if(message)status.textContent=message;
+  else if(liveCaptureState.active){
+   const count=liveSamples.filter(sample=>sample.sessionId===liveCaptureState.sessionId).length;
+   status.textContent='Capture active · '+count+' relevé(s) dans cette session · un relevé toutes les 5 minutes. Arrêt automatique à la déconnexion.';
+  }else{
+   status.textContent='Capture inactive · '+liveSamples.length+' relevé(s) conservé(s) localement. Démarre-la manuellement pendant une connexion Bluetooth.';
+  }
+ }
+}
+function stopLiveSensorCapture(reason='Capture arrêtée.'){
+ if(!liveCaptureState.active)return;
+ liveCaptureState.active=false;
+ liveCaptureState.nextSampleAt=null;
+ liveCaptureState.sessionId=null;
+ liveCaptureState.startedAt=null;
+ refreshLiveCaptureControls(reason+' '+liveSamples.length+' relevé(s) conservé(s).');
+}
+function startLiveSensorCapture(){
+ if(!connected()){refreshLiveCaptureControls('Connecte-toi à la VMI avant de démarrer la capture.');return}
+ if(liveCaptureState.active)return;
+ const now=Date.now();
+ const sessionId=globalThis.crypto?.randomUUID?.()||('capture-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,10));
+ liveCaptureState={active:true,sessionId,startedAt:now,nextSampleAt:now,pending:false};
+ refreshLiveCaptureControls('Capture démarrée. Première mesure dès que les trois flux Bluetooth sont frais.');
+ void tickLiveSensorCapture(now);
+}
+async function tickLiveSensorCapture(now=Date.now()){
+ if(!liveCaptureState.active||liveCaptureState.pending||now<(liveCaptureState.nextSampleAt??Infinity))return;
+ if(!connected()){stopLiveSensorCapture('Connexion Bluetooth interrompue : capture arrêtée.');return}
+ const readiness=getLiveSensorCaptureReadiness({now,cur,lastSeen});
+ if(!readiness.ready){
+  liveCaptureState.nextSampleAt=now+5000;
+  refreshLiveCaptureControls('Capture active · en attente de mesures fraîches : '+readiness.reasons.join(' ; ')+'.');
+  return;
+ }
+ const sample=createLiveSensorSample({now,sessionId:liveCaptureState.sessionId,cur,lastSeen});
+ if(!sample){
+  liveCaptureState.nextSampleAt=now+5000;
+  refreshLiveCaptureControls('Capture active · échantillon non valide, nouvelle tentative dans 5 secondes.');
+  return;
+ }
+ const next=appendLiveSensorSample(liveSamples,sample);
+ liveCaptureState.pending=true;
+ const snapshot=next;
+ liveSampleWrite=liveSampleWrite.then(async()=>{
+  await persist('liveSamples',snapshot,'Enregistrement des captures Bluetooth');
+  liveSamples=snapshot;
+  liveCaptureState.nextSampleAt=sample.t+LIVE_SENSOR_CAPTURE_INTERVAL_MS;
+  refreshLiveCaptureControls('Mesure enregistrée à '+new Date(sample.t).toLocaleTimeString('fr-FR')+'. Prochaine capture dans 5 minutes.');
+ }).catch(error=>{
+  liveCaptureState.nextSampleAt=Date.now()+5000;
+  refreshLiveCaptureControls('Échec de sauvegarde de la capture : '+(error?.message||error)+'. Nouvelle tentative dans 5 secondes.');
+ }).finally(()=>{liveCaptureState.pending=false});
+ await liveSampleWrite;
+}
+function exportLiveSensorSamplesCsv(){
+ if(!liveSamples.length){refreshLiveCaptureControls('Aucune capture Bluetooth à exporter.');return}
+ const fields=['Date','Session','Temp salon °C','HR salon %','Temp sonde 1 °C','HR sonde 1 %','Temp air entrant °C','HR air entrant %','Code vitesse brut','Boost','Vacances','Renouvellement brut','Renouvellement vol/h','Débit m3/h','Débit fixe','Horodatage salon','Horodatage sondes','Horodatage état'];
+ const cell=value=>{const text=value==null?'':String(value).replace('.',',');return /[;"\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
+ const rows=[fields.map(cell).join(';')];
+ for(const sample of liveSamples){
+  rows.push([
+   fmtLocal(sample.t),sample.sessionId,sample.st,sample.sh,sample.t1,sample.h1,sample.te,sample.he,
+   sample.rawSpeed,sample.boost,sample.holiday,sample.renewal,sample.airChangesPerHour,
+   sample.airflowM3h,sample.fixedAirflow,
+   fmtLocal(sample.sourceTimestamps.salon),fmtLocal(sample.sourceTimestamps.probes),fmtLocal(sample.sourceTimestamps.state)
+  ].map(cell).join(';'));
+ }
+ downloadText(rows.join('\r\n'), 'vmi-captures-bluetooth-'+localDay()+'.csv','text/csv;charset=utf-8');
+ refreshLiveCaptureControls(liveSamples.length+' capture(s) exportée(s) en CSV.');
+}
+$('startLiveCapture').onclick=startLiveSensorCapture;
+$('stopLiveCapture').onclick=()=>stopLiveSensorCapture('Capture arrêtée manuellement.');
+$('exportLiveCapture').onclick=exportLiveSensorSamplesCsv;
 
 function recordStateTelemetry({timestamp,decoded}){
  const record=createStateTelemetryRecord({timestamp,decoded});
@@ -303,8 +391,10 @@ bluetoothService=createBluetoothService({
  onConnected:()=>{
   liveMeasurementFilters.resetAll();
   lastSeen={};
+  refreshLiveCaptureControls();
  },
  onSessionCleanup:()=>{
+  stopLiveSensorCapture('Déconnexion Bluetooth : capture arrêtée.');
   liveMeasurementFilters.resetAll();
   if(download.on)void finishDownload(false,true,true);
   manualCommandPending=false;
@@ -316,6 +406,7 @@ bluetoothService=createBluetoothService({
  },
  onManualConnectSettled:isConnected=>{
   $('conn').disabled=isConnected;
+  refreshLiveCaptureControls();
  }
 });
 
@@ -1256,7 +1347,7 @@ function render(){
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;
 
-setInterval(()=>{if(cur.sal_t!==undefined)updateLiveMetrics();else $('sampleAge').textContent=buildLiveFreshnessText(lastSeen);refreshTechnicalDiagnostic()},5000);
+setInterval(()=>{if(cur.sal_t!==undefined)updateLiveMetrics();else $('sampleAge').textContent=buildLiveFreshnessText(lastSeen);refreshTechnicalDiagnostic();void tickLiveSensorCapture(Date.now())},5000);
 refreshTechnicalDiagnostic();
 $('copyLog').onclick=()=>navigator.clipboard.writeText(logLines.join('\n')).then(()=>showError('Journal copié.'),showError);
 $('clearLog').onclick=()=>{logLines=[];$('log').textContent=''};
