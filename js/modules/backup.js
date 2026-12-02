@@ -5,6 +5,7 @@
 import { mergeRecordFields, isRawDateEligible } from './history.js';
 import { mergeStateTelemetry } from './bluetooth-state-telemetry.js';
 import { serializeSourceArchiveForBackup } from './source-archive.js';
+import { normalizeLiveSensorSamples, mergeLiveSensorSamples } from './live-sensor-capture.js';
 
 /** Construit une sauvegarde versionnée sans modifier les données sources.
  * @param {{hist: VmiRecord[], live: VmiRecord[], meta: UnknownRecord, stateTelemetry?: object[], exportedAt?: string}} options Données à sauvegarder et horodatage d'export.
@@ -48,19 +49,45 @@ export async function createBackupSnapshotV2({
   return snapshot;
 }
 
+/**
+ * Construit une sauvegarde JSON v3 avec captures BLE et, facultativement, les sources originales.
+ * Les versions v1 et v2 restent inchangées.
+ * @param {{hist:VmiRecord[],live:VmiRecord[],meta:UnknownRecord,stateTelemetry?:object[],liveSamples:object[],sourceArchives?:object[],exportedAt?:string,cryptoProvider?:Crypto}} options Données de sauvegarde.
+ * @returns {Promise<UnknownRecord>} Snapshot JSON v3.
+ */
+export async function createBackupSnapshotV3({
+  hist, live, meta, stateTelemetry, liveSamples, sourceArchives, exportedAt = new Date().toISOString(), cryptoProvider
+}) {
+  if (!Array.isArray(liveSamples)) throw new TypeError('Une liste de captures Bluetooth est obligatoire pour une sauvegarde v3.');
+  const snapshot = {
+    app: 'vmi-purevent', version: 3, exportedAt,
+    hist: Array.isArray(hist) ? hist : [],
+    live: Array.isArray(live) ? live : [],
+    meta: meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {},
+    liveSamples: normalizeLiveSensorSamples(liveSamples)
+  };
+  if (Array.isArray(stateTelemetry) && stateTelemetry.length) snapshot.stateTelemetry = stateTelemetry;
+  if (Array.isArray(sourceArchives)) {
+    const serializedArchives = [];
+    for (const archive of sourceArchives) serializedArchives.push(await serializeSourceArchiveForBackup(archive, cryptoProvider));
+    snapshot.sourceArchives = serializedArchives;
+  }
+  return snapshot;
+}
+
 /** Fusionne une sauvegarde dans les données locales en préservant les champs existants.
- * @param {{backup: UnknownRecord, currentHist?: VmiRecord[], currentLive?: VmiRecord[], currentStateTelemetry?: object[], currentMeta?: UnknownRecord, minValid: number, maxLive?: number, maxStateTelemetry?: number, maxTimestamp?: number}} options Sauvegarde et état local à fusionner.
+ * @param {{backup: UnknownRecord, currentHist?: VmiRecord[], currentLive?: VmiRecord[], currentStateTelemetry?: object[], currentLiveSamples?: object[], currentMeta?: UnknownRecord, minValid: number, maxLive?: number, maxStateTelemetry?: number, maxTimestamp?: number}} options Sauvegarde et état local à fusionner.
  * @returns {BackupMergeResult} Données fusionnées et compteurs d'import.
  */
 export function mergeBackupData({
-  backup, currentHist = [], currentLive = [], currentStateTelemetry = [], currentMeta = {},
+  backup, currentHist = [], currentLive = [], currentStateTelemetry = [], currentLiveSamples = [], currentMeta = {},
   minValid, maxLive = 10000, maxStateTelemetry = 2000, maxTimestamp = Date.now()
 }) {
   if (!backup || backup.app !== 'vmi-purevent' || !Array.isArray(backup.hist)) {
     throw new Error('Fichier de sauvegarde non reconnu.');
   }
   const backupVersion = backup.version ?? 1;
-  if (backupVersion !== 1 && backupVersion !== 2) {
+  if (backupVersion !== 1 && backupVersion !== 2 && backupVersion !== 3) {
     throw new Error('Version de sauvegarde non prise en charge.');
   }
   const source = /** @type {UnknownRecord & {hist:VmiRecord[], live?:VmiRecord[], meta?:{lastSync?:string}}} */ (backup);
@@ -132,10 +159,10 @@ export function mergeBackupData({
     if(maxLive===0) live=[];
     else if(live.length>maxLive) live=live.slice(-maxLive);
   }
-  const stateTelemetry = Array.isArray(source.stateTelemetry)
+  if (backupVersion === 3 && !Array.isArray(source.liveSamples)) {\n    throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');\n  }\n  const liveSamples = backupVersion === 3\n    ? mergeLiveSensorSamples(currentLiveSamples, source.liveSamples, maxTimestamp)\n    : normalizeLiveSensorSamples(currentLiveSamples);\n  const stateTelemetry = Array.isArray(source.stateTelemetry)
     ? mergeStateTelemetry(currentStateTelemetry, source.stateTelemetry, maxTimestamp, maxStateTelemetry)
     : currentStateTelemetry;
   const meta={...(currentMeta && typeof currentMeta === 'object' && !Array.isArray(currentMeta) ? currentMeta : {})};
   if(source.meta?.lastSync&&(!meta.lastSync||source.meta.lastSync>String(meta.lastSync))) meta.lastSync=source.meta.lastSync;
-  return { hist, live, stateTelemetry, meta, addedHistory, enrichedHistory, addedLive };
+  return { hist, live, liveSamples, stateTelemetry, meta, addedHistory, enrichedHistory, addedLive };
 }
