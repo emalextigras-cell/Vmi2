@@ -80,6 +80,10 @@ export function isValidSourceArchiveRecord(record) {
     SUPPORTED_EXTENSIONS.has(candidate.format) &&
     typeof candidate.importedAt === 'string' &&
     Number.isFinite(Date.parse(candidate.importedAt)) &&
+    typeof candidate.lastImportedAt === 'string' &&
+    Number.isFinite(Date.parse(candidate.lastImportedAt)) &&
+    (candidate.lastModified === null || (typeof candidate.lastModified === 'number' && Number.isFinite(candidate.lastModified))) &&
+    typeof candidate.mimeType === 'string' &&
     typeof candidate.importCount === 'number' &&
     Number.isSafeInteger(candidate.importCount) &&
     candidate.importCount >= 1 &&
@@ -266,4 +270,112 @@ export async function listSourceArchives(store) {
   return [...index.archives].sort((left, right) =>
     Date.parse(right.lastImportedAt ?? right.importedAt) -
     Date.parse(left.lastImportedAt ?? left.importedAt));
+}
+
+
+/** Encode des octets en base64 sans dépasser la limite d'arguments JavaScript. */
+function encodeBase64(bytes) {
+  if (typeof btoa !== 'function') throw new Error('Encodage base64 indisponible dans cet environnement.');
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/** Décode une chaîne base64 stricte en octets. */
+function decodeBase64(value) {
+  if (typeof value !== 'string' ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    throw new TypeError('Contenu base64 d’archive source invalide.');
+  }
+  if (typeof atob !== 'function') throw new Error('Décodage base64 indisponible dans cet environnement.');
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+/**
+ * Sérialise une archive après vérification de son empreinte.
+ * @param {unknown} record Archive IndexedDB.
+ * @param {Crypto} [cryptoProvider] Fournisseur Web Crypto.
+ * @returns {Promise<object>} Archive compatible JSON v2, Blob encodé en base64.
+ */
+export async function serializeSourceArchiveForBackup(record, cryptoProvider = globalThis.crypto) {
+  if (!isValidSourceArchiveRecord(record)) throw new TypeError('Archive source invalide pour la sauvegarde.');
+  const integrity = await verifySourceArchive(record, cryptoProvider);
+  if (!integrity.valid) throw new Error('Archive source corrompue : empreinte SHA-256 incorrecte.');
+  const archive = /** @type {SourceArchiveRecord} */ (record);
+  const bytes = new Uint8Array(await archive.blob.arrayBuffer());
+  return {
+    schemaVersion: archive.schemaVersion,
+    ...toIndexEntry(archive),
+    contentBase64: encodeBase64(bytes)
+  };
+}
+
+/**
+ * Prépare les écritures IndexedDB d'une restauration JSON v2.
+ * Toutes les archives sont décodées et vérifiées avant qu'une écriture soit effectuée.
+ * Le résultat peut être ajouté à la même transaction setMany() que l'historique.
+ * @param {unknown} sourceArchives Archives sérialisées de la sauvegarde v2.
+ * @param {{get:(key:IDBValidKey)=>Promise<unknown>}} store Stockage existant.
+ * @param {Crypto} [cryptoProvider] Fournisseur Web Crypto.
+ * @returns {Promise<{entries:Array<[IDBValidKey,unknown]>,archiveCount:number}>}
+ */
+export async function prepareSourceArchiveRestoreEntries(sourceArchives, store, cryptoProvider = globalThis.crypto) {
+  assertReadableStore(store);
+  if (!Array.isArray(sourceArchives)) throw new TypeError('La liste des archives source de la sauvegarde v2 est invalide.');
+  const recordsById = new Map();
+  for (const value of sourceArchives) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError('Métadonnées d’archive source invalides.');
+    }
+    const candidate = /** @type {Record<string,unknown>} */ (value);
+    const bytes = decodeBase64(candidate.contentBase64);
+    if (candidate.size !== bytes.byteLength) {
+      throw new Error('Taille de l’archive source incohérente avec son contenu encodé.');
+    }
+    const record = {
+      schemaVersion: candidate.schemaVersion,
+      id: candidate.id,
+      sha256: candidate.sha256,
+      fileName: candidate.fileName,
+      mimeType: candidate.mimeType,
+      size: candidate.size,
+      lastModified: candidate.lastModified,
+      format: candidate.format,
+      importedAt: candidate.importedAt,
+      lastImportedAt: candidate.lastImportedAt,
+      importCount: candidate.importCount,
+      blob: new Blob([bytes], { type: String(candidate.mimeType ?? '') })
+    };
+    if (!isValidSourceArchiveRecord(record)) throw new TypeError('Métadonnées d’archive source non reconnues.');
+    const actual = await sha256Blob(record.blob, cryptoProvider);
+    if (actual !== record.sha256) throw new Error('Échec de vérification SHA-256 d’une archive source.');
+    if (!recordsById.has(record.id)) recordsById.set(record.id, record);
+  }
+
+  if (!recordsById.size) return { entries: [], archiveCount: 0 };
+  const index = normalizeIndex(await store.get(INDEX_KEY));
+  const indexed = new Map(index.archives.map(entry => [entry.id, entry]));
+  const entries = [];
+  for (const record of recordsById.values()) {
+    const key = ARCHIVE_KEY_PREFIX + record.id;
+    const existing = await store.get(key);
+    let selected = record;
+    if (isValidSourceArchiveRecord(existing) && existing.id === record.id &&
+        (await verifySourceArchive(existing, cryptoProvider)).valid) {
+      selected = existing;
+    } else {
+      entries.push([key, record]);
+    }
+    indexed.set(record.id, toIndexEntry(selected));
+  }
+  const archives = [...indexed.values()].sort((left, right) =>
+    Date.parse(right.lastImportedAt ?? right.importedAt) - Date.parse(left.lastImportedAt ?? left.importedAt));
+  entries.push([INDEX_KEY, { schemaVersion: 1, archives }]);
+  return { entries, archiveCount: recordsById.size };
 }
