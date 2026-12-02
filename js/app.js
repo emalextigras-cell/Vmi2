@@ -15,7 +15,7 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow } from './modules/sync.js';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile } from './modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
@@ -565,16 +565,20 @@ $('clk').onclick=()=>setClock(false);
 async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  const future=recs.filter(record=>Number.isFinite(record.t)&&record.t>maxTimestamp);
  if(future.length)log(`${label} : dates futures reçues (${future.map(record=>record.rk+' · +'+Math.round((record.t-maxTimestamp)/1000)+' s').join(' ; ')})`);
+ const excludedRecords=new Set(Array.isArray(options.excludedRecords)?options.excludedRecords:[]);
  const {fixed,kept,futureDetails,counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate}=fixClock(recs,filterRawDateHistory(hist,MIN_VALID,maxTimestamp),MIN_VALID,maxTimestamp,options);
  if(counterReset)log(`${label} : discontinuité du compteur d détectée (${counterResetDetails.current} après ${counterResetDetails.previousMax}) ; ancien historique exclu des repères. ${referenceCount?`Nouveau recalage établi avec ${referenceCount} repère(s) entrant(s).`:'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'}`);
  else if(referenceCount)log(`${label} : repères date/compteur ${concordantCount}/${referenceCount} concordants (${concordanceRate} %).`);
  if(futureDetails.length)log(`${label} : dates futures après correction (${futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')})`);
  const keptSet=new Set(kept);
  const discarded=recs.filter(record=>!keptSet.has(record));
- if(discarded.length)log(`${label} : lignes écartées (${discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')})`);
+ const conflictingKept=kept.filter(record=>excludedRecords.has(record));
+ const importable=kept.filter(record=>!excludedRecords.has(record));
+ if(discarded.length)log(`${label} : lignes écartées par contrôle des dates (${discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')})`);
+ if(conflictingKept.length)log(`${label} : ${conflictingKept.length} relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.`);
  const committed=await commitHistorySync({
   currentRecords:hist,
-  importedRecords:kept,
+  importedRecords:importable,
   maxTimestamp,
   futureToleranceMs:options.futureToleranceMs,
   maxRecords:HIST_MAX,
@@ -585,11 +589,11 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  if(options.metadataToCommit!==undefined)meta=options.metadataToCommit;
  if(committed.removed)log(`Historique limité à ${HIST_MAX} relevés (les plus anciens supprimés).`);
   // Conserver le jour choisi : une synchronisation en arrière-plan ne doit pas réinitialiser les graphiques.
- const lost=recs.length-kept.length;
+ const lost=discarded.length;
  $('importInfo').textContent=`${label} : ${recs.length} relevés lus${fixed?`, dont ${fixed} dont la date a été corrigée (horloge de la VMI fausse)`:''}${lost?`, ${lost} écartés (date invalide ou postérieure à la synchronisation)`:''}.`;
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:kept.length,discardedCount:discarded.length};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:kept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
@@ -761,10 +765,11 @@ $('fx').onchange=async e=>{
     sourceArchiveId:sourceArchive.id,
     sourceFileName:sourceArchive.fileName
    }));
-   const ingestion=await ingest(records,'Import');
-   return {...parsed,records,ingestion};
+   const conflictPartition=partitionConflictingImportRecords(records,parsed.conflictingTimestamps);
+   const ingestion=await ingest(records,'Import',Date.now(),{excludedRecords:conflictPartition.conflictingRecords});
+   return {...parsed,records,ingestion,conflictingRecordCount:conflictPartition.conflictingRecords.length};
   });
-  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.keptCount} conservé(s) après contrôle des dates, ${imported.ingestion.discardedCount} écarté(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s).`;
+  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.keptCount} admissible(s) après contrôle des dates, ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
   $('importInfo').textContent=details;
   log(details);
   void updateBackupSourceEstimate();
