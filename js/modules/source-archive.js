@@ -147,7 +147,7 @@ function toIndexEntry(record) {
  */
 export async function verifySourceArchive(record, cryptoProvider = globalThis.crypto) {
   if (!isValidSourceArchiveRecord(record)) {
-    return { valid: false, expected: record?.id ?? null, actual: null, reason: 'invalid-record' };
+    return { valid: false, expected: null, actual: null, reason: 'invalid-record' };
   }
   const actual = await sha256Blob(record.blob, cryptoProvider);
   return {
