@@ -201,7 +201,7 @@ export async function saveSourceArchive(file, store, options = {}) {
  * @returns {Promise<object|null>} Enregistrement complet ou null.
  */
 export async function getSourceArchive(store, id) {
-  assertStore(store);
+  assertReadableStore(store);
   if (typeof id !== 'string' || !SHA256_PATTERN.test(id)) {
     throw new TypeError('Identifiant d’archive SHA-256 invalide.');
   }
@@ -219,7 +219,7 @@ export async function getSourceArchive(store, id) {
  * @returns {Promise<object[]>} Métadonnées triées de la plus récente à la plus ancienne.
  */
 export async function listSourceArchives(store) {
-  assertStore(store);
+  assertReadableStore(store);
   const index = normalizeIndex(await store.get(INDEX_KEY));
   return [...index.archives].sort((left, right) =>
     Date.parse(right.lastImportedAt ?? right.importedAt) -
