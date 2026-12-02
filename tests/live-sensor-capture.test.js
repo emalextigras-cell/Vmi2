@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness,
+  createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample,
+  mergeLiveSensorSamples
+} from '../js/modules/live-sensor-capture.js';
+
+const now = Date.UTC(2026, 11, 2, 10);
+const cur = {
+  sal_t:20.1,sal_h:51.2,s1_t:19.8,s1_h:60.1,s2_t:17.4,s2_h:72.3,
+  vit:2,boost:false,hol:false,renewal:360,airChangesPerHour:0.36,
+  airflowM3h:121,fixedAirflow:false
+};
+const lastSeen = {salon:now-1000,probes:now-2000,state:now-3000};
+
+test('capture à une cadence de cinq minutes',()=>{
+  assert.equal(LIVE_SENSOR_CAPTURE_INTERVAL_MS,300000);
+});
+
+test('exige des mesures salon, sondes et état VMI récentes',()=>{
+  assert.deepEqual(getLiveSensorCaptureReadiness({now,cur,lastSeen}),{ready:true,reasons:[]});
+  const stale=getLiveSensorCaptureReadiness({now,cur,lastSeen:{...lastSeen,probes:now-36000}});
+  assert.equal(stale.ready,false);
+  assert.match(stale.reasons.join(' '),/sondes absentes ou trop anciennes/);
+  assert.equal(createLiveSensorSample({now,sessionId:'session-1',cur,lastSeen:{...lastSeen,state:now-36000}}),null);
+});
+
+test('construit un échantillon brut avec provenance et état observé',()=>{
+  const sample=createLiveSensorSample({now,sessionId:'session-1',cur,lastSeen});
+  assert.equal(sample.t,now);
+  assert.equal(sample.st,20.1);
+  assert.equal(sample.te,17.4);
+  assert.equal(sample.rawSpeed,1);
+  assert.deepEqual(sample.sourceTimestamps,lastSeen);
+  assert.equal(sample.quality.inletValid,true);
+  assert.equal(sample.quality.resistanceProbeValid,true);
+});
+
+test('refuse les valeurs requises hors plage sans modifier les mesures reçues',()=>{
+  const invalid={...cur,sal_h:120};
+  assert.equal(createLiveSensorSample({now,sessionId:'session-1',cur:invalid,lastSeen}),null);
+  assert.equal(invalid.sal_h,120);
+});
+
+test('normalise, trie et dédoublonne les échantillons par session et horodatage',()=>{
+  const first=createLiveSensorSample({now,sessionId:'session-1',cur,lastSeen});
+  const second=createLiveSensorSample({now:now+300000,sessionId:'session-1',cur,lastSeen});
+  assert.deepEqual(appendLiveSensorSample([second],first).map(row=>row.t),[now,now+300000]);
+  assert.equal(appendLiveSensorSample([first],first).length,1);
+  assert.equal(normalizeLiveSensorSamples([first,{...first,st:NaN}]).length,1);
+});
+
+test('fusionne les sessions et écarte les dates futures',()=>{
+  const a=createLiveSensorSample({now,sessionId:'a',cur,lastSeen});
+  const b=createLiveSensorSample({now:now+300000,sessionId:'b',cur,lastSeen});
+  assert.deepEqual(mergeLiveSensorSamples([a],[b],now).map(row=>row.sessionId),['a']);
+});
