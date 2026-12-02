@@ -4,10 +4,13 @@ import { readFile } from 'node:fs/promises';
 
 test('la navigation principale expose les six rubriques UX validées', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const nav = html.match(/<nav class="main-nav"[^>]*>([\\s\\S]*?)<\\/nav>/)?.[1];
-  assert.ok(nav, 'navigation principale présente');
+  const navStart = html.indexOf('<nav class="main-nav"');
+  const navEnd = html.indexOf('</nav>', navStart);
+  assert.notEqual(navStart, -1, 'navigation principale présente');
+  assert.notEqual(navEnd, -1, 'navigation principale fermée');
+  const nav = html.slice(navStart, navEnd);
 
-  const links = Array.from(nav.matchAll(/<a href="#([^"]+)">([^<]+)<\\/a>/g), match => ({
+  const links = Array.from(nav.matchAll(/<a href="#([^"]+)">([^<]+)<\/a>/g), match => ({
     id: match[1],
     label: match[2]
   }));
