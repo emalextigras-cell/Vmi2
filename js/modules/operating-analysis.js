@@ -2,6 +2,7 @@
 /** @typedef {import('../types/vmi-types.js').AnalysisOptions} AnalysisOptions */
 
 import { median } from './statistics.js';
+import { localDateKey, shiftLocalDate } from './date-utils.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 
@@ -105,10 +106,7 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
   const rows=[...uniqueRows.values()];
   const buckets=['00–05 h','06–11 h','12–17 h','18–23 h'];
   const bySpeedBucketDay=new Map();
-  const dayKey=t=>{
-    const d=new Date(t);
-    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  };
+  const dayKey=localDateKey;
   for(const row of rows){
     const bucket=Math.floor(new Date(row.t).getHours()/6);
     const key=row.vmiModeRaw+':'+bucket;
@@ -260,20 +258,16 @@ export function compareOperatingPeriods(data, {
   }
 
   const latestTimestamp = rows.reduce((latest, row) => Math.max(latest, row.t), -Infinity);
-  const latest = new Date(latestTimestamp);
-  const currentEnd = new Date(latest.getFullYear(), latest.getMonth(), latest.getDate() + 1);
-  const currentStart = new Date(currentEnd);
-  currentStart.setDate(currentStart.getDate() - periodDays);
-  const previousStart = new Date(currentStart);
-  previousStart.setDate(previousStart.getDate() - periodDays);
-  const key = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  const currentEnd = shiftLocalDate(latestTimestamp, 1);
+  const currentStart = shiftLocalDate(currentEnd, -periodDays);
+  const previousStart = shiftLocalDate(currentStart, -periodDays);
   const periods = [
     { id: 'previous', start: previousStart, end: currentStart },
     { id: 'current', start: currentStart, end: currentEnd }
   ].map(period => ({
     id: period.id,
-    start: key(period.start),
-    end: key(new Date(period.end.getFullYear(), period.end.getMonth(), period.end.getDate()-1)),
+    start: localDateKey(period.start.getTime()),
+    end: localDateKey(shiftLocalDate(period.end, -1).getTime()),
     startMs: period.start.getTime(),
     endMs: period.end.getTime()
   }));
