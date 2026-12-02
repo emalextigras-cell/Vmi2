@@ -128,3 +128,14 @@ test('transmet les métadonnées de l’archive au traitement pour tracer chaque
   assert.equal(result.result.archiveId, result.archive.id);
   assert.equal(callbackArchive.fileName, 'mesures.csv');
 });
+
+
+test('l’ingestion retire les conflits admissibles avant commitHistorySync', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /partitionEligibleImportRecords/);
+  const start = app.indexOf('async function ingest(');
+  const end = app.indexOf('/* Téléchargement de l’historique', start);
+  const ingest = app.slice(start, end);
+  assert.match(ingest, /partitionEligibleImportRecords\(kept,excludedRecords\)/);
+  assert.match(ingest, /importedRecords:importable/);
+});
