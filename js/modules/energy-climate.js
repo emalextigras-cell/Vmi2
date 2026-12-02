@@ -4,33 +4,16 @@
 import { estimateFanPowerFromFlow } from './energy-estimate.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
+import { localDateKey } from './date-utils.js';
+import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
 
-const assertPositiveInteger = (name,value) => {
-  if(!Number.isSafeInteger(value)||value<1) {
-    throw new RangeError(name+' doit être un entier supérieur ou égal à 1.');
-  }
-};
 const assertNonNegativeInteger = (name,value) => {
   if(!Number.isSafeInteger(value)||value<0) {
     throw new RangeError(name+' doit être un entier positif ou nul.');
   }
 };
-const assertPositiveFinite = (name,value) => {
-  if(!Number.isFinite(value)||value<=0) {
-    throw new RangeError(name+' doit être un nombre fini strictement positif.');
-  }
-};
-const assertNonNegativeFinite = (name,value) => {
-  if(!Number.isFinite(value)||value<0) {
-    throw new RangeError(name+' doit être un nombre fini positif ou nul.');
-  }
-};
 
 const HOUR = 3600000;
-const dayKey = timestamp => {
-  const date = new Date(timestamp);
-  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
-};
 
 
 /**
@@ -90,7 +73,7 @@ export function summarizeDailyEnergyClimateContext(history, {
     const temp=Number.isFinite(row.st)&&row.st>=-30&&row.st<=60;
     const rh=Number.isFinite(row.sh)&&row.sh>=0&&row.sh<=100;
     if(temp&&rh){
-      const day=ensure(dayKey(row.t));
+      const day=ensure(localDateKey(row.t));
       day.indoorRH.push(row.sh);
       day.indoorTemp.push(row.st);
       day.indoorAbsHumidity.push(absoluteHumidity(row.st,row.sh));
@@ -116,7 +99,7 @@ export function summarizeDailyEnergyClimateContext(history, {
       date.setHours(24,0,0,0);
       const segmentEnd=Math.min(b.t,date.getTime());
       const segmentDuration=segmentEnd-cursor;
-      const day=ensure(dayKey(cursor));
+      const day=ensure(localDateKey(cursor));
       day.energyWh+=intervalEnergyWh*(segmentDuration/elapsed);
       day.fanCoveredMs+=segmentDuration;
       day.fanIntervals++;
