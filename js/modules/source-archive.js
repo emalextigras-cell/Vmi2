@@ -13,12 +13,12 @@ const storeQueues = new WeakMap();
  * @returns {value is Blob} true si la valeur est de type Blob.
  */
 function isBlobLike(value) {
-  return value != null &&
-    typeof value === 'object' &&
-    typeof value.arrayBuffer === 'function' &&
-    typeof value.slice === 'function' &&
-    Number.isFinite(value.size) &&
-    value.size >= 0;
+  if (!value || typeof value !== 'object') return false;
+  const candidate = /** @type {Blob} */ (value);
+  return typeof candidate.arrayBuffer === 'function' &&
+    typeof candidate.slice === 'function' &&
+    Number.isFinite(candidate.size) &&
+    candidate.size >= 0;
 }
 
 /** Valide l'API de stockage en lecture. */
@@ -65,24 +65,26 @@ export async function sha256Blob(blob, cryptoProvider = globalThis.crypto) {
  * @returns {record is SourceArchiveRecord} true si l'enregistrement est exploitable.
  */
 export function isValidSourceArchiveRecord(record) {
-  return Boolean(record &&
-    typeof record === 'object' &&
-    record.schemaVersion === 1 &&
-    typeof record.id === 'string' &&
-    SHA256_PATTERN.test(record.id) &&
-    record.sha256 === record.id &&
-    typeof record.fileName === 'string' &&
-    record.fileName.trim() &&
-    Number.isFinite(record.size) &&
-    record.size >= 0 &&
-    typeof record.format === 'string' &&
-    SUPPORTED_EXTENSIONS.has(record.format) &&
-    typeof record.importedAt === 'string' &&
-    Number.isFinite(Date.parse(record.importedAt)) &&
-    Number.isSafeInteger(record.importCount) &&
-    record.importCount >= 1 &&
-    isBlobLike(record.blob) &&
-    record.blob.size === record.size);
+  if (!record || typeof record !== 'object') return false;
+  const candidate = /** @type {Record<string, unknown>} */ (record);
+  return candidate.schemaVersion === 1 &&
+    typeof candidate.id === 'string' &&
+    SHA256_PATTERN.test(candidate.id) &&
+    candidate.sha256 === candidate.id &&
+    typeof candidate.fileName === 'string' &&
+    Boolean(candidate.fileName.trim()) &&
+    typeof candidate.size === 'number' &&
+    Number.isFinite(candidate.size) &&
+    candidate.size >= 0 &&
+    typeof candidate.format === 'string' &&
+    SUPPORTED_EXTENSIONS.has(candidate.format) &&
+    typeof candidate.importedAt === 'string' &&
+    Number.isFinite(Date.parse(candidate.importedAt)) &&
+    typeof candidate.importCount === 'number' &&
+    Number.isSafeInteger(candidate.importCount) &&
+    candidate.importCount >= 1 &&
+    isBlobLike(candidate.blob) &&
+    candidate.blob.size === candidate.size;
 }
 
 /** Valide une entrée de l'index d'archives.
@@ -90,19 +92,22 @@ export function isValidSourceArchiveRecord(record) {
  * @returns {entry is SourceArchiveIndexEntry} true si l'entrée est valide.
  */
 function isValidIndexEntry(entry) {
-  return Boolean(entry &&
-    typeof entry === 'object' &&
-    typeof entry.id === 'string' &&
-    SHA256_PATTERN.test(entry.id) &&
-    entry.sha256 === entry.id &&
-    typeof entry.fileName === 'string' &&
-    Number.isFinite(entry.size) &&
-    entry.size >= 0 &&
-    SUPPORTED_EXTENSIONS.has(entry.format) &&
-    typeof entry.importedAt === 'string' &&
-    Number.isFinite(Date.parse(entry.importedAt)) &&
-    Number.isSafeInteger(entry.importCount) &&
-    entry.importCount >= 1);
+  if (!entry || typeof entry !== 'object') return false;
+  const candidate = /** @type {Record<string, unknown>} */ (entry);
+  return typeof candidate.id === 'string' &&
+    SHA256_PATTERN.test(candidate.id) &&
+    candidate.sha256 === candidate.id &&
+    typeof candidate.fileName === 'string' &&
+    typeof candidate.size === 'number' &&
+    Number.isFinite(candidate.size) &&
+    candidate.size >= 0 &&
+    typeof candidate.format === 'string' &&
+    SUPPORTED_EXTENSIONS.has(candidate.format) &&
+    typeof candidate.importedAt === 'string' &&
+    Number.isFinite(Date.parse(candidate.importedAt)) &&
+    typeof candidate.importCount === 'number' &&
+    Number.isSafeInteger(candidate.importCount) &&
+    candidate.importCount >= 1;
 }
 
 /** Normalise l'index sans accepter de références mal formées.
