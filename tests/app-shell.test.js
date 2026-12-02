@@ -52,7 +52,7 @@ test('la navigation principale expose les six rubriques UX sans déplacer le blo
   const nav = html.slice(html.indexOf('<nav class="main-nav"'), html.indexOf('</nav>'));
   for (const [id, label] of [
     ['accueil', 'Accueil'],
-    ['diagnosisStatus', 'Diagnostic'],
+    ['diagnostic', 'Diagnostic'],
     ['analyses', 'Analyses'],
     ['historique', 'Historique'],
     ['reglages', 'Connexion'],
