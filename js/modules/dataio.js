@@ -2,7 +2,7 @@
 /** @typedef {{t:number, rk:string}} ParsedCell */
 /** @typedef {{SSF:{parse_date_code:(value:number)=>({y:number,m:number,d:number,H:number,M:number,S:number}|null)}}} SpreadsheetDateParser */
 /** Conversion des dates et des lignes d'export VMI+/tableur. */
-import { DAY, pad, num } from './date-utils.js';
+import { pad, num } from './date-utils.js';
 
 // Indices de secours du CSV VMI+ réel (en-tête sur la 4e ligne).
 // 39 = Tempext extérieur ; 40–42 = sonde résistances ; 43–45 = air après résistance.
@@ -219,16 +219,6 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null) {
   }
   return result;
 }
-
-/** Convertit une date en numéro de jour civil.
- * @param {number} timestamp Horodatage en millisecondes.
- * @returns {number} Numéro de jour.
- */
-export const dayNumber = timestamp => {
-  const d = new Date(timestamp);
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
-};
-
 
 /** Parse un CSV délimité en respectant les champs entre guillemets et les guillemets doublés. */
 /** Parse le texte CSV en lignes et cellules.

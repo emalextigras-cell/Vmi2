@@ -9,6 +9,7 @@
  * Ce module conseille une action manuelle et n'envoie aucune commande BLE.
  */
 import { median } from './analysis.js';
+import { localDateKey } from './date-utils.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleTemperature, isPlausibleHumidity } from './data-quality.js';
 
@@ -31,15 +32,10 @@ const validHumidityPair = row =>
   validTemperature(row?.te) && Number.isFinite(row?.he) && isPlausibleHumidity(row.he) &&
   validTemperature(row?.st) && Number.isFinite(row?.sh) && isPlausibleHumidity(row.sh);
 
-function localDay(timestamp) {
-  const date = new Date(timestamp);
-  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
-}
-
 function localSummerNightDay(timestamp) {
   const date = new Date(timestamp);
   if (date.getHours() < 6) date.setDate(date.getDate() - 1);
-  return localDay(date.getTime());
+  return localDateKey(date.getTime());
 }
 
 /**
@@ -56,7 +52,7 @@ export function analyzeSeasonalVentilation(data, { minSamples = 6, minDays = 2, 
   const rows = (Array.isArray(data) ? data : []).filter(row =>
     !isPlaceholderSensorRecord(row) && Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime()) &&
     validTemperature(row?.st) && validTemperature(row?.tExt)
-  ).map(row => ({ ...row, calendarSeason: calendarSeason(row.t), day: localDay(row.t) }));
+  ).map(row => ({ ...row, calendarSeason: calendarSeason(row.t), day: localDateKey(row.t) }));
 
   const seasons = /** @type {SeasonalVentilationSummary['seasons']} */ (['été', 'hiver', 'intersaison'].map(season => {
     const seasonalRows = rows.filter(row => row.calendarSeason === season);
