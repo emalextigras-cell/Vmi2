@@ -1,4 +1,4 @@
-import { formatDuration } from './date-utils.js';
+import { formatDuration, localDayBounds } from './date-utils.js';
 
 /**
  * Rendu de l'historique des états reçus par Bluetooth.
@@ -23,8 +23,9 @@ function validRecords(records) {
 export function summarizeStateTelemetry(records, rangeDays = 30, now = Date.now(), selectedDate = null) {
   const all = validRecords(records);
   const cutoff = rangeDays > 0 ? now - rangeDays * 86400000 : -Infinity;
-  const dayStart = selectedDate ? new Date(selectedDate + 'T00:00:00').getTime() : null;
-  const dayEnd = dayStart === null ? null : dayStart + 86400000;
+  const dayRange = selectedDate ? localDayBounds(selectedDate) : null;
+  const dayStart = dayRange?.start ?? null;
+  const dayEnd = dayRange?.end ?? null;
   const selected = all.filter(record => dayStart !== null
     ? record.t >= dayStart && record.t < dayEnd
     : record.t >= cutoff && record.t <= now);
@@ -236,8 +237,9 @@ export function renderStateTelemetryChart({
  */
 export function summarizeOperatingProfile(records, rangeDays = 30, now = Date.now(), selectedDate = null) {
   const cutoff = rangeDays > 0 ? now - rangeDays * 86400000 : -Infinity;
-  const dayStart = selectedDate ? new Date(selectedDate + 'T00:00:00').getTime() : null;
-  const dayEnd = dayStart === null ? null : dayStart + 86400000;
+  const dayRange = selectedDate ? localDayBounds(selectedDate) : null;
+  const dayStart = dayRange?.start ?? null;
+  const dayEnd = dayRange?.end ?? null;
   const selected = (Array.isArray(records) ? records : []).filter(record =>
     record && Number.isFinite(record.t) &&
     (dayStart !== null ? record.t >= dayStart && record.t < dayEnd : record.t >= cutoff && record.t <= now)
