@@ -713,10 +713,10 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  if(completeBoundary&&connected()){
   setStatus(complete?'Synchronisation terminée. Déconnexion Bluetooth…':'Erreur de synchronisation : données non certifiées. Déconnexion Bluetooth…',true);
   bluetoothService.disconnectIntentional();
- }else if(persistenceError||interrupted||timeout||!complete){
-  setStatus('Synchronisation incomplète. Vérifie le journal Bluetooth.',connected());
- }else{
-  setStatus('Synchronisation terminée. Connexion conservée.',connected());
+ }else if(connected()&&(persistenceError||interrupted||timeout||!complete)){
+  setStatus('Synchronisation incomplète. Vérifie le journal Bluetooth.',true);
+ }else if(connected()){
+  setStatus('Synchronisation terminée. Connexion conservée.',true);
  }
 }
 async function startDownload(auto=false){
