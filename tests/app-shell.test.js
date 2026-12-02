@@ -36,7 +36,7 @@ test('SheetJS est chargé depuis le bundle local avec une empreinte SRI', async 
   const integrity = createHash('sha384').update(bundle).digest('base64');
   assert.ok(app.includes(`url:'./vendor/xlsx.full.min.js',integrity:'sha384-${integrity}'`));
   assert.match(bundle, /^\/\*! xlsx\.js \(C\) 2013-present SheetJS/);
-  assert.match(core, /APP_VERSION = '20'/);
+  assert.match(core, /APP_VERSION = '21'/);
 });
 
 
