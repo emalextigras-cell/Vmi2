@@ -5,14 +5,8 @@ import { estimateFanPowerFromFlow } from './energy-estimate.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
 import { localDateKey, localDaySegments } from './date-utils.js';
-import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
+import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite, assertNonNegativeInteger } from './analysis-validation.js';
 import { deduplicateByRelevantValues } from './history.js';
-
-const assertNonNegativeInteger = (name,value) => {
-  if(!Number.isSafeInteger(value)||value<0) {
-    throw new RangeError(name+' doit être un entier positif ou nul.');
-  }
-};
 
 const HOUR = 3600000;
 
