@@ -263,7 +263,7 @@ function refreshLiveCaptureControls(message=null){
  }
 }
 function stopLiveSensorCapture(reason='Capture arrêtée.'){
- if(!liveCaptureState.active)return;
+ if(!liveCaptureState.active){refreshLiveCaptureControls(reason);return;}
  liveCaptureState.active=false;
  liveCaptureState.nextSampleAt=null;
  liveCaptureState.sessionId=null;
@@ -395,6 +395,9 @@ bluetoothService=createBluetoothService({
  },
  onSessionCleanup:()=>{
   stopLiveSensorCapture('Déconnexion Bluetooth : capture arrêtée.');
+  // Le service appelle ce callback juste avant de libérer la caractéristique GATT.
+  $('startLiveCapture').disabled=true;
+  $('stopLiveCapture').disabled=true;
   liveMeasurementFilters.resetAll();
   if(download.on)void finishDownload(false,true,true);
   manualCommandPending=false;
