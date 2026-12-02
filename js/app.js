@@ -15,7 +15,7 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow } from './modules/sync.js';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords } from './modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
@@ -572,8 +572,8 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  if(futureDetails.length)log(`${label} : dates futures après correction (${futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')})`);
  const keptSet=new Set(kept);
  const discarded=recs.filter(record=>!keptSet.has(record));
- const conflictingKept=kept.filter(record=>excludedRecords.has(record));
- const importable=kept.filter(record=>!excludedRecords.has(record));
+ const { conflictingEligibleRecords: conflictingKept, importableRecords: importable } =
+  partitionEligibleImportRecords(kept,excludedRecords);
  if(discarded.length)log(`${label} : lignes écartées par contrôle des dates (${discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')})`);
  if(conflictingKept.length)log(`${label} : ${conflictingKept.length} relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.`);
  const committed=await commitHistorySync({

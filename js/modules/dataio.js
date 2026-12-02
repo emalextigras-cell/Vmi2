@@ -299,6 +299,23 @@ export function partitionConflictingImportRecords(records, conflictingTimestamps
   return { acceptedRecords, conflictingRecords };
 }
 
+/** Sépare les relevés déjà admissibles par date de ceux bloqués par conflit source.
+ * @param {Partial<VmiRecord>[]} eligibleRecords Relevés ayant passé le contrôle des dates.
+ * @param {Partial<VmiRecord>[]|Set<Partial<VmiRecord>>} conflictingRecords Références des relevés conflictuels.
+ * @returns {{importableRecords:Partial<VmiRecord>[],conflictingEligibleRecords:Partial<VmiRecord>[]}}
+ */
+export function partitionEligibleImportRecords(eligibleRecords, conflictingRecords = []) {
+  const excluded = conflictingRecords instanceof Set
+    ? conflictingRecords
+    : new Set(Array.isArray(conflictingRecords) ? conflictingRecords : []);
+  const importableRecords = [];
+  const conflictingEligibleRecords = [];
+  for (const record of (Array.isArray(eligibleRecords) ? eligibleRecords : [])) {
+    (excluded.has(record) ? conflictingEligibleRecords : importableRecords).push(record);
+  }
+  return { importableRecords, conflictingEligibleRecords };
+}
+
 /** Parse un CSV délimité en respectant les champs entre guillemets et les guillemets doublés. */
 /** Parse le texte CSV en lignes et cellules.
  * @param {string} text Contenu CSV.
