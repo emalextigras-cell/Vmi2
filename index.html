@@ -268,9 +268,9 @@
   <p class="sub">Ton historique est stocké dans ce navigateur, qui peut le vider. La VMI ne garde que ses 800 derniers relevés (environ 4 semaines) : fais régulièrement une sauvegarde.</p>
 
   <div class="row"><button class="outline" id="expHist">Exporter l’historique (CSV)</button><button class="outline" id="expBackup">Sauvegarde complète (JSON)</button></div>
-  <div class="row"><label for="includeSourceArchives"><input type="checkbox" id="includeSourceArchives"> Inclure les fichiers sources originaux (CSV/XLS/XLSX)</label></div>
+  <div class="row"><label for="includeSourceArchives"><input type="checkbox" id="includeSourceArchives" checked> Inclure les fichiers sources originaux (CSV/XLS/XLSX)</label></div>
   <div class="row"><label for="includeLiveSamples"><input type="checkbox" id="includeLiveSamples"> Inclure les captures Bluetooth (5 min)</label></div>
-  <p id="backupSourceEstimate" class="note">Sauvegarde standard : format v1, sans les fichiers sources originaux.</p>
+  <p id="backupSourceEstimate" class="note">Sauvegarde avec fichiers sources originaux activée par défaut (format v2, ou v3 avec captures Bluetooth).</p>
   <div class="row"><label for="restoreFile">Restaurer une sauvegarde (.json) :</label><input type="file" id="restoreFile" accept=".json,application/json"></div>
   <div id="backupInfo" class="note"></div>
   <section class="source-archive-library" aria-labelledby="sourceArchiveTitle">
