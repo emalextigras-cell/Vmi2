@@ -3,10 +3,11 @@
  * Les calculs métier et les éléments DOM sont injectés par l'orchestrateur.
  */
 
-export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,summarizeFanEnergyEstimate,summarizeFanEnergyByManualMode,format,formatShort}){
+export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,summarizeFanEnergyEstimate,summarizeFanEnergyByManualMode,analysisContext,format,formatShort}){
  const box=fanEnergyEstimate;
  if(!box)return;
- const result=summarizeFanEnergyEstimate(data);
+ const result=analysisContext?.fanEnergyEstimate ?? summarizeFanEnergyEstimate(data);
+ const byMode=analysisContext?.fanEnergyByMode ?? summarizeFanEnergyByManualMode(data);
  const duplicateNotice=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? 'Horodatages : '+result.duplicateTimestampCount+' groupe(s) avec doublons, dont '+result.conflictingTimestampCount+' contradictoire(s) écarté(s). Les doublons identiques sont comptés une seule fois.'
   : 'Aucun doublon d’horodatage détecté.';
@@ -17,7 +18,6 @@ export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,
    :'Aucun intervalle exploitable : vérifie que le débit est compris entre 50 et 350 m³/h et que deux relevés successifs sont espacés de 2 h maximum.')+' '+duplicateNotice;
   const modeBox=fanEnergyByMode;
   if(modeBox){
-   const byMode=summarizeFanEnergyByManualMode(data);
    const modeStatus=byMode.hasManualModeData
     ? 'Comparaison par mode non affichée car aucune estimation ventilateur globale exploitable.'
     : 'Pas de champ « Mode » manuel identifié dans cet historique.';
@@ -38,8 +38,7 @@ export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,
   '<details><summary>Méthode et limites</summary><ul>'+result.limits.map(item=>'<li>'+item+'</li>').join('')+'</ul><p class="note">Référence : notice officielle PUREVENT, valeurs de puissance mesurées par TÜV SÜD à 50, 125, 200, 245 et 350 m³/h.</p></details>';
   const modeBox=fanEnergyByMode;
   if(modeBox){
-   const byMode=summarizeFanEnergyByManualMode(data);
-   const modeNotice=(byMode.duplicateTimestampCount||byMode.conflictingTimestampCount)
+    const modeNotice=(byMode.duplicateTimestampCount||byMode.conflictingTimestampCount)
     ? 'Horodatages : '+byMode.duplicateTimestampCount+' groupe(s) avec doublons, dont '+byMode.conflictingTimestampCount+' contradictoire(s) écarté(s). Les doublons identiques sont comptés une seule fois.'
     : 'Aucun doublon d’horodatage détecté.';
    if(!byMode.hasManualModeData){
@@ -55,10 +54,10 @@ export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,
   }
 }
 
-export function renderDailyEnergyClimateContext(data,{dailyEnergyClimateContext,summarizeDailyEnergyClimateContext,format}){
+export function renderDailyEnergyClimateContext(data,{dailyEnergyClimateContext,summarizeDailyEnergyClimateContext,analysisContext,format}){
  const box=dailyEnergyClimateContext;
  if(!box)return;
- const result=summarizeDailyEnergyClimateContext(data);
+ const result=analysisContext?.dailyEnergyClimate ?? summarizeDailyEnergyClimateContext(data);
  const duplicateNotice=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? 'Contrôle des horodatages : '+result.duplicateTimestampCount+' groupe(s) avec doublons détecté(s), dont '+result.conflictingTimestampCount+' groupe(s) contradictoire(s) écarté(s). Les doublons identiques sont comptés une seule fois.'
   : 'Aucun doublon d’horodatage détecté dans les données analysées.';
@@ -83,10 +82,10 @@ export function renderDailyEnergyClimateContext(data,{dailyEnergyClimateContext,
  box.innerHTML=html;
 }
 
-export function renderWeeklyDiagnostic(data,{weeklyDiagnostic,summarizeWeeklyDiagnostic,format}){
+export function renderWeeklyDiagnostic(data,{weeklyDiagnostic,summarizeWeeklyDiagnostic,analysisContext,format}){
  const box=weeklyDiagnostic;
  if(!box)return;
- const result=summarizeWeeklyDiagnostic(data);
+ const result=analysisContext?.weeklyDiagnostic ?? summarizeWeeklyDiagnostic(data);
  const duplicateSummary=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? '<p class="note">Contrôle des horodatages : '+(result.duplicateTimestampCount||0)+' horodatage(s) répété(s), dont '+(result.conflictingTimestampCount||0)+' avec des valeurs contradictoires. Les doublons identiques ne sont comptés qu’une fois ; les horodatages contradictoires sont exclus des calculs.</p>'
   : '';
