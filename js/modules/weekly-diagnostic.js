@@ -3,12 +3,12 @@ import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
 import { median } from './statistics.js';
-import { localDateKey } from './date-utils.js';
+import { dayStart, localDateKey, shiftDay } from './date-utils.js';
 import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
 import { deduplicateByRelevantValues } from './history.js';
 
 
-const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);
+
 
 /**
  * Compare deux fenêtres calendaires hebdomadaires à partir des médianes
@@ -55,19 +55,19 @@ export function summarizeWeeklyDiagnostic(history,{
   // L'ancrage temporel doit suivre le dernier horodatage reçu, même si
   // ce relevé est écarté pour conflit : sinon un conflit récent ferait
   // reculer artificiellement les fenêtres et pourrait masquer la fraîcheur.
-  const latest=new Date(rows[rows.length-1].t);
-  const recentEnd=shiftDate(latest,1);
-  const recentStart=shiftDate(recentEnd,-windowDays);
-  const previousStart=shiftDate(recentStart,-windowDays);
-  const previousEnd=shiftDate(recentStart,-1);
-  const recentLastDay=shiftDate(recentEnd,-1);
+  const latestDay=localDateKey(rows[rows.length-1].t);
+  const recentEnd=shiftDay(latestDay,1);
+  const recentStart=shiftDay(recentEnd,-windowDays);
+  const previousStart=shiftDay(recentStart,-windowDays);
+  const previousEnd=shiftDay(recentStart,-1);
+  const recentLastDay=shiftDay(recentEnd,-1);
   if(![recentEnd,recentStart,previousStart,previousEnd,recentLastDay]
-    .every(date=>Number.isFinite(date.getTime()))) {
+    .map(dayStart).every(Number.isFinite)) {
     throw new RangeError('windowDays dépasse la plage de dates exploitable.');
   }
   const periods=[
-    {id:'previous',start:localDateKey(previousStart),end:localDateKey(previousEnd)},
-    {id:'recent',start:localDateKey(recentStart),end:localDateKey(recentLastDay)}
+    {id:'previous',start:previousStart,end:previousEnd},
+    {id:'recent',start:recentStart,end:recentLastDay}
   ];
 
   const dailyMap=new Map();
