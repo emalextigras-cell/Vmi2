@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('Connexion regroupe liaison, synchronisation, live, état observé, commandes et diagnostic', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const start = html.indexOf('<section class="card connection-center" id="reglages"');
-  const end = html.indexOf('</section>', html.indexOf('id="technicalDiagnostic"', start));
+  const end = html.indexOf('<section class="card" id="analyses"', start);
   const connection = html.slice(start, end);
   assert.ok(start > -1 && end > start);
   for (const id of [
