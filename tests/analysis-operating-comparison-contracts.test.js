@@ -377,3 +377,16 @@ test('compareOperatingPeriods ne publie pas de delta PWM non représentable', ()
   assert.equal(comparison.deltas.vmiPwmRaw.absolute, null);
   assert.equal(comparison.deltas.vmiPwmRaw.relativePercent, null);
 });
+
+
+test('compareOperatingPeriods conserve les bornes calendaires locales sur février bissextile', () => {
+  const rows = [
+    { t: new Date(2024, 1, 28, 8).getTime(), vmiModeRaw: 1, debit: 100 },
+    { t: new Date(2024, 2, 1, 8).getTime(), vmiModeRaw: 1, debit: 120 }
+  ];
+  const result = compareOperatingPeriods(rows, { periodDays: 1, minSamples: 1, minDays: 1 });
+  assert.deepEqual(result.periods.map(period => [period.start, period.end]), [
+    ['2024-02-28', '2024-02-28'],
+    ['2024-02-29', '2024-02-29']
+  ]);
+});
