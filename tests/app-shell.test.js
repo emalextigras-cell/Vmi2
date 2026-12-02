@@ -17,6 +17,7 @@ test('APP_SHELL contient les points d’entrée et ressources nécessaires sans 
   assert.ok(cachedFiles.includes('./js/modules/dashboard-summary.js'), 'Le modèle de l’accueil doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/dashboard-renderer.js'), 'Le rendu de l’accueil doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/analysis-selection.js'), 'Le sélecteur de période des analyses doit être précaché');
+  assert.ok(cachedFiles.includes('./js/modules/temporal-analysis-renderer.js'), 'Le rendu temporel doit être précaché');
   assert.ok(cachedFiles.includes('./vendor/xlsx.full.min.js'), 'La bibliothèque Excel locale doit être disponible hors ligne');
   assert.ok(!declaration.includes('./tests/'), 'Les pages de test ne doivent pas être dans le cache de production');
 
@@ -33,7 +34,7 @@ test('SheetJS est chargé depuis le bundle local avec une empreinte SRI', async 
   const integrity = createHash('sha384').update(bundle).digest('base64');
   assert.ok(app.includes(`url:'./vendor/xlsx.full.min.js',integrity:'sha384-${integrity}'`));
   assert.match(bundle, /^\/\*! xlsx\.js \(C\) 2013-present SheetJS/);
-  assert.match(core, /APP_VERSION = '18'/);
+  assert.match(core, /APP_VERSION = '19'/);
 });
 
 

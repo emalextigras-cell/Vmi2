@@ -39,7 +39,8 @@ test('les éléments rendus par les moteurs existants sont présents une seule f
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of [
     'assistantVmi','hygroAdvice','hygroPeriods','dailyTrends','hourlyPatterns',
-    'rapidChanges','recommendation','speedAnalysis','seasonalAdvice',
+    'rapidChanges','hourlyProfile24h','dailyPairedHygrometry','seasonalPairedHygrometry',
+    'recommendation','speedAnalysis','seasonalAdvice',
     'energyEstimateCard','fanEnergyEstimate','fanEnergyByMode','dailyEnergyClimateContext',
     'weeklyDiagnostic','energyReadiness','dataQuality'
   ]) {

@@ -17,7 +17,7 @@
   <h1>VMI Purevent</h1>
   <p class="sub">Comprendre simplement le fonctionnement de ta VMI</p>
  </div>
- <div class="row"><span class="pill" id="ver">v18</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
+ <div class="row"><span class="pill" id="ver">v19</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
 
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
@@ -214,11 +214,22 @@
  </section>
  <section class="analysis-subsection" id="analysis-temporal" aria-labelledby="analysisTemporalTitle">
   <h3 id="analysisTemporalTitle">2. Temporalité</h3>
-  <h4>Évolution journalière</h4><div id="dailyTrends" class="advice">Les tendances journalières apparaîtront avec l’historique.</div>
-  <h4>Profil par tranches de 6 h</h4><p class="note">Le moteur actuel regroupe les relevés en quatre tranches de six heures ; les effectifs et les valeurs manquantes restent visibles.</p><div id="hourlyPatterns" class="advice">Les profils horaires apparaîtront avec suffisamment de relevés.</div>
-  <h4>Variations rapides à examiner</h4><div id="rapidChanges" class="advice">Les variations inhabituelles seront signalées ici, sans conclure automatiquement à une panne.</div>
-  <p class="note">Les médianes journalières et horaires décrivent les mesures disponibles. Les variations rapides sont des signaux à vérifier : elles peuvent aussi provenir d’une activité domestique, d’une ouverture de fenêtre ou d’un changement de conditions extérieures.</p>
-  <h4>Contexte saisonnier</h4><p class="note">Le calcul saisonnier existant distingue hiver, été et intersaison ; le printemps et l’automne ne sont pas encore séparés.</p><div id="seasonalAdvice" class="advice">Les conseils apparaîtront après import d’un historique contenant les températures intérieure et extérieure.</div>
+  <h4>Profil horaire sur 24 h · ΔHA</h4>
+  <div id="hourlyProfile24h" class="chart temporal-profile-chart">Le profil sur 24 heures apparaîtra avec suffisamment de mesures appariées.</div>
+  <h4>Évolution journalière · intérieur et air entrant</h4>
+  <div id="dailyPairedHygrometry" class="chart-table-scroll">Les médianes journalières appariées apparaîtront lorsque les mesures seront disponibles.</div>
+  <details class="analysis-details"><summary>Résumé intérieur simplifié et ancien profil en quatre tranches de 6 h</summary>
+   <div id="dailyTrends" class="advice">Les tendances journalières apparaîtront avec l’historique.</div>
+   <div id="hourlyPatterns" class="advice">Les profils horaires apparaîtront avec suffisamment de relevés.</div>
+  </details>
+  <h4>Comparaison des quatre saisons</h4>
+  <div id="seasonalPairedHygrometry" class="chart-table-scroll">Les saisons seront comparées lorsque chacune disposera de journées suffisamment représentatives.</div>
+  <p class="note">Les médianes quotidiennes et saisonnières reposent sur des relevés appariés et validés. Les heures/jours sous le minimum restent visibles avec leur effectif, sans valeur extrapolée. Les variations rapides sont des signaux à vérifier, pas des diagnostics de panne.</p>
+  <h4>Conseils de ventilation saisonniers</h4>
+  <p class="note">Le moteur de conseil existant distingue hiver, été et intersaison ; les tableaux hygrométriques ci-dessus séparent désormais printemps et automne pour la comparaison descriptive.</p>
+  <div id="seasonalAdvice" class="advice">Les conseils apparaîtront après import d’un historique contenant les températures intérieure et extérieure.</div>
+  <h4>Variations rapides à examiner</h4>
+  <div id="rapidChanges" class="advice">Les variations inhabituelles seront signalées ici, sans conclure automatiquement à une panne.</div>
  </section>
  <section class="analysis-subsection" id="analysis-speeds" aria-labelledby="analysisSpeedsTitle">
   <h3 id="analysisSpeedsTitle">3. Comparaison des vitesses</h3>
@@ -330,7 +341,7 @@
   <pre id="diagOut"></pre>
  </details>
 </details>
-<footer>VMI Purevent · version 18 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
+<footer>VMI Purevent · version 19 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
 </main>
 
 <script type="module" src="js/modules/navigation.js"></script>

@@ -226,6 +226,11 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .analysis-subsection{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:12px}
 .analysis-subsection>h3{margin:4px 0 10px}
 .analysis-subsection>h4{margin:14px 0 6px}
+.temporal-profile-chart{overflow:hidden}
+.hourly-profile-svg{display:block;width:100%;height:auto;max-height:300px;color:var(--ink)}
+.temporal-values{margin-top:8px;font-size:.82rem}
+.temporal-values>summary{color:var(--accent);font-weight:650}
+#dailyPairedHygrometry,#seasonalPairedHygrometry{max-width:100%;overflow-x:auto}
 .diagnosis-item{
   min-width:0;padding:14px 15px;border:1px solid var(--line);
   border-left:4px solid var(--blue);border-radius:11px;background:var(--surface);
