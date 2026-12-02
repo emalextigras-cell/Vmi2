@@ -8,6 +8,7 @@ const APP_SHELL = [
   './vendor/xlsx.full.min.js',
   './js/app.js',
   './js/modules/analysis.js',
+  './js/modules/analysis-validation.js',
   './js/modules/analysis-context.js',
   './js/modules/analysis-context-hygrometric.js',
   './js/modules/analysis-context-operating.js',
