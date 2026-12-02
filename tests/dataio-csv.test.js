@@ -34,6 +34,29 @@ test('importe un CSV VMI+ natif avec ses 124 colonnes et sans SheetJS',()=>{
 
 
 
+test('rejette les cellules numériques mal formées sans en accepter le préfixe', () => {
+ const headers=Array(124).fill('');
+ headers[0]='Date';headers[22]='Vitesse';headers[23]='Debit';headers[25]='Tachy (rpm)';
+ const values=Array(124).fill('');
+ values[0]='10/11/2026 16:45:35';values[22]='2';values[23]='121m3/h';values[25]='1376 rpm';
+ const mapping=getColumnMapping(headers);
+ const record=recFrom(values,null,mapping);
+ assert.ok(record);
+ assert.equal(record.vmiSpeedRaw,2);
+ assert.equal(record.debit,null);
+ assert.equal(record.rpm,null);
+});
+
+test('parse les cellules numériques VMI+ avec virgule décimale et notation scientifique', () => {
+ const headers=Array(124).fill('');
+ headers[0]='Date';headers[19]='Pression Moteur';headers[23]='Debit';
+ const values=Array(124).fill('');
+ values[0]='10/11/2026 16:45:35';values[19]='09,3';values[23]='1.21e2';
+ const record=recFrom(values,null,getColumnMapping(headers));
+ assert.equal(record.motorPressureRaw,9.3);
+ assert.equal(record.debit,121);
+});
+
 test('compte les lignes vides, dates invalides et lignes sans mesure sans perdre les relevés valides',()=>{
  const mapping=getColumnMapping(['Date','Mode','Debit']);
  const rows=[
