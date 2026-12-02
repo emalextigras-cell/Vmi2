@@ -1,5 +1,6 @@
 /** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
 import { absoluteHumidity } from './psychrometry.js';
+import { median } from './statistics.js';
 
 /**
  * Estimation indicative de l'énergie électrique du ventilateur PUREVENT.
@@ -124,12 +125,7 @@ export function summarizeFanEnergyEstimate(history, options = {}) {
   };
 }
 
-function medianEstimate(values) {
-  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
-  if (!sorted.length) return null;
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
+
 
 /**
  * Ventile l'estimation entre niveaux manuels confirmés (1/2/3).
@@ -233,7 +229,7 @@ export function summarizeFanEnergyByManualMode(history, options = {}) {
       coveredHours, candidateHours,
       coveragePercent: candidateHours > 0 ? coveredHours / candidateHours * 100 : 0,
       weightedAveragePowerW: coveredHours > 0 ? group.energyWh / coveredHours : null,
-      medianDailyAveragePowerW: medianEstimate(dailyPowers),
+      medianDailyAveragePowerW: median(dailyPowers),
       climate: Object.fromEntries(Object.entries(group.climate).map(([key, item]) => [key, item.hours > 0 ? item.sum / item.hours : null])),
       climateCoverageHours: Object.fromEntries(Object.entries(group.climate).map(([key, item]) => [key, item.hours])),
       dayCount, intervalCount: group.intervalCount,

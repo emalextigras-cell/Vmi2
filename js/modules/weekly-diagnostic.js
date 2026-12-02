@@ -2,6 +2,7 @@
 import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
+import { median } from './statistics.js';
 
 const assertPositiveInteger = (name,value) => {
   if(!Number.isSafeInteger(value)||value<1) {
@@ -18,12 +19,7 @@ const assertNonNegativeFinite = (name,value) => {
     throw new RangeError(name+' doit être un nombre fini positif ou nul.');
   }
 };
-const median = values => {
-  const sorted = values.filter(Number.isFinite).sort((a,b)=>a-b);
-  if (!sorted.length) return null;
-  const middle = Math.floor(sorted.length/2);
-  return sorted.length%2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2;
-};
+
 const dayKey = timestamp => {
   const date = new Date(timestamp);
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
