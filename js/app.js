@@ -249,9 +249,9 @@ async function setClock(allowDuringDownload=false){
 
 function refreshLiveCaptureControls(message=null){
  const start=$('startLiveCapture'),stop=$('stopLiveCapture'),exportButton=$('exportLiveCapture'),status=$('liveCaptureStatus');
- if(start)start.disabled=!connected()||liveCaptureState.active;
- if(stop)stop.disabled=!liveCaptureState.active;
- if(exportButton)exportButton.disabled=!liveSamples.length;
+ if(start instanceof HTMLButtonElement)start.disabled=!connected()||liveCaptureState.active;
+ if(stop instanceof HTMLButtonElement)stop.disabled=!liveCaptureState.active;
+ if(exportButton instanceof HTMLButtonElement)exportButton.disabled=!liveSamples.length;
  if(status){
   if(message)status.textContent=message;
   else if(liveCaptureState.active){
@@ -396,8 +396,10 @@ bluetoothService=createBluetoothService({
  onSessionCleanup:()=>{
   stopLiveSensorCapture('Déconnexion Bluetooth : capture arrêtée.');
   // Le service appelle ce callback juste avant de libérer la caractéristique GATT.
-  $('startLiveCapture').disabled=true;
-  $('stopLiveCapture').disabled=true;
+  const startCaptureButton=$('startLiveCapture');
+  const stopCaptureButton=$('stopLiveCapture');
+  if(startCaptureButton instanceof HTMLButtonElement)startCaptureButton.disabled=true;
+  if(stopCaptureButton instanceof HTMLButtonElement)stopCaptureButton.disabled=true;
   liveMeasurementFilters.resetAll();
   if(download.on)void finishDownload(false,true,true);
   manualCommandPending=false;
