@@ -109,7 +109,7 @@ test('detectRapidChanges ignore les horodatages hors plage JavaScript', () => {
   assert.deepEqual(result, []);
 });
 
-test('summarizeDailyTrends ne compte qu une observation par horodatage', () => {
+test('summarizeDailyTrends exclut les horodatages aux mesures contradictoires', () => {
   const timestamp = at(12);
   const result = summarizeDailyTrends([
     { t: timestamp, st: 20, sh: 50 },
@@ -117,13 +117,12 @@ test('summarizeDailyTrends ne compte qu une observation par horodatage', () => {
     { t: timestamp, st: 22, sh: 54 }
   ]);
 
-  assert.equal(result.days.length, 1);
-  assert.equal(result.days[0].sampleCount, 1);
+  assert.equal(result.days.length, 0);
   assert.equal(result.sampledDays, 0);
   assert.equal(result.latest, null);
 });
 
-test('analyzeHourlyPatterns ne compte qu une observation par horodatage', () => {
+test('analyzeHourlyPatterns exclut les horodatages aux mesures contradictoires', () => {
   const timestamp = at(12, 8);
   const result = analyzeHourlyPatterns([
     { t: timestamp, st: 20, sh: 50, te: 10, he: 60 },
@@ -132,7 +131,7 @@ test('analyzeHourlyPatterns ne compte qu une observation par horodatage', () => 
   ], 3);
   const morning = result.buckets[1];
 
-  assert.equal(morning.sampleCount, 1);
+  assert.equal(morning.sampleCount, 0);
   assert.equal(morning.medianRH, null);
   assert.equal(morning.medianDelta, null);
 });
