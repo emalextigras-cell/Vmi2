@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex } from '../js/modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, describeVmiImportColumns } from '../js/modules/dataio.js';
 
 test('parseCell lit une date CSV VMI+ au format français', () => {
   const parsed = parseCell('10/11/2026 16:45:35', null);
@@ -379,4 +379,41 @@ test('parseCell rejette une heure locale inexistante lors du passage à l’heur
     if(previousTZ===undefined)delete process.env.TZ;
     else process.env.TZ=previousTZ;
   }
+});
+
+
+test('décrit les colonnes reconnues, les positions de secours et les groupes de sondes', () => {
+  const headers = Array(124).fill('NA');
+  Object.assign(headers, {
+    0: 'Date', 1: 'Event', 2: 'Vol(m3)', 3: 'mode', 22: 'Vitesse',
+    23: 'Debit', 39: 'Tempext', 40: 'Temp', 41: 'Hum rel (%)', 42: 'Hum abs (%)',
+    43: 'Temp', 44: 'Hum rel (%)', 45: 'Hum abs (%)',
+    117: 'Temp', 118: 'Hum rel (%)'
+  });
+  const groups = Array(124).fill('');
+  groups[40] = 'P0_SortieResitance';
+  groups[43] = 'P1_EntreeAir';
+  groups[117] = 'Asst';
+
+  const description = describeVmiImportColumns(headers, groups);
+  assert.equal(description.headerColumnCount, 124);
+  assert.equal(description.requiredColumnsReady, true);
+  assert.ok(description.recognized.some(column => column.field === 'date' && column.source === 'header'));
+  assert.ok(description.recognized.some(column => column.field === 'airflow' && column.source === 'header'));
+  assert.ok(description.recognized.some(column => column.field === 'probeTemp' && column.source === 'group'));
+  assert.ok(description.recognized.some(column => column.field === 'incomingTemp' && column.source === 'group'));
+  assert.ok(description.recognized.some(column => column.field === 'salonTemp' && column.source === 'group'));
+  const repeatedTemp = description.duplicateHeaders.find(column => column.header === 'Temp');
+  assert.deepEqual(repeatedTemp.indices, [40, 43, 117]);
+  assert.equal(repeatedTemp.disambiguatedByGroups, true);
+  assert.ok(description.fallback.some(column => column.field === 'rpm'));
+});
+
+test('signale les en-têtes répétés non distingués par une ligne de groupes', () => {
+  const headers = ['Date', 'Mode', 'Debit', 'Temp', 'Temp'];
+  const description = describeVmiImportColumns(headers);
+  const repeatedTemp = description.duplicateHeaders.find(column => column.header === 'Temp');
+  assert.ok(repeatedTemp);
+  assert.deepEqual(repeatedTemp.indices, [3, 4]);
+  assert.equal(repeatedTemp.disambiguatedByGroups, false);
 });
