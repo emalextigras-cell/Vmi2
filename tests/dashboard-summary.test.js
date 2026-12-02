@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildDashboardDecisionSummary } from '../js/modules/dashboard-summary.js';
+
+const HOUR = 60 * 60 * 1000;
+
+function makeHistory(days = 7, rising = false) {
+  const start = Date.UTC(2026, 0, 1);
+  const rows = [];
+  for (let day = 0; day < days; day++) {
+    for (let hour = 0; hour < 24; hour++) {
+      rows.push({
+        t: start + day * 24 * HOUR + hour * HOUR,
+        st: 20,
+        sh: rising ? 45 + day * 2 : 60,
+        te: 10,
+        he: 50,
+        tExt: 12,
+        vmiModeRaw: 1
+      });
+    }
+  }
+  return rows;
+}
+
+test('retourne un état insuffisant sans historique et conserve les valeurs absentes', () => {
+  const result = buildDashboardDecisionSummary({}, Date.UTC(2026, 0, 10));
+  assert.equal(result.status, 'insufficient-data');
+  assert.equal(result.history.recordCount, 0);
+  assert.equal(result.history.latestAt, null);
+  assert.equal(result.indicators.indoorHumidity.relativeHumidity, null);
+  assert.equal(result.observedVmi.connection, 'unknown');
+  assert.equal(result.automaticCommandsEnabled, false);
+});
+
+test('sépare la date du dernier historique de la période analysée', () => {
+  const history = makeHistory(8);
+  const analysisData = history.slice(-7 * 24);
+  const lastSync = Date.UTC(2026, 0, 9);
+  const now = Date.UTC(2026, 0, 10);
+  const result = buildDashboardDecisionSummary({
+    history,
+    analysisData,
+    metadata: { lastSync }
+  }, now);
+
+  assert.equal(result.history.recordCount, 8 * 24);
+  assert.equal(result.history.latestAt, history.at(-1).t);
+  assert.equal(result.history.lastSyncAt, lastSync);
+  assert.equal(result.analysisPeriod.recordCount, 7 * 24);
+  assert.equal(result.analysisPeriod.firstAt, analysisData[0].t);
+  assert.equal(result.history.ageMs, now - history.at(-1).t);
+});
+
+test('expose les trois indicateurs avec leur méthode et la convention de signe de ΔHA', () => {
+  const history = makeHistory();
+  const result = buildDashboardDecisionSummary({ history });
+
+  assert.ok(Number.isFinite(result.indicators.indoorHumidity.relativeHumidity));
+  assert.ok(Number.isFinite(result.indicators.indoorHumidity.absoluteHumidity));
+  assert.equal(result.indicators.indoorHumidity.method, 'médiane journalière des relevés valides');
+  assert.ok(Number.isFinite(result.indicators.incomingAirEffect.deltaAbsoluteHumidity));
+  assert.equal(result.indicators.incomingAirEffect.convention, 'intérieur - air entrant');
+  assert.equal(result.indicators.incomingAirEffect.interpretation, 'incoming-drier');
+  assert.equal(result.indicators.indoorEvolution.method, 'différence entre les deux dernières médianes journalières admissibles');
+});
+
+test('classe à surveiller lorsqu’un constat existant porte le niveau caution', () => {
+  const history = makeHistory(14, true);
+  const result = buildDashboardDecisionSummary({ history });
+
+  assert.equal(result.status, 'to-monitor');
+  assert.equal(result.statusLabel, 'À surveiller');
+  assert.ok(result.recommendations.length > 0);
+});
+
+test('ne produit jamais une anomalie probable ni une commande automatique', () => {
+  const result = buildDashboardDecisionSummary({ history: makeHistory() });
+  assert.equal(result.probableAnomalySupported, false);
+  assert.equal(result.automaticCommandsEnabled, false);
+  assert.notEqual(result.status, 'probable-anomaly');
+});
+
+test('conserve séparément la connexion, la vitesse affichée et les états Bluetooth observés', () => {
+  const history = makeHistory();
+  const result = buildDashboardDecisionSummary({
+    history,
+    live: {
+      connected: true,
+      current: { vit: 2, boost: 1, hol: 0 },
+      lastSeen: { state: Date.UTC(2026, 0, 8) }
+    }
+  });
+
+  assert.equal(result.observedVmi.connection, 'connected');
+  assert.equal(result.observedVmi.displayedSpeed, 2);
+  assert.equal(result.observedVmi.boostValue, 1);
+  assert.equal(result.observedVmi.vacationValue, 0);
+  assert.equal(result.observedVmi.lastStateAt, Date.UTC(2026, 0, 8));
+  assert.equal(result.observedVmi.source, 'bluetooth-live');
+});
