@@ -90,5 +90,5 @@ test('les estimations énergétiques sont regroupées dans Analyses et Données 
   assert.match(analysesMarkup, /id="energyEstimateCard"/);
   assert.match(analysesMarkup, /id="energyReadiness"/);
   assert.doesNotMatch(dataMarkup, /id="energyEstimateCard"/);
-  assert.match(dataMarkup, /href="#advancedTools"/);
+  assert.match(dataMarkup, /id="dataBackup"/);
 });
