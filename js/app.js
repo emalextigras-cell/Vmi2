@@ -743,7 +743,8 @@ async function updateBackupSourceEstimate(){
   const sourceBytes=archives.reduce((total,entry)=>total+entry.size,0);
   const base=createBackupSnapshot({hist,live:[],meta,stateTelemetry});
   const baseBytes=new TextEncoder().encode(JSON.stringify(base)).byteLength;
-  const metadataBytes=new TextEncoder().encode(JSON.stringify(archives)).byteLength;
+  const archiveHeaders=archives.map(entry=>({...entry,schemaVersion:1,contentBase64:''}));
+  const metadataBytes=new TextEncoder().encode(JSON.stringify(archiveHeaders)).byteLength;
   const base64Bytes=Math.ceil(sourceBytes/3)*4;
   const estimate=baseBytes+metadataBytes+base64Bytes;
   const formatBytes=value=>value<1024?`${value} o`:value<1024*1024?`${(value/1024).toFixed(1)} Ko`:`${(value/1048576).toFixed(2)} Mo`;
