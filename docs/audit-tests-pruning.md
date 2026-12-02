@@ -44,7 +44,7 @@ La recommandation initiale de réduire les répétitions à l'intérieur de l'an
 
 Les trois suites restent distinctes :
 
-- `speed-analysis.test.js) vérifie les jours couverts et les jours communs par niveau manuel, ainsi que l'exclusion des codes bruts qui ne sont pas des niveaux manuels.
+- `speed-analysis.test.js` vérifie les jours couverts et les jours communs par niveau manuel, ainsi que l'exclusion des codes bruts qui ne sont pas des niveaux manuels.
 - `speed-comparison.test.js` vérifie les comparaisons hygrométriques sur les mêmes dates, la pondération par jour, les métriques d'humidité absolue et les conditions de comparabilité.
 - `speed-time-context.test.js` vérifie la disponibilité des groupes par tranche horaire, les jours communs et les refus de comparaison lorsque la couverture est insuffisante.
 
@@ -70,7 +70,7 @@ La revue a identifié des candidats à simplification, mais les informations dis
 
 ## Mise à jour après le découpage — 2 décembre 2026
 
-État vérifié sur `main`, commit `8ff4c127bc0fc0f9424b2497149e14c1f399d88d) :
+État vérifié sur `main`, commit `8ff4c127bc0fc0f9424b2497149e14c1f399d88d` :
 
 - 73 fichiers `*.test.js` sont présents dans `tests/`.
 - La CI de la PR #103 a exécuté 651 tests avec 0 échec ; syntaxe, ESLint et vérification JSDoc réussis. Les contrôles post-fusion `node-tests` et `build` de la PR #103 sont également réussis.
