@@ -5,6 +5,8 @@ import {
   isValidSourceArchiveRecord,
   listSourceArchives,
   saveSourceArchive,
+  serializeSourceArchiveForBackup,
+  prepareSourceArchiveRestoreEntries,
   sha256Blob,
   verifySourceArchive
 } from '../js/modules/source-archive.js';
@@ -133,4 +135,62 @@ test('ignore un index corrompu sans inventer d’archives', async () => {
   const store = createMemoryStore();
   store.values.set('sourceArchive:index', { schemaVersion: 99, archives: [{ id: 'incorrect' }] });
   assert.deepEqual(await listSourceArchives(store), []);
+});
+
+test('sérialise puis restaure une archive source octet pour octet avec SHA-256 vérifié', async () => {
+  const sourceStore = createMemoryStore();
+  const file = createFile('Date,Mode,Debit\n02/12/2026,1,125', 'export VMI+.csv');
+  const saved = await saveSourceArchive(file, sourceStore, { importedAt: '2026-12-02T08:00:00.000Z' });
+  const record = await getSourceArchive(sourceStore, saved.id);
+  const serialized = await serializeSourceArchiveForBackup(record);
+
+  assert.equal(serialized.sha256, saved.id);
+  assert.equal(serialized.size, file.size);
+  assert.equal(typeof serialized.contentBase64, 'string');
+
+  const targetStore = createMemoryStore();
+  const prepared = await prepareSourceArchiveRestoreEntries([serialized], targetStore);
+  assert.equal(prepared.archiveCount, 1);
+  assert.equal(targetStore.values.size, 0);
+  await targetStore.setMany(prepared.entries);
+  const restored = await getSourceArchive(targetStore, saved.id);
+  assert.equal(await restored.blob.text(), await file.text());
+  assert.equal((await verifySourceArchive(restored)).valid, true);
+  assert.equal((await listSourceArchives(targetStore)).length, 1);
+});
+
+test('refuse une archive base64 altérée avant toute écriture de restauration', async () => {
+  const sourceStore = createMemoryStore();
+  const saved = await saveSourceArchive(createFile('contenu original'), sourceStore);
+  const record = await getSourceArchive(sourceStore, saved.id);
+  const serialized = await serializeSourceArchiveForBackup(record);
+  const changed = serialized.contentBase64.slice(0, -4) + 'AAAA';
+  const tampered = { ...serialized, contentBase64: changed };
+  const targetStore = createMemoryStore();
+
+  await assert.rejects(
+    prepareSourceArchiveRestoreEntries([tampered], targetStore),
+    /SHA-256/
+  );
+  assert.equal(targetStore.values.size, 0);
+});
+
+test('préserve une archive locale déjà valide et dédoublonne les entrées v2', async () => {
+  const store = createMemoryStore();
+  const file = createFile('même archive');
+  const saved = await saveSourceArchive(file, store);
+  const existing = await getSourceArchive(store, saved.id);
+  const serialized = await serializeSourceArchiveForBackup(existing);
+  const prepared = await prepareSourceArchiveRestoreEntries([serialized, serialized], store);
+
+  assert.equal(prepared.archiveCount, 1);
+  assert.equal(prepared.entries.length, 1);
+  assert.equal(prepared.entries[0][0], 'sourceArchive:index');
+  await store.setMany(prepared.entries);
+  assert.equal((await listSourceArchives(store)).length, 1);
+});
+
+test('une sauvegarde v2 sans archive ne demande aucune écriture source', async () => {
+  const prepared = await prepareSourceArchiveRestoreEntries([], createMemoryStore());
+  assert.deepEqual(prepared, { entries: [], archiveCount: 0 });
 });
