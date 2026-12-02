@@ -68,14 +68,18 @@
 </section>
 <div id="errBanner" class="advice warn" style="display:none"></div>
 
-<details class="card compact" id="reglages"><summary>Connexion Bluetooth</summary>
+<section class="card connection-center" id="reglages" aria-labelledby="connectionTitle">
+ <h2 id="connectionTitle">Connexion</h2>
+ <p class="note">Ferme l’application VMI+ avant la connexion : la VMI n’accepte qu’une seule connexion à la fois.</p>
  <div class="row">
   <button id="conn">Se connecter</button><button id="disc" class="outline" disabled>Déconnecter</button>
   <span class="pill" id="bleState">Déconnecté</span>
  </div>
- <div id="st" class="status">Ferme l'application VMI+ avant la connexion : la VMI n'accepte qu'une seule connexion.</div>
+ <div id="st" class="status">En attente d’une connexion Bluetooth.</div>
+ <p id="connectionLastChange" class="note">Dernier changement d’état : non renseigné.</p>
  <div id="err" class="error"></div>
-</details>
+ <h3>Synchronisation de l’historique</h3>
+ <div class="row"><button class="outline" id="clk">Synchroniser l'heure VMI</button><button class="outline" id="dlh">Récupérer l'historique VMI</button><span id="dlp" class="note"></span></div>
 
 <details class="card compact"><summary>Mesures en direct</summary>
  <div class="grid cols3">
@@ -98,7 +102,7 @@
  <p class="note" id="liveCaptureStatus" role="status" aria-live="polite">Capture inactive. Démarre-la manuellement pendant une connexion Bluetooth pour enregistrer un relevé toutes les 5 minutes.</p>
 </details>
 
-<details class="card compact" open><summary>État de la VMI et commandes manuelles</summary>
+<details class="card compact" open id="observedVmiPanel"><summary>État VMI observé</summary>
  <div class="grid cols3">
   <div class="metric"><b id="sp">–</b><span>Vitesse</span></div>
   <div class="metric"><b id="bo">–</b><span>Boost</span></div>
@@ -115,6 +119,8 @@
   <div class="metric"><b id="airflow">–</b><span>Débit théorique calculé</span></div>
  </div>
  <div class="status">Volume à ventiler : <b id="vo">–</b> m³ · Température max soufflage : <b id="tm">–</b> °C</div>
+ </details>
+ <details class="card compact" id="manualCommandsPanel"><summary>Commandes manuelles</summary>
  <div class="row">
   <b>Mode manuel :</b>
   <button class="outline" data-r="24" data-v="0">Mode 1</button>
@@ -157,7 +163,6 @@
   </div>
  </div>
  <div id="cmdResult" class="status"></div>
- <div class="row"><button class="outline" id="clk">Synchroniser l'heure VMI</button><button class="outline" id="dlh">Récupérer l'historique VMI</button><span id="dlp" class="note"></span></div>
 </details>
 
 <section class="card technical-diagnostic" id="technicalDiagnostic" aria-labelledby="technicalDiagnosticTitle">
@@ -166,6 +171,12 @@
  <dl class="technical-diagnostic-grid" id="technicalDiagnosticValues"></dl>
  <details class="assistant-details"><summary>Trame d’état brute validée</summary><pre id="technicalDiagnosticRawFrame">Aucune trame d’état brute disponible.</pre></details>
  <details class="assistant-details"><summary>Comment lire ce diagnostic ?</summary><p>« À jour » signifie qu’une trame d’état valide a été reçue depuis moins de 35 secondes pendant une connexion active. « Périmée » signifie que la donnée ne peut plus être considérée comme actuelle. Une donnée absente n’est pas assimilée à zéro. Le débit en m³/h est une estimation calculée à partir du volume et du taux de renouvellement, pas une mesure directe.</p></details>
+</section>
+ <details class="card compact" id="logDetails">
+   <summary>Journal Bluetooth brut</summary>
+   <div class="row"><button class="outline" id="copyLog">Copier le journal</button><button class="outline" id="clearLog">Effacer le journal</button></div>
+   <pre id="log"></pre>
+ </details>
 </section>
 
 
@@ -356,14 +367,10 @@
 
 
 <details class="card compact" id="advancedTools">
- <summary>Outils techniques</summary>
+ <summary>Diagnostic avancé de l’application</summary>
   
  
- <details class="card compact" id="logDetails">
-   <summary>Journal Bluetooth brut</summary>
-   <div class="row"><button class="outline" id="copyLog">Copier le journal</button><button class="outline" id="clearLog">Effacer le journal</button></div>
-   <pre id="log"></pre>
- </details>
+ 
  <details class="card compact"><summary>Diagnostic technique (à ouvrir si un problème survient)</summary>
   <p class="sub">En cas de problème : touche « Diagnostic », puis « Copier » et colle le texte dans la conversation. Il contient l’état de l’appli, de ton historique et les erreurs, sans donnée personnelle.</p>
   <div class="row"><button class="outline" id="diagBtn">Diagnostic</button><button class="outline" id="diagCopy">Copier</button></div>
