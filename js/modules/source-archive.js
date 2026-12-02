@@ -14,9 +14,17 @@ function isBlobLike(value) {
 }
 
 /** Valide l'API de stockage attendue sans dépendre directement d'IndexedDB. */
-function assertStore(store) {
-  if (!store || typeof store.get !== 'function' || typeof store.setMany !== 'function') {
-    throw new TypeError('Un stockage avec get() et setMany() est obligatoire.');
+function assertReadableStore(store) {
+  if (!store || typeof store.get !== 'function') {
+    throw new TypeError('Un stockage avec get() est obligatoire.');
+  }
+}
+
+/** Valide l'API nécessaire aux écritures atomiques. */
+function assertWritableStore(store) {
+  assertReadableStore(store);
+  if (typeof store.setMany !== 'function') {
+    throw new TypeError('Un stockage avec setMany() est obligatoire.');
   }
 }
 
