@@ -124,6 +124,24 @@ Les 16 intitulés de tests d'origine sont présents exactement une fois. Les blo
 - `source-archive.test.js` (13 tests) couvre le stockage, l'intégrité SHA-256 et la restauration des originaux ; `source-import.test.js` (5 tests) couvre l'orchestration et l'ordre archivage-avant-parsing ; `source-archive-ui.test.js` (2 tests) couvre l'interface et le cache hors ligne. Ces couches sont complémentaires.
 - Aucun test n'a été supprimé : les recoupements observés ne démontrent pas de doublon exact.
 
+### Revue des tests Bluetooth — 2 décembre 2026
+
+Les 16 suites Bluetooth recensées totalisent 134 tests :
+
+- `bluetooth-protocol.test.js` (4) : UUID, caractéristiques, trames sortantes et CRC.
+- `bluetooth-decoder.test.js` (13) : décodage entrant, longueurs, XOR et types de notifications.
+- `bluetooth-capture-regression.test.js` (4) : rejeu de trames BLE réelles et parcours jusqu'au mapping VMI+.
+- `bluetooth-runtime.test.js` (16) : orchestration des notifications, état live, sondes, historique et filtres.
+- `bluetooth-session.test.js` (7), `bluetooth-response-gate.test.js` (8) et `bluetooth-write-queue.test.js` (8) : séquence de session, corrélation des réponses et sérialisation des écritures.
+- `bluetooth-history-row.test.js` (5) et `bluetooth-history-stream.test.js` (23) : validation d'une ligne et reconstitution des fragments.
+- `bluetooth-freshness.test.js` (7), `bluetooth-autoconnect.test.js` (4) et `bluetooth-intentional-sync-disconnect.test.js` (8) : fraîcheur, choix de l'appareil autorisé et cycle de synchronisation.
+- `bluetooth-advanced-commands.test.js` (12) : confirmations et garde-fous des commandes avancées.
+- `bluetooth-state-telemetry.test.js` (5), `bluetooth-status-source.test.js` (2) et `bluetooth-telemetry-chart.test.js` (8) : archivage des transitions, état Boost/Vacances et agrégations de télémétrie.
+
+Les recoupements entre décodeur, runtime et rejeu de captures sont des tests à des niveaux différents. De même, la ligne historique, son flux de fragments et son intégration runtime ne sont pas interchangeables. Les suites de session, de réponse et de file d'écriture protègent des responsabilités séparées. La suite de commandes avancées reste un garde-fou de sécurité ; elle ne doit pas être retirée au motif qu'elle exerce aussi la file d'écriture.
+
+Aucun doublon exact justifiant une suppression ou fusion n'a été démontré. Aucun test Bluetooth n'a été modifié ou supprimé pendant cette revue.
+
 ### Prochaine passe recommandée
 
 Poursuivre l'audit par familles fonctionnelles, en recherchant des doublons exacts entre entrées, fonctions publiques et assertions. Ne supprimer ni fusionner aucun scénario sans équivalence démontrée et comparaison du nombre total de tests avant/après.
