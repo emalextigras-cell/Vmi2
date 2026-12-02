@@ -33,6 +33,8 @@ const ADVANCED_COMMANDS_ENABLED = false;
 import { buildLiveFreshnessText } from './modules/live-freshness.js';
 import { formatDiagnosisConfidence } from './modules/diagnostic-confidence.js';
 import { renderVmiAssistant } from './modules/assistant-renderer.js';
+import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
+import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
@@ -1353,11 +1355,16 @@ function render(){
  const data=selectedData();
  const analysisData=selectedHistoricalData();
  const analysisContext=buildVmiAnalysisContext(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)});
- const dashboardData=$('dashboardDataStatus');
- const dashboardAnalysis=$('dashboardAnalysisStatus');
- dashboardData.textContent=analysisData.length?`${analysisData.length} relevés historiques dans la période sélectionnée.`:'Aucun relevé historique exploitable dans la période sélectionnée. Importe un export VMI+.';
- const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
- dashboardAnalysis.textContent=dashboardDiagnosis.status==='analysis-available'?'Des constats hygrométriques peuvent être établis à partir de l’historique.':'Historique encore insuffisant pour établir un diagnostic fiable.';
+  const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
+  const dashboardSummary=buildDashboardDecisionSummary({
+   history:filterRawDateHistory(hist,MIN_VALID),
+   analysisData,
+   analysisContext,
+   analysisOptions:{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)},
+   metadata:meta,
+   live:{connected:connected(),current:cur,lastSeen}
+  });
+  renderDashboardDecisionSummary(dashboardSummary);
   const rangeLabel=selectedDate?'jour '+selectedDate:(daysSetting?daysSetting+' derniers jours':'toute la période');
  $('historyStatus').textContent=`Graphiques : ${data.length} relevés · historique importé / VMI · ${rangeLabel}.`;
  const lastRpm=filterRawDateHistory(hist,MIN_VALID).reverse().find(r=>Number.isFinite(r.rpm));

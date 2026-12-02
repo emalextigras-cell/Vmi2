@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v15-cache-13';
+const CACHE_NAME = 'vmi-test-v16-cache-14';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -19,6 +19,8 @@ const APP_SHELL = [
   './js/modules/assistant-renderer.js',
   './js/modules/assistant-summary.js',
   './js/modules/assistant-view.js',
+  './js/modules/dashboard-summary.js',
+  './js/modules/dashboard-renderer.js',
   './js/modules/backup.js',
   './js/modules/bluetooth-autoconnect.js',
   './js/modules/bluetooth-advanced-commands.js',
