@@ -164,7 +164,8 @@ export function mergeBackupData({
   }
   const liveSamples = backupVersion === 3
     ? mergeLiveSensorSamples(currentLiveSamples, source.liveSamples, maxTimestamp)
-    : normalizeLiveSensorSamples(currentLiveSamples);\n  const stateTelemetry = Array.isArray(source.stateTelemetry)
+    : normalizeLiveSensorSamples(currentLiveSamples);
+  const stateTelemetry = Array.isArray(source.stateTelemetry)
     ? mergeStateTelemetry(currentStateTelemetry, source.stateTelemetry, maxTimestamp, maxStateTelemetry)
     : currentStateTelemetry;
   const meta={...(currentMeta && typeof currentMeta === 'object' && !Array.isArray(currentMeta) ? currentMeta : {})};
