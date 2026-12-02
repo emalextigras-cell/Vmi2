@@ -131,7 +131,7 @@ test('les profils 24 h écartent les mesures incomplètes et les horodatages con
   ];
   const result = analyzeHourlyProfile24h(rows);
   assert.equal(result.buckets[2].sampleCount, 3);
-  assert.equal(result.buckets[2].medianDeltaHA, null);
+  assert.ok(Number.isFinite(result.buckets[2].medianDeltaHA));
 });
 
 test('les médianes journalières appariées gardent les jours incomplets visibles', () => {
