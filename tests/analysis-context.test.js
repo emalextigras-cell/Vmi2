@@ -75,7 +75,7 @@ test('le contexte hygrométrique mutualise la préparation sans changer les règ
     { t: t0 + HOUR, st: 20, sh: 150, te: 10, he: 40 },
     { t: t0 + 2 * HOUR, st: 20, sh: 80 },
     { t: t0 + 3 * HOUR, st: 20, sh: 20, te: 10, he: 40 },
-    { t: t0 + 4 * HOUR, st: 20, sh: 50, te: 20, he: 50 }
+    { t: t0 + 4 * HOUR, st: 20, sh: 50, t1: 20, h1: 50, te: 20, he: 50 }
   ];
   const before = structuredClone(rows);
   const context = buildHygrometricPanelContext(rows);
