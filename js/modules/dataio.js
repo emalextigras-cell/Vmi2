@@ -242,7 +242,7 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
  * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number}} Résultats et compteurs d'import.
  */
 export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, options = {}) {
-  const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0, duplicateTimestampCount: 0, conflictingTimestampCount: 0 };
+  const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0, duplicateTimestampCount: 0, conflictingTimestampCount: 0, conflictingTimestamps: /** @type {number[]} */ ([]) };
   if (!Array.isArray(rows)) return result;
   const dateColumn = mapping?.date ?? FALLBACK_COLUMN.date;
   for (let index = 0; index < rows.length; index++) {
@@ -274,9 +274,29 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
     const signatures = new Set(group.map(record => JSON.stringify(
       Object.fromEntries(Object.entries(record).filter(([key]) => !['t', 'rk', 'sourceRow'].includes(key)))
     )));
-    if (signatures.size > 1) result.conflictingTimestampCount++;
+    if (signatures.size > 1) {
+      result.conflictingTimestampCount++;
+      result.conflictingTimestamps.push(group[0].t);
+    }
   }
   return result;
+}
+
+/** Sépare les relevés appartenant à des groupes d'horodatages contradictoires.
+ * Les groupes contradictoires restent dans l'archive source mais ne doivent pas
+ * être fusionnés dans l'historique normalisé.
+ * @param {Partial<VmiRecord>[]} records Relevés parsés.
+ * @param {number[]} conflictingTimestamps Horodatages des groupes contradictoires.
+ * @returns {{acceptedRecords:Partial<VmiRecord>[],conflictingRecords:Partial<VmiRecord>[]}}
+ */
+export function partitionConflictingImportRecords(records, conflictingTimestamps = []) {
+  const timestamps = new Set(Array.isArray(conflictingTimestamps) ? conflictingTimestamps : []);
+  const acceptedRecords = [];
+  const conflictingRecords = [];
+  for (const record of (Array.isArray(records) ? records : [])) {
+    (timestamps.has(record?.t) ? conflictingRecords : acceptedRecords).push(record);
+  }
+  return { acceptedRecords, conflictingRecords };
 }
 
 /** Parse un CSV délimité en respectant les champs entre guillemets et les guillemets doublés. */
