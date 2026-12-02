@@ -49,11 +49,13 @@ test('le panneau assistant est présent et son moteur est mis en cache hors lign
   assert.ok(renderer.includes("from './assistant-summary.js'"));
 });
 
-test('l’assistant reste local et ne modifie aucune commande Bluetooth', async () => {
+test('l’assistant reste local, consomme le contexte partagé et ne modifie aucune commande Bluetooth', async () => {
   const assistant = await readFile(new URL('../js/modules/assistant-summary.js', import.meta.url), 'utf8');
-  assert.ok(assistant.includes('buildHygrometricDiagnosis'));
-  assert.ok(assistant.includes('summarizeFanEnergyEstimate'));
-  assert.ok(assistant.includes('analyzeSeasonalVentilation'));
+  const context = await readFile(new URL('../js/modules/analysis-context.js', import.meta.url), 'utf8');
+  assert.ok(assistant.includes('buildVmiAnalysisContext'));
+  assert.ok(context.includes('buildHygrometricAnalysisContext'));
+  assert.ok(context.includes('buildOperatingAnalysisContext'));
+  assert.ok(context.includes('buildEnergyAnalysisContext'));
   assert.ok(assistant.includes('Aucune commande de vitesse'));
   assert.ok(!assistant.includes('fetch('));
 });
