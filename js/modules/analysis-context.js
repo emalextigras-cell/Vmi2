@@ -1,27 +1,13 @@
 /**
  * Contexte d'analyse partagé pour un rendu historique donné.
- * Les fonctions métier restent dans leurs modules spécialisés ; ce module
- * orchestre une seule fois les résultats consommés par les panneaux et l'assistant.
+ * Les sous-contextes séparent les domaines hygrométrique, fonctionnement et énergie.
  */
-import {
-  buildHygrometricDiagnosis,
-  analyzeHygrometricPeriods,
-  summarizeDailyTrends,
-  analyzeHourlyPatterns,
-  detectRapidChanges,
-  analyzeSpeedLevels,
-  analyzeSpeedTimeContext,
-  summarizeEnergyReadiness,
-  summarizeOperatingReference,
-  summarizeRawVmiMode,
-  summarizeRawVmiSpeed,
-  summarizeTemperatureLimit
-} from './analysis.js';
-import { summarizeDataQuality } from './data-quality.js';
+import { buildHygrometricAnalysisContext } from './analysis-context-hygrometric.js';
+import { buildOperatingAnalysisContext } from './analysis-context-operating.js';
+import { buildEnergyAnalysisContext } from './analysis-context-energy.js';
 import { analyzeSeasonalVentilation } from './seasonal-advice.js';
-import { summarizeFanEnergyEstimate, summarizeFanEnergyByManualMode } from './energy-estimate.js';
-import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
-import { summarizeWeeklyDiagnostic } from './weekly-diagnostic.js';
+
+const contextCache = new WeakMap();
 
 /**
  * Calcule les analyses communes à l'assistant et aux panneaux de l'application.
@@ -30,32 +16,15 @@ import { summarizeWeeklyDiagnostic } from './weekly-diagnostic.js';
  * @param {{targetRH?:number,minSamples?:number}} options Paramètres configurables.
  * @returns {object} Résultats métier réutilisables pendant ce rendu.
  */
-const contextCache = new WeakMap();
-
 export function buildVmiAnalysisContext(data, { targetRH = 50, minSamples = 10 } = {}) {
   const rows = Array.isArray(data) ? data : [];
   const cached = contextCache.get(rows);
   if (cached && cached.targetRH === targetRH && cached.minSamples === minSamples) return cached.result;
   const result = {
-    hygrometricDiagnosis: buildHygrometricDiagnosis(rows),
-    dataQuality: summarizeDataQuality(rows),
-    hygrometricPeriods: analyzeHygrometricPeriods(rows, { threshold: 1, maxGapHours: 2 }),
-    dailyTrends: summarizeDailyTrends(rows),
-    hourlyPatterns: analyzeHourlyPatterns(rows, 3),
-    rapidChanges: detectRapidChanges(rows),
-    speedLevels: analyzeSpeedLevels(rows, minSamples, targetRH),
-    speedTimeAssistant: analyzeSpeedTimeContext(rows, { minSamples: 10, minDays: 5 }),
-    speedTimePanel: analyzeSpeedTimeContext(rows, { minSamples: 5, minDays: 2 }),
-    seasonalVentilation: analyzeSeasonalVentilation(rows),
-    fanEnergyEstimate: summarizeFanEnergyEstimate(rows),
-    fanEnergyByMode: summarizeFanEnergyByManualMode(rows),
-    dailyEnergyClimate: summarizeDailyEnergyClimateContext(rows),
-    weeklyDiagnostic: summarizeWeeklyDiagnostic(rows),
-    energyReadiness: summarizeEnergyReadiness(rows),
-    operatingReference: summarizeOperatingReference(rows),
-    rawVmiMode: summarizeRawVmiMode(rows),
-    rawVmiSpeed: summarizeRawVmiSpeed(rows),
-    temperatureLimit: summarizeTemperatureLimit(rows)
+    ...buildHygrometricAnalysisContext(rows),
+    ...buildOperatingAnalysisContext(rows, { targetRH, minSamples }),
+    ...buildEnergyAnalysisContext(rows),
+    seasonalVentilation: analyzeSeasonalVentilation(rows)
   };
   contextCache.set(rows, { targetRH, minSamples, result });
   return result;
