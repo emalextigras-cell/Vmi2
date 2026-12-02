@@ -86,6 +86,7 @@ let stateTelemetryRangeDays=30;
 let stateTelemetryWrite=Promise.resolve();
 /** @type {VmiRecord[]} */ let hist=[];
 let selectedDate=null,daysSetting=30;
+/** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0;
 let download={on:false,rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
@@ -793,13 +794,16 @@ $('clearDay').onclick=()=>{selectedDate=null;$('dayPicker').value='';resetChartV
 $('prev').onclick=()=>{selectedDate=shiftDay(selectedDate,-1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 $('next').onclick=()=>{selectedDate=shiftDay(selectedDate,1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{daysSetting=Number(b.dataset.days);selectedDate=null;$('dayPicker').value='';resetChartViews();render()});
-document.querySelectorAll('[data-analysis-period]').forEach(button=>button.onclick=()=>{
- analysisPeriod=button.dataset.analysisPeriod;
- render();
-});
+Array.from(document.getElementsByTagName('button'))
+ .filter(button=>button.hasAttribute('data-analysis-period'))
+ .forEach(button=>button.onclick=()=>{
+  const period=button.dataset.analysisPeriod;
+  if(period==='24h'||period==='7d'||period==='30d'||period==='season')analysisPeriod=period;
+  render();
+ });
 $('applyAnalysisCustomPeriod').onclick=()=>{
- analysisCustomStart=$('analysisCustomStart').value;
- analysisCustomEnd=$('analysisCustomEnd').value;
+ analysisCustomStart=(/** @type {HTMLInputElement} */ ($('analysisCustomStart'))).value;
+ analysisCustomEnd=(/** @type {HTMLInputElement} */ ($('analysisCustomEnd'))).value;
  analysisPeriod='custom';
  render();
 };
@@ -1381,9 +1385,9 @@ function render(){
  const data=selectedData();
  const analysisData=selectedHistoricalData();
  const analysisPeriodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
- document.querySelectorAll('[data-analysis-period]').forEach(button=>{
-  button.setAttribute('aria-pressed',String(button.dataset.analysisPeriod===analysisPeriod));
- });
+ Array.from(document.getElementsByTagName('button'))
+  .filter(button=>button.hasAttribute('data-analysis-period'))
+  .forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.analysisPeriod===analysisPeriod)));
  const analysisTimestamps=analysisData.map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
  const analysisPeriodStatus=$('analysisPeriodStatus');
  if(analysisTimestamps.length){
