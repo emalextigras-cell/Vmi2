@@ -84,7 +84,7 @@ test('les estimations énergétiques sont regroupées dans Analyses et Données 
   const analysesStart = html.indexOf('id="analyses"');
   const dataStart = html.indexOf('id="donnees"');
   const historyStart = html.indexOf('id="historique"');
-  assert.ok(analysesStart > -1 && dataStart > analysesStart && historyStart > dataStart);
+  assert.ok(analysesStart > -1 && historyStart > analysesStart && dataStart > historyStart);
   const analysesMarkup = html.slice(analysesStart, dataStart);
   const dataMarkup = html.slice(dataStart, historyStart);
   assert.match(analysesMarkup, /id="energyEstimateCard"/);
