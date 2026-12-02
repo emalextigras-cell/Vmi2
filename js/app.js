@@ -589,7 +589,7 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  $('importInfo').textContent=`${label} : ${recs.length} relevés lus${fixed?`, dont ${fixed} dont la date a été corrigée (horloge de la VMI fausse)`:''}${lost?`, ${lost} écartés (date invalide ou postérieure à la synchronisation)`:''}.`;
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:kept.length,discardedCount:discarded.length};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
@@ -739,7 +739,7 @@ $('fx').onchange=async e=>{
  const file=input.files&&input.files[0];if(!file)return;showError('');
  try{
   $('importInfo').textContent='Archivage du fichier source original…';
-  const {archive,result:imported}=await archiveAndImportSource(file,dbStore,async sourceFile=>{
+  const {archive,result:imported}=await archiveAndImportSource(file,dbStore,async (sourceFile,sourceArchive)=>{
    let rows,spreadsheet=null;
    if(isCsvFile(sourceFile.name)){
     $('importInfo').textContent='Source archivée. Lecture du CSV…';
@@ -754,12 +754,17 @@ $('fx').onchange=async e=>{
    }
    const headerIndex=findVmiHeaderRowIndex(rows);
    if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
-   const columnMapping=getColumnMapping(rows[headerIndex]);
-   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping);
-   await ingest(parsed.records,'Import');
-   return parsed;
+   const columnMapping=getColumnMapping(rows[headerIndex],rows[headerIndex-1]);
+   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping,{sourceRowOffset:headerIndex+2});
+   const records=parsed.records.map(record=>({
+    ...record,
+    sourceArchiveId:sourceArchive.id,
+    sourceFileName:sourceArchive.fileName
+   }));
+   const ingestion=await ingest(records,'Import');
+   return {...parsed,records,ingestion};
   });
-  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) exploitable(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure.`;
+  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.keptCount} conservé(s) après contrôle des dates, ${imported.ingestion.discardedCount} écarté(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s).`;
   $('importInfo').textContent=details;
   log(details);
   void updateBackupSourceEstimate();
