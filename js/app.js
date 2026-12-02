@@ -722,7 +722,8 @@ async function downloadSourceArchive(id,fileName,statusNode,button){
 async function refreshSourceArchiveLibrary(){
  const list=$('sourceArchiveList'),summary=$('sourceArchiveSummary');
  if(!list||!summary)return;
- const button=$('refreshSourceArchives');
+ const refreshButton=$('refreshSourceArchives');
+ const button=refreshButton instanceof HTMLButtonElement?refreshButton:null;
  if(button)button.disabled=true;
  summary.textContent='Lecture des archives sources dans IndexedDB…';
  list.replaceChildren();
