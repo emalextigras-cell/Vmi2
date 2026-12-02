@@ -153,12 +153,15 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
     findings.replaceChildren();
     (summary.findings || []).forEach(item => {
       const article = documentRefSafe.createElement('article');
+      const tag = documentRefSafe.createElement('span');
       const heading = documentRefSafe.createElement('h4');
       const detail = documentRefSafe.createElement('p');
       article.className = 'diagnosis-item';
+      tag.className = 'diagnosis-tag';
+      tag.textContent = item.level || 'information';
       heading.textContent = item.title || item.code || 'Constat';
       detail.textContent = item.detail || '';
-      article.append(heading, detail);
+      article.append(tag, heading, detail);
       findings.append(article);
     });
     if (!(summary.findings || []).length) {
