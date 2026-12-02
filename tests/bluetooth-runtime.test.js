@@ -5,6 +5,7 @@ import {
   createReconnectHandler
 } from '../js/modules/bluetooth-runtime.js';
 import { createHistoryStreamState, acceptHistoryFragment } from '../js/modules/bluetooth-history-stream.js';
+import { createLiveMeasurementFilters } from '../js/modules/measurement-filter.js';
 
 function makeNotificationHandler(overrides = {}) {
   const elements = new Map();
@@ -332,6 +333,49 @@ test('conserve les mesures BLE brutes tout en exposant les valeurs filtrées', (
   assert.equal(h.cur.sal_h_raw, 55);
   assert.equal(h.cur.sal_t, 21);
   assert.equal(h.cur.sal_h, 56);
+});
+
+test('applique les filtres live réels aux mesures salon en conservant les valeurs brutes', () => {
+  const filters = createLiveMeasurementFilters();
+  let decoded = { kind: 'room', temperature: 20, humidity: 50 };
+  const h = makeNotificationHandler({
+    decodeVmiNotification: () => decoded,
+    filterMeasurement: (key, raw) => filters.filter(key, raw),
+    resetMeasurementFilter: key => filters.reset(key)
+  });
+  const notify = () => h.handler({
+    target: { value: new DataView(new Uint8Array([1, 2]).buffer) }
+  });
+
+  notify();
+  assert.equal(h.cur.sal_t, null);
+  assert.equal(h.cur.sal_h, null);
+
+  decoded = { kind: 'room', temperature: 20.5, humidity: 50.5 };
+  notify();
+  assert.equal(h.cur.sal_t, 20.5);
+  assert.equal(h.cur.sal_h, 50.5);
+
+  decoded = { kind: 'room', temperature: 35, humidity: 90 };
+  notify();
+  assert.equal(h.cur.sal_t_raw, 35);
+  assert.equal(h.cur.sal_h_raw, 90);
+  assert.equal(h.cur.sal_t, 20.5);
+  assert.equal(h.cur.sal_h, 50.5);
+
+  decoded = { kind: 'room', temperature: 35.5, humidity: 91 };
+  notify();
+  assert.equal(h.cur.sal_t, 35.5);
+  assert.equal(h.cur.sal_h, 91);
+
+  decoded = { kind: 'room', temperature: 255, humidity: 255 };
+  notify();
+  notify();
+  assert.equal(h.cur.sal_t, 35.5);
+  assert.equal(h.cur.sal_h, 91);
+  notify();
+  assert.equal(h.cur.sal_t, null);
+  assert.equal(h.cur.sal_h, null);
 });
 
 test('réinitialise le filtre d’un emplacement de sonde vide sans perdre les octets bruts', () => {
