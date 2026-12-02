@@ -2,6 +2,7 @@
 /** @typedef {import('../types/vmi-types.js').AnalysisOptions} AnalysisOptions */
 
 import { median } from './statistics.js';
+import { localDateKey } from './date-utils.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 
@@ -45,10 +46,7 @@ export function analyzeSpeedLevels(data, minSamples = 10, targetRH = 50) {
       return inside != null && incoming != null ? inside-incoming : null;
     }).filter(Number.isFinite);
     const times=samples.map(r=>r.t).filter(t=>Number.isFinite(t)&&Number.isFinite(new Date(t).getTime()));
-    const coveredDays=new Set(times.map(t=>{
-      const d=new Date(t);
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    }));
+    const coveredDays=new Set(times.map(localDateKey));
     const rpms=samples.map(r=>r.rpm).filter(v=>Number.isFinite(v)&&v>0&&v<10000);
     const firstAt=times.length?times.reduce((min,time)=>Math.min(min,time),Infinity):null;
     const lastAt=times.length?times.reduce((max,time)=>Math.max(max,time),-Infinity):null;
@@ -105,10 +103,7 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
   const rows=[...uniqueRows.values()];
   const buckets=['00–05 h','06–11 h','12–17 h','18–23 h'];
   const bySpeedBucketDay=new Map();
-  const dayKey=t=>{
-    const d=new Date(t);
-    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  };
+  const dayKey=localDateKey;
   for(const row of rows){
     const bucket=Math.floor(new Date(row.t).getHours()/6);
     const key=row.vmiModeRaw+':'+bucket;
@@ -266,7 +261,7 @@ export function compareOperatingPeriods(data, {
   currentStart.setDate(currentStart.getDate() - periodDays);
   const previousStart = new Date(currentStart);
   previousStart.setDate(previousStart.getDate() - periodDays);
-  const key = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  const key = date => localDateKey(date.getTime());
   const periods = [
     { id: 'previous', start: previousStart, end: currentStart },
     { id: 'current', start: currentStart, end: currentEnd }
