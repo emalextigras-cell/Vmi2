@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v19-cache-17';
+const CACHE_NAME = 'vmi-test-v20-cache-18';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -52,6 +52,8 @@ const APP_SHELL = [
   './js/modules/history-selection.js',
   './js/modules/analysis-selection.js',
   './js/modules/temporal-analysis-renderer.js',
+  './js/modules/history-chronology.js',
+  './js/modules/history-chronology-renderer.js',
   './js/modules/history.js',
   './js/modules/history-sync-commit.js',
   './js/modules/history-advice-renderer.js',
