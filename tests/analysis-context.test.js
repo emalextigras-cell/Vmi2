@@ -36,6 +36,9 @@ test('le contexte partagé conserve les mêmes résultats métier et paramètres
   assert.deepEqual(context.hygrometricPeriods, analysis.analyzeHygrometricPeriods(rows, { threshold: 1, maxGapHours: 2 }));
   assert.deepEqual(context.dailyTrends, analysis.summarizeDailyTrends(rows));
   assert.deepEqual(context.hourlyPatterns, analysis.analyzeHourlyPatterns(rows, 3));
+  assert.deepEqual(context.hourlyProfile24h, analysis.analyzeHourlyProfile24h(rows, 3));
+  assert.deepEqual(context.dailyPairedHygrometry, analysis.summarizeDailyPairedHygrometry(rows, 3));
+  assert.deepEqual(context.seasonalPairedHygrometry, analysis.summarizeSeasonalPairedHygrometry(rows));
   assert.deepEqual(context.rapidChanges, analysis.detectRapidChanges(rows));
   assert.deepEqual(context.speedLevels, analysis.analyzeSpeedLevels(rows, 8, 52));
   assert.deepEqual(context.speedTimeAssistant, analysis.analyzeSpeedTimeContext(rows, { minSamples: 10, minDays: 5 }));
