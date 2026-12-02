@@ -331,27 +331,29 @@ export function summarizeSeasonalPairedHygrometry(data, { minSamplesPerDay = 3, 
     const timestamp = new Date(year, month - 1, date, 12).getTime();
     seasonDays.get(meteorologicalSeason(timestamp)).push(day);
   }
-  const metrics = [
-    'medianIndoorTemperature', 'medianIncomingTemperature', 'medianIndoorRH',
-    'medianIncomingRH', 'medianIndoorHA', 'medianIncomingHA', 'medianDeltaHA'
-  ];
   return {
     minSamplesPerDay,
     minDays,
     seasons: [...seasonDays.entries()].map(([season, days]) => {
       const representativeDays = days.filter(day => day.enough);
       const sufficient = representativeDays.length >= minDays;
-      const result = {
-        season,
+      const medianOf = key => sufficient
+        ? median(representativeDays.map(day => day[key]).filter(Number.isFinite))
+        : null;
+      return {
+        season: /** @type {'hiver'|'printemps'|'été'|'automne'} */ (season),
         sampleCount: days.reduce((sum, day) => sum + day.sampleCount, 0),
         dayCount: days.length,
         representativeDayCount: representativeDays.length,
-        sufficient
+        sufficient,
+        medianIndoorTemperature: medianOf('medianIndoorTemperature'),
+        medianIncomingTemperature: medianOf('medianIncomingTemperature'),
+        medianIndoorRH: medianOf('medianIndoorRH'),
+        medianIncomingRH: medianOf('medianIncomingRH'),
+        medianIndoorHA: medianOf('medianIndoorHA'),
+        medianIncomingHA: medianOf('medianIncomingHA'),
+        medianDeltaHA: medianOf('medianDeltaHA')
       };
-      for (const key of metrics) {
-        result[key] = sufficient ? median(representativeDays.map(day => day[key]).filter(Number.isFinite)) : null;
-      }
-      return result;
     })
   };
 }
