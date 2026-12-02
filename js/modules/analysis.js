@@ -7,7 +7,7 @@ import { median } from './statistics.js';
 import { isPlaceholderSensorRecord, isPlausibleTemperature } from './data-quality.js';
 export { median } from './statistics.js';
 export { analyzeSpeedLevels, analyzeSpeedTimeContext, compareOperatingPeriods, summarizeOperatingReference, summarizeRawVmiMode, summarizeRawVmiSpeed } from './operating-analysis.js';
-export { analyzeHygrometricPeriods, summarizeDailyTrends, analyzeHourlyPatterns, detectRapidChanges, buildHygrometricDiagnosis } from './hygrometric-analysis.js';
+export { analyzeHygrometricPeriods, summarizeDailyTrends, analyzeHourlyPatterns, analyzeHourlyProfile24h, summarizeDailyPairedHygrometry, summarizeSeasonalPairedHygrometry, detectRapidChanges, buildHygrometricDiagnosis } from './hygrometric-analysis.js';
 
 
 /** Inventaire des champs VMI+ disponibles ; aucune unité ni consommation n'est déduite. */
