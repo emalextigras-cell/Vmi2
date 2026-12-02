@@ -271,7 +271,7 @@ function stopLiveSensorCapture(reason='Capture arrêtée.'){
  liveCaptureState.startedAt=null;
  refreshLiveCaptureControls(reason+' '+liveSamples.length+' relevé(s) conservé(s).');
 }
-async function startLiveSensorCapture(){
+async async function startLiveSensorCapture(){
  if(!connected()){refreshLiveCaptureControls('Connecte-toi à la VMI avant de démarrer la capture.');return}
  if(liveCaptureState.active||liveCaptureStartPending)return;
  liveCaptureStartPending=true;
