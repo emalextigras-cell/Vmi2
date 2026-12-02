@@ -10,20 +10,21 @@ import { renderVmiAssistantView } from './assistant-view.js';
  * et se limite à sa projection DOM. Cet adaptateur pourra disparaître lorsque
  * app.js appellera séparément le calcul et le renderer.
  * @param {VmiRecord[]} data Historique utilisé par l'assistant.
- * @param {{documentRef?: Document, targetRH?: number, minSamples?: number, onError?: Function}} options Dépendances et paramètres d'analyse.
+ * @param {{documentRef?: Document, targetRH?: number, minSamples?: number, analysisContext?: object, onError?: Function}} options Dépendances, paramètres et résultats pré-calculés.
  * @returns {void}
  */
 export function renderVmiAssistant(data, {
   documentRef = globalThis.document,
   targetRH = 50,
   minSamples = 10,
+  analysisContext = null,
   onError = () => {}
 } = {}) {
   try {
     const result = buildVmiAssistantSummary(data, {
       targetRH,
       minSamples,
-    });
+    }, analysisContext);
     renderVmiAssistantView(result, { documentRef });
   } catch (error) {
     /** @type {Omit<AssistantSummary, 'status'> & {status:string}} */
