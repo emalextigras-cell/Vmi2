@@ -43,7 +43,7 @@ function sourceLabel(item) {
 
 /**
  * @param {Document} doc
- * @param {object} item
+ * @param {Record<string, any>} item
  * @param {(timestamp:number)=>string} formatDate
  * @param {(value:number)=>string} formatNumber
  */
@@ -128,7 +128,7 @@ function renderEvent(doc, item, formatDate) {
 }
 
 /**
- * @param {{items:Array<object>,totalCount:number}} chronology
+ * @param {{items:Array<Record<string, any>>,totalCount:number}} chronology
  * @param {{documentRef?:Document,formatDate?:(timestamp:number)=>string,formatNumber?:(value:number)=>string}} [options]
  */
 export function renderHistoryChronology(chronology, {
