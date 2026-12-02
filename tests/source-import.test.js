@@ -97,12 +97,15 @@ test('si le traitement échoue après archivage, l’original reste conservé et
 test('le gestionnaire d’import réel archive avant le parseur et l’ingestion', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /import \{ archiveAndImportSource, SourceImportError \} from '\.\/modules\/source-import\.js';/);
-  assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async sourceFile\s*=>\s*\{/);
+  assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async \(sourceFile,sourceArchive\)\s*=>\s*\{/);
   const handlerStart = app.indexOf('archiveAndImportSource(file');
   const handlerEnd = app.indexOf('const details=', handlerStart);
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
-  assert.ok(handler.includes("await ingest(parsed.records,'Import')"));
+  assert.ok(handler.includes("await ingest(records,'Import')"));
+  assert.ok(handler.includes('getColumnMapping(rows[headerIndex],rows[headerIndex-1])'));
+  assert.ok(handler.includes('sourceArchiveId:sourceArchive.id'));
+  assert.ok(handler.includes('sourceFileName:sourceArchive.fileName'));
   assert.ok(handler.indexOf('await ingest(') > handler.indexOf('parseVmiImportRows('));
 });
 
