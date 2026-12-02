@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBackupSnapshot, createBackupSnapshotV2, mergeBackupData } from '../js/modules/backup.js';
+import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from '../js/modules/backup.js';
 import { getSourceArchive, saveSourceArchive, verifySourceArchive } from '../js/modules/source-archive.js';
 
 const MIN_VALID = new Date(2025, 0, 1).getTime();
@@ -312,7 +312,65 @@ test('mergeBackupData accepte v2 pour les données normalisées et refuse les ve
   });
   assert.equal(result.hist.length, 1);
   assert.throws(
-    () => mergeBackupData({backup:{app:'vmi-purevent',version:3,hist:[]},minValid:MIN_VALID}),
+    () => mergeBackupData({backup:{app:'vmi-purevent',version:4,hist:[]},minValid:MIN_VALID}),
     /Version de sauvegarde/
   );
+});
+
+
+const liveSample = (t, sessionId='session-a') => ({
+  t,sessionId,st:20,sh:50,t1:19,h1:60,te:17,he:70,
+  rawSpeed:1,boost:false,holiday:false,renewal:360,airChangesPerHour:0.36,
+  airflowM3h:121,fixedAirflow:false,
+  sourceTimestamps:{salon:t-1000,probes:t-2000,state:t-3000},
+  quality:{roomFresh:true,probesFresh:true,stateFresh:true,interiorValid:true,inletValid:true,resistanceProbeValid:true}
+});
+
+test('createBackupSnapshotV3 ajoute les captures Bluetooth sans altérer v1/v2', async()=>{
+  const sample=liveSample(MIN_VALID,'capture-1');
+  const v3=await createBackupSnapshotV3({hist:[],live:[],meta:{},liveSamples:[sample]});
+  assert.equal(v3.version,3);
+  assert.deepEqual(v3.liveSamples,[sample]);
+  assert.equal(Object.hasOwn(createBackupSnapshot({hist:[],live:[],meta:{}}),'liveSamples'),false);
+  assert.equal((await createBackupSnapshotV2({hist:[],live:[],meta:{},sourceArchives:[]})).version,2);
+});
+
+test('createBackupSnapshotV3 peut inclure les archives originales en plus des captures', async()=>{
+  const values=new Map();
+  const store={async get(key){return values.get(key)},async setMany(entries){for(const [key,value] of entries)values.set(key,value)}};
+  const file=new Blob(['original csv'],{type:'text/csv'});
+  Object.defineProperties(file,{name:{value:'vmi.csv'},lastModified:{value:1}});
+  const saved=await saveSourceArchive(file,store);
+  const archive=await getSourceArchive(store,saved.id);
+  const snapshot=await createBackupSnapshotV3({hist:[],live:[],meta:{},liveSamples:[liveSample(MIN_VALID)],sourceArchives:[archive]});
+  assert.equal(snapshot.version,3);
+  assert.equal(snapshot.sourceArchives[0].sha256,saved.id);
+  assert.equal(snapshot.liveSamples.length,1);
+});
+
+test('mergeBackupData restaure les captures v3, dédoublonne et conserve les captures locales',()=>{
+  const local=liveSample(MIN_VALID,'local');
+  const imported=liveSample(MIN_VALID+300000,'imported');
+  const duplicate={...local,st:21};
+  const result=mergeBackupData({
+    backup:{app:'vmi-purevent',version:3,hist:[],liveSamples:[duplicate,imported]},
+    currentLiveSamples:[local],minValid:MIN_VALID,maxTimestamp:MIN_VALID+300000
+  });
+  assert.equal(result.liveSamples.length,2);
+  assert.equal(result.liveSamples[0].st,21);
+  assert.equal(result.liveSamples[1].sessionId,'imported');
+});
+
+test('les restaurations v1/v2 préservent les captures locales sans les remplacer',()=>{
+  const local=liveSample(MIN_VALID,'local');
+  for(const version of [1,2]){
+    const backup={app:'vmi-purevent',version,hist:[]};
+    if(version===2)backup.sourceArchives=[];
+    const result=mergeBackupData({backup,currentLiveSamples:[local],minValid:MIN_VALID});
+    assert.deepEqual(result.liveSamples,[local]);
+  }
+});
+
+test('la restauration v3 refuse une liste de captures absente',()=>{
+  assert.throws(()=>mergeBackupData({backup:{app:'vmi-purevent',version:3,hist:[]},minValid:MIN_VALID}),/captures Bluetooth/);
 });
