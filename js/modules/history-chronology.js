@@ -13,15 +13,16 @@ const dateKey = timestamp => {
     '-' + String(date.getDate()).padStart(2, '0');
 };
 
+/** @param {Record<string, any>} record */
 const archiveSource = record => Boolean(record?.sourceArchiveId || record?.sourceFileName);
 
 /**
  * @param {{
- *  history?:Array<object>,sourceArchives?:Array<object>,liveSamples?:Array<object>,
- *  stateTelemetry?:Array<object>,metadata?:object,sourceFilter?:'all'|'imports'|'history'|'live'|'telemetry',
+ *  history?:Array<Record<string, any>>,sourceArchives?:Array<Record<string, any>>,liveSamples?:Array<Record<string, any>>,
+ *  stateTelemetry?:Array<Record<string, any>>,metadata?:{lastSync?:number|null},sourceFilter?:'all'|'imports'|'history'|'live'|'telemetry',
  *  periodStart?:number,periodEnd?:number
  * }} [options]
- * @returns {{items:Array<object>,totalCount:number,sourceFilter:string,periodStart:number,periodEnd:number}}
+ * @returns {{items:Array<Record<string, any>>,totalCount:number,sourceFilter:string,periodStart:number,periodEnd:number}}
  */
 export function buildHistoryChronology({
   history = [],
