@@ -115,6 +115,15 @@ Les 16 intitulés de tests d'origine sont présents exactement une fois. Les blo
 - `module-entrypoints.test.js` (2 tests) vérifie les exports publics de `charts.js` et le rendu d'un historique vide. Les tests de `chart-renderer.js` portent sur un autre module et d'autres contrats.
 - Certains contrôles se recoupent partiellement autour du cache, des ressources et de SRI, mais les niveaux de garantie diffèrent. Aucun doublon exact ne justifie une suppression ou une fusion de fichiers.
 
+### Revue des tests CSV et d'archivage source — 2 décembre 2026
+
+- `dataio.test.js` (29 tests) couvre principalement les dates, le mapping VMI+, la conversion des lignes et l'historique. `dataio-csv.test.js` (12 tests) couvre le parsing CSV, les séparateurs, les guillemets, les fins de ligne et l'import natif à 124 colonnes. Les couches sont proches mais distinctes.
+- `csv-import-clock-policy.test.js` (1 test) vérifie le parcours complet d'import et la politique sur les dates brutes anciennes ; les tests directs de `fixClock` dans `dataio.test.js` couvrent une fonction unitaire. Pas de doublon exact.
+- Les 3 tests de `csv-field-mapping.test.js` couvrent des champs énergétiques bruts, les en-têtes répétés et la séparation explicite de Mode/Vitesse. Certains sujets recoupent les tests de mapping général, mais les jeux d'en-têtes et les champs vérifiés diffèrent.
+- Deux tests de `dataio.test.js` portent sur le 29 février, mais l'un parse une date Excel numérique via SheetJS et l'autre une date texte française. Ils protègent deux chemins d'entrée distincts.
+- `source-archive.test.js` (13 tests) couvre le stockage, l'intégrité SHA-256 et la restauration des originaux ; `source-import.test.js` (5 tests) couvre l'orchestration et l'ordre archivage-avant-parsing ; `source-archive-ui.test.js` (2 tests) couvre l'interface et le cache hors ligne. Ces couches sont complémentaires.
+- Aucun test n'a été supprimé : les recoupements observés ne démontrent pas de doublon exact.
+
 ### Prochaine passe recommandée
 
 Poursuivre l'audit par familles fonctionnelles, en recherchant des doublons exacts entre entrées, fonctions publiques et assertions. Ne supprimer ni fusionner aucun scénario sans équivalence démontrée et comparaison du nombre total de tests avant/après.
