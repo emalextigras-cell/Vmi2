@@ -2,7 +2,7 @@ import { DAY, pad, localDay, shiftDay, fmt, num, MIN_VALID, HIST_MAX } from './m
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, mergeBackupData } from './modules/backup.js';
-import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries } from './modules/source-archive.js';
+import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
 import { requestPersistentStorage } from './modules/storage-persistence.js';
@@ -662,6 +662,7 @@ $('fx').onchange=async e=>{
    showError('Import impossible : '+err.message+' L’archivage source a échoué ; aucun relevé n’a été importé.');
   }
  }
+ await refreshSourceArchiveLibrary();
  input.value='';
 };
 $('clearImport').onclick=async()=>{if(!confirm('Effacer tout l’historique importé ?'))return;try{await persist('hist',[],'Effacement de l’historique');hist=[];$('importInfo').textContent='';render()}catch(error){showError('Effacement de l’historique impossible : '+(error?.message||error))} };
@@ -673,6 +674,107 @@ document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{daysSetting=N
 function downloadText(content,name,type,bom=true){
  const blob=new Blob(bom?['\ufeff',content]:[content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function formatArchiveSize(bytes){
+ if(!Number.isFinite(bytes)||bytes<0)return 'Taille inconnue';
+ return bytes<1024?bytes+' o':bytes<1048576?(bytes/1024).toFixed(1)+' Ko':(bytes/1048576).toFixed(2)+' Mo';
+}
+function formatArchiveDate(value){
+ const date=new Date(value);
+ return Number.isFinite(date.getTime())?date.toLocaleString('fr-FR'):'Date inconnue';
+}
+function setArchiveStatus(node,message,state=''){
+ node.textContent=message;
+ node.dataset.state=state;
+}
+async function inspectSourceArchive(id,statusNode){
+ try{
+  const record=await getSourceArchive(dbStore,id);
+  if(!record)throw new Error('Fichier source absent du stockage IndexedDB.');
+  const result=await verifySourceArchive(record);
+  if(result.valid)setArchiveStatus(statusNode,'Intégrité vérifiée : SHA-256 conforme.','valid');
+  else setArchiveStatus(statusNode,'Échec d’intégrité : l’empreinte du fichier ne correspond pas.','error');
+  return result.valid?record:null;
+ }catch(error){
+  setArchiveStatus(statusNode,'Vérification impossible : '+(error?.message||error),'error');
+  return null;
+ }
+}
+async function downloadSourceArchive(id,fileName,statusNode,button){
+ button.disabled=true;
+ try{
+  const record=await inspectSourceArchive(id,statusNode);
+  if(!record)return;
+  const url=URL.createObjectURL(record.blob);
+  const anchor=document.createElement('a');
+  anchor.href=url;
+  anchor.download=fileName||record.fileName||'source-vmi';
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  setArchiveStatus(statusNode,'Intégrité vérifiée ; téléchargement du fichier original lancé.','valid');
+ }finally{
+  button.disabled=false;
+ }
+}
+async function refreshSourceArchiveLibrary(){
+ const list=$('sourceArchiveList'),summary=$('sourceArchiveSummary');
+ if(!list||!summary)return;
+ const button=$('refreshSourceArchives');
+ if(button)button.disabled=true;
+ summary.textContent='Lecture des archives sources dans IndexedDB…';
+ list.replaceChildren();
+ try{
+  const archives=await listSourceArchives(dbStore);
+  summary.textContent=archives.length
+   ? archives.length+' fichier(s) source original(aux) archivé(s) localement. Les fichiers ne quittent pas cet appareil.'
+   : 'Aucun fichier source archivé pour le moment. Les prochains imports CSV/XLS/XLSX seront conservés ici.';
+  for(const entry of archives){
+   const card=document.createElement('article');
+   card.className='source-archive-item';
+   const title=document.createElement('h4');
+   title.textContent=entry.fileName||'Fichier source sans nom';
+   const metaLine=document.createElement('div');
+   metaLine.className='source-archive-meta';
+   metaLine.textContent=[
+    'Format : '+String(entry.format||'inconnu').toUpperCase(),
+    'Dernier import : '+formatArchiveDate(entry.lastImportedAt||entry.importedAt),
+    'Taille : '+formatArchiveSize(entry.size),
+    'Importations : '+(Number.isSafeInteger(entry.importCount)?entry.importCount:1)
+   ].join(' · ');
+   const hash=document.createElement('div');
+   hash.className='source-archive-hash';
+   hash.textContent='SHA-256 : '+String(entry.sha256||entry.id||'empreinte indisponible');
+   const actions=document.createElement('div');
+   actions.className='source-archive-actions';
+   const verifyButton=document.createElement('button');
+   verifyButton.type='button';
+   verifyButton.className='outline';
+   verifyButton.textContent='Vérifier l’intégrité';
+   const downloadButton=document.createElement('button');
+   downloadButton.type='button';
+   downloadButton.className='outline';
+   downloadButton.textContent='Télécharger l’original';
+   const status=document.createElement('p');
+   status.className='source-archive-status';
+   setArchiveStatus(status,'Intégrité non vérifiée dans cette session.');
+   verifyButton.addEventListener('click',async()=>{
+    verifyButton.disabled=true;
+    try{await inspectSourceArchive(entry.id,status)}
+    finally{verifyButton.disabled=false}
+   });
+   downloadButton.addEventListener('click',()=>downloadSourceArchive(entry.id,entry.fileName,status,downloadButton));
+   actions.append(verifyButton,downloadButton);
+   card.append(title,metaLine,hash,actions,status);
+   list.append(card);
+  }
+ }catch(error){
+  summary.textContent='Lecture des archives impossible : '+(error?.message||error);
+ }finally{
+  if(button)button.disabled=false;
+ }
 }
 
 /* ---------- Export, sauvegarde et fraîcheur de l’historique ---------- */
@@ -757,6 +859,8 @@ async function updateBackupSourceEstimate(){
  }
 }
 $('includeSourceArchives').onchange=()=>{void updateBackupSourceEstimate()};
+$('refreshSourceArchives').onclick=()=>{void refreshSourceArchiveLibrary()};
+void refreshSourceArchiveLibrary();
 $('backupReminderExport').onclick=exportBackup;
 $('expBackup').onclick=exportBackup;
 void updateBackupSourceEstimate();
@@ -771,6 +875,7 @@ $('restoreFile').onchange=async e=>{
   const {add,enriched,sourceArchivesRestored}=await restoreBackup(obj);
   $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) (restauré(s) ou déjà présent(s)).`:'');
   void updateBackupSourceEstimate();
+  await refreshSourceArchiveLibrary();
   render();
  }catch(err){$('backupInfo').textContent='Restauration impossible : '+err.message}
  input.value='';
