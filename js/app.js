@@ -14,6 +14,7 @@ import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow } from './modules/sync.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile } from './modules/dataio.js';
+import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { summarizeDataQuality, isPlausibleHumidity, isPlausibleTemperature } from './modules/data-quality.js';
@@ -81,7 +82,8 @@ let selectedDate=null,daysSetting=30;
 let logLines=[],dlFrames=0;
 let download={on:false,rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
-const { get: dbGet, set: dbSet, setMany: dbSetMany } = createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
+const dbStore=createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
+const { get: dbGet, set: dbSet, setMany: dbSetMany } = dbStore;
 const connected=()=>!!(bluetoothService&&bluetoothService.connected());
 const liveMeasurementFilters=createLiveMeasurementFilters();
 
@@ -629,27 +631,37 @@ $('fx').onchange=async e=>{
  if(!input)return;
  const file=input.files&&input.files[0];if(!file)return;showError('');
  try{
-  let rows,spreadsheet=null;
-  if(isCsvFile(file.name)){
-   $('importInfo').textContent='Lecture du CSV…';
-   rows=parseCsvRows(await file.text());
-  }else{
-   $('importInfo').textContent='Chargement de la bibliothèque Excel…';
-   await loadXLSX();spreadsheet=XLSX;
-   const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});
-   const sheet=wb.Sheets[wb.SheetNames[0]];
-   if(!sheet)throw new Error('Aucune feuille trouvée.');
-   rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});
-  }
-  const headerIndex=findVmiHeaderRowIndex(rows);
-  if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
-  const columnMapping=getColumnMapping(rows[headerIndex]);
-  const imported=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping);
-  await ingest(imported.records,'Import');
-  const details=`Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) exploitable(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure.`;
-  $('importInfo').textContent+=` ${details}`;
+  $('importInfo').textContent='Archivage du fichier source original…';
+  const {archive,result:imported}=await archiveAndImportSource(file,dbStore,async sourceFile=>{
+   let rows,spreadsheet=null;
+   if(isCsvFile(sourceFile.name)){
+    $('importInfo').textContent='Source archivée. Lecture du CSV…';
+    rows=parseCsvRows(await sourceFile.text());
+   }else{
+    $('importInfo').textContent='Source archivée. Chargement de la bibliothèque Excel…';
+    await loadXLSX();spreadsheet=XLSX;
+    const wb=XLSX.read(await sourceFile.arrayBuffer(),{type:'array',cellDates:false});
+    const sheet=wb.Sheets[wb.SheetNames[0]];
+    if(!sheet)throw new Error('Aucune feuille trouvée.');
+    rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});
+   }
+   const headerIndex=findVmiHeaderRowIndex(rows);
+   if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
+   const columnMapping=getColumnMapping(rows[headerIndex]);
+   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping);
+   await ingest(parsed.records,'Import');
+   return parsed;
+  });
+  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) exploitable(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure.`;
+  $('importInfo').textContent=details;
   log(details);
- }catch(err){showError('Import impossible : '+err.message)}
+ }catch(err){
+  if(err instanceof SourceImportError){
+   showError('Import impossible : '+err.message+' Le fichier original a bien été archivé (SHA-256 '+err.archive.id.slice(0,12)+'…).');
+  }else{
+   showError('Import impossible : '+err.message+' L’archivage source a échoué ; aucun relevé n’a été importé.');
+  }
+ }
  input.value='';
 };
 $('clearImport').onclick=async()=>{if(!confirm('Effacer tout l’historique importé ?'))return;try{await persist('hist',[],'Effacement de l’historique');hist=[];$('importInfo').textContent='';render()}catch(error){showError('Effacement de l’historique impossible : '+(error?.message||error))} };
