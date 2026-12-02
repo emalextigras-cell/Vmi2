@@ -7,11 +7,6 @@ export const LIVE_SENSOR_CAPTURE_INTERVAL_MS = 5 * 60 * 1000;
 export const LIVE_SENSOR_MAX_AGE_MS = 35 * 1000;
 
 /**
- * Retourne les mesures requises encore fraîches au moment de la capture.
- * @param {{now?:number,cur?:LiveSensorValues,lastSeen?:LiveSensorTimestamps,maxAgeMs?:number}} [options] État courant et horodatages des notifications.
- * @returns {{ready:boolean,reasons:string[]}} État de disponibilité et causes de blocage.
- */
-/**
  * Protège l'export CSV contre l'interprétation de texte restauré comme formule tableur.
  * Les valeurs numériques restent numériques ; les chaînes dangereuses sont préfixées d'une apostrophe.
  * @param {unknown} value Valeur de cellule.
@@ -25,7 +20,19 @@ export function escapeLiveSensorCsvCell(value) {
   const needsQuotes = safe.includes(';') || safe.includes('"') ||
     safe.includes(String.fromCharCode(13)) || safe.includes(String.fromCharCode(10));
   return needsQuotes ? '"' + safe.replace(/"/g, '""') + '"' : safe;
-}export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
+}
+
+/**
+ * Retourne les mesures requises encore fraîches au moment de la capture.
+ * @param {{now?:number,cur?:LiveSensorValues,lastSeen?:LiveSensorTimestamps,maxAgeMs?:number}} [options] État courant et horodatages des notifications.
+ * @returns {{ready:boolean,reasons:string[]}} État de disponibilité et causes de blocage.
+ */
+export function getLiveSensorCaptureReadiness({
+  now = Date.now(),
+  cur = /** @type {LiveSensorValues} */ ({}),
+  lastSeen = /** @type {LiveSensorTimestamps} */ ({}),
+  maxAgeMs = LIVE_SENSOR_MAX_AGE_MS
+} = {}) {
   const reasons = [];
   const fresh = timestamp => Number.isFinite(timestamp) && timestamp <= now && now - timestamp <= maxAgeMs;
   if (!fresh(lastSeen.salon)) reasons.push('mesure du salon absente ou trop ancienne');
