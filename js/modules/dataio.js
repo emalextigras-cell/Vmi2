@@ -131,6 +131,110 @@ export function getColumnMapping(headerRow, groupRow = null) {
   return mapping;
 }
 
+const IMPORT_FIELD_LABELS = Object.freeze({
+  date: 'Date / heure', event: 'Événement', volume: 'Volume', mode: 'Mode manuel',
+  consRes: 'Consigne résistance', consHydroR: 'Consigne hygrométrie', consTmax: 'Consigne température maximale',
+  motorPressure: 'Pression moteur', filter: 'État filtre', speed: 'Vitesse',
+  airflow: 'Débit', outdoorTemp: 'Température extérieure',
+  probeTemp: 'Température sonde P0', probeHumidity: 'HR sonde P0', probeAbsHumidity: 'HA sonde P0',
+  incomingTemp: 'Température air entrant', incomingHumidity: 'HR air entrant', incomingAbsHumidity: 'HA air entrant',
+  salonTemp: 'Température intérieure', salonHumidity: 'HR intérieure'
+});
+
+/**
+ * Décrit les colonnes reconnues explicitement, les positions de secours et les en-têtes répétés.
+ * Cette fonction ne modifie pas le mapping utilisé par le parseur.
+ * @param {unknown[]} headerRow Ligne d'en-tête VMI+.
+ * @param {unknown[]|null} [groupRow] Ligne des groupes située juste avant l'en-tête.
+ * @returns {{
+ *  mapping:Record<string,number>,headerColumnCount:number,
+ *  recognized:Array<{field:string,label:string,index:number,header:string,source:'header'|'group'}>,
+ *  fallback:Array<{field:string,label:string,index:number,header:string}>,
+ *  duplicateHeaders:Array<{header:string,indices:number[],groupLabels:string[],disambiguatedByGroups:boolean}>,
+ *  requiredColumnsReady:boolean
+ * }}
+ */
+export function describeVmiImportColumns(headerRow, groupRow = null) {
+  const rawHeaders = Array.isArray(headerRow) ? headerRow : [];
+  const headers = rawHeaders.map(normalizeHeader);
+  const groups = Array.isArray(groupRow) ? groupRow.map(normalizeHeader) : [];
+  const mapping = getColumnMapping(rawHeaders, groupRow);
+  const recognized = [];
+  const recognizedFields = new Set();
+
+  for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
+    const index = headers.findIndex(header => aliases.includes(header));
+    if (index < 0) continue;
+    recognized.push({
+      field,
+      label: IMPORT_FIELD_LABELS[field] || field,
+      index,
+      header: String(rawHeaders[index] ?? ''),
+      source: 'header'
+    });
+    recognizedFields.add(field);
+  }
+
+  const groupMappings = [
+    { label: 'P0_SortieResitance', fields: [['probeTemp', 0], ['probeHumidity', 1], ['probeAbsHumidity', 2]] },
+    { label: 'P1_EntreeAir', fields: [['incomingTemp', 0], ['incomingHumidity', 1], ['incomingAbsHumidity', 2]] },
+    { label: 'Asst', fields: [['salonTemp', 2], ['salonHumidity', 3]] }
+  ];
+  for (const group of groupMappings) {
+    const start = groups.indexOf(normalizeHeader(group.label));
+    if (start < 0) continue;
+    for (const [field, offset] of group.fields) {
+      const index = start + offset;
+      if (index >= rawHeaders.length) continue;
+      recognized.push({
+        field,
+        label: IMPORT_FIELD_LABELS[field] || field,
+        index,
+        header: String(rawHeaders[index] ?? ''),
+        source: 'group'
+      });
+      recognizedFields.add(field);
+    }
+  }
+
+  const fallback = Object.entries(FALLBACK_COLUMN)
+    .filter(([field, index]) => !recognizedFields.has(field) && index < rawHeaders.length)
+    .map(([field, index]) => ({
+      field,
+      label: IMPORT_FIELD_LABELS[field] || field,
+      index,
+      header: String(rawHeaders[index] ?? '')
+    }));
+
+  const duplicateGroups = new Map();
+  headers.forEach((header, index) => {
+    if (!header) return;
+    if (!duplicateGroups.has(header)) duplicateGroups.set(header, []);
+    duplicateGroups.get(header).push(index);
+  });
+  const duplicateHeaders = [...duplicateGroups.entries()]
+    .filter(([, indices]) => indices.length > 1)
+    .map(([header, indices]) => {
+      const groupLabels = indices.map(index => String(groupRow?.[index] ?? '').trim());
+      const disambiguatedByGroups = groupLabels.every(label => Boolean(normalizeHeader(label)));
+      return {
+        header: String(rawHeaders[indices[0]] ?? header),
+        indices,
+        groupLabels,
+        disambiguatedByGroups
+      };
+    });
+
+  return {
+    mapping,
+    headerColumnCount: rawHeaders.length,
+    recognized,
+    fallback,
+    duplicateHeaders,
+    requiredColumnsReady: ['date', 'mode', 'airflow'].every(field => recognizedFields.has(field))
+  };
+}
+
 /** Convertit une cellule importée en valeur exploitable.
  * @param {unknown} value Valeur brute de la cellule.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
