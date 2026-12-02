@@ -7,9 +7,10 @@ import { MIN_VALID } from './date-utils.js';
 /** Déduplique des relevés triés par horodatage selon les champs pertinents à l'analyse.
  * Les lignes doivent être triées par t croissant ; le premier relevé d'un groupe
  * identique est conservé et un groupe contradictoire est entièrement écarté.
- * @param {Array<{t:number}>} rows Relevés ordonnés par horodatage.
- * @param {(row:any)=>unknown} fingerprint Valeurs qui définissent l'identité métier d'un relevé.
- * @returns {{rows:Array<{t:number}>,duplicateTimestampCount:number,conflictingTimestampCount:number}} Résultat dédupliqué et compteurs.
+ * @template {{t?: number}} T
+ * @param {T[]} rows Relevés ordonnés par horodatage.
+ * @param {(row:T)=>unknown} fingerprint Valeurs qui définissent l'identité métier d'un relevé.
+ * @returns {{rows:T[],duplicateTimestampCount:number,conflictingTimestampCount:number}} Résultat dédupliqué et compteurs.
  */
 export function deduplicateByRelevantValues(rows, fingerprint) {
   const groups = [];
