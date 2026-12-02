@@ -2,7 +2,7 @@
 /** @typedef {{t:number, rk:string}} ParsedCell */
 /** @typedef {{SSF:{parse_date_code:(value:number)=>({y:number,m:number,d:number,H:number,M:number,S:number}|null)}}} SpreadsheetDateParser */
 /** Conversion des dates et des lignes d'export VMI+/tableur. */
-import { pad, num } from './date-utils.js';
+import { pad } from './date-utils.js';
 
 // Indices de secours du CSV VMI+ réel (en-tête sur la 4e ligne).
 // 39 = Tempext extérieur ; 40–42 = sonde résistances ; 43–45 = air après résistance.
@@ -142,6 +142,21 @@ export function parseCell(value, spreadsheet = /** @type {SpreadsheetDateParser|
   return null;
 }
 
+/** Convertit une cellule numérique sans accepter de préfixe suivi de texte.
+ * Les décimales françaises (virgule) et la notation scientifique sont acceptées.
+ * Les champs vides et sentinelles (OFF, NA, etc.) restent absents.
+ * @param {unknown} value Cellule importée.
+ * @returns {number|null} Nombre fini validé, ou null.
+ */
+function parseNumericCell(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().replace(',', '.');
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized)) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 /** Construit un relevé normalisé depuis une ligne importée.
  * @param {unknown[]} row Ligne de données.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
@@ -154,43 +169,43 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
   if (!parsed) return null;
   const record = {
     t: parsed.t, rk: parsed.rk,
-    eventRaw: num(row[columns.event]),
-    volumeRaw: num(row[columns.volume]),
-    vmiModeRaw: num(row[columns.mode]),
-    consResRaw: num(row[columns.consRes]),
-    consHydroRRaw: num(row[columns.consHydroR]),
-    consTmaxRaw: num(row[columns.consTmax]),
-    kmoteurRaw: num(row[columns.kmoteur]),
-    jmoteurRaw: num(row[columns.jmoteur]),
-    kreseauRaw: num(row[columns.kreseau]),
-    jreseauRaw: num(row[columns.jreseau]),
-    motorPressureRaw: num(row[columns.motorPressure]),
-    offsetPressureRaw: num(row[columns.offsetPressure]),
-    operatingPctRaw: num(row[columns.operatingPct]),
-    operatingPct2Raw: num(row[columns.operatingPct2]),
-    dcintRaw: num(row[columns.dcint]),
-    d: num(row[columns.durationDays]),
-    seasonRaw: num(row[columns.season]),
-    systemStateRaw: num(row[columns.systemState]),
-    failureRaw: num(row[columns.failure]),
-    st: num(row[columns.salonTemp]),
-    tExt: num(row[columns.outdoorTemp]),
-    sh: num(row[columns.salonHumidity]),
-    t1: num(row[columns.probeTemp]),
-    h1: num(row[columns.probeHumidity]),
+    eventRaw: parseNumericCell(row[columns.event]),
+    volumeRaw: parseNumericCell(row[columns.volume]),
+    vmiModeRaw: parseNumericCell(row[columns.mode]),
+    consResRaw: parseNumericCell(row[columns.consRes]),
+    consHydroRRaw: parseNumericCell(row[columns.consHydroR]),
+    consTmaxRaw: parseNumericCell(row[columns.consTmax]),
+    kmoteurRaw: parseNumericCell(row[columns.kmoteur]),
+    jmoteurRaw: parseNumericCell(row[columns.jmoteur]),
+    kreseauRaw: parseNumericCell(row[columns.kreseau]),
+    jreseauRaw: parseNumericCell(row[columns.jreseau]),
+    motorPressureRaw: parseNumericCell(row[columns.motorPressure]),
+    offsetPressureRaw: parseNumericCell(row[columns.offsetPressure]),
+    operatingPctRaw: parseNumericCell(row[columns.operatingPct]),
+    operatingPct2Raw: parseNumericCell(row[columns.operatingPct2]),
+    dcintRaw: parseNumericCell(row[columns.dcint]),
+    d: parseNumericCell(row[columns.durationDays]),
+    seasonRaw: parseNumericCell(row[columns.season]),
+    systemStateRaw: parseNumericCell(row[columns.systemState]),
+    failureRaw: parseNumericCell(row[columns.failure]),
+    st: parseNumericCell(row[columns.salonTemp]),
+    tExt: parseNumericCell(row[columns.outdoorTemp]),
+    sh: parseNumericCell(row[columns.salonHumidity]),
+    t1: parseNumericCell(row[columns.probeTemp]),
+    h1: parseNumericCell(row[columns.probeHumidity]),
     // Les valeurs Hum abs de VMI+ restent brutes : leur unité n'est pas confirmée.
-    vmiAbsP0: num(row[columns.probeAbsHumidity]),
+    vmiAbsP0: parseNumericCell(row[columns.probeAbsHumidity]),
     // Température et humidité de l’air après résistance (colonnes VMI+ 43–44).
-    te: num(row[columns.incomingTemp]),
-    he: num(row[columns.incomingHumidity]),
-    vmiAbsP1: num(row[columns.incomingAbsHumidity]),
-    rpm: num(row[columns.rpm]),
-    fil: num(row[columns.filter]),
-    filterIndexPct: num(row[columns.filterIndexPct]),
-    vmiSpeedRaw: num(row[columns.speed]),
-    debit: num(row[columns.airflow]),
-    consDpRaw: num(row[columns.consDp]),
-    vmiPwmRaw: num(row[columns.pwm]),
+    te: parseNumericCell(row[columns.incomingTemp]),
+    he: parseNumericCell(row[columns.incomingHumidity]),
+    vmiAbsP1: parseNumericCell(row[columns.incomingAbsHumidity]),
+    rpm: parseNumericCell(row[columns.rpm]),
+    fil: parseNumericCell(row[columns.filter]),
+    filterIndexPct: parseNumericCell(row[columns.filterIndexPct]),
+    vmiSpeedRaw: parseNumericCell(row[columns.speed]),
+    debit: parseNumericCell(row[columns.airflow]),
+    consDpRaw: parseNumericCell(row[columns.consDp]),
+    vmiPwmRaw: parseNumericCell(row[columns.pwm]),
     vit: null, boost: null, hol: null
   };
   return Object.keys(record).some(key => !['t','rk','vit','boost','hol'].includes(key) && record[key] != null) ? record : null;
