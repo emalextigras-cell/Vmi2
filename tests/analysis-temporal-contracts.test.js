@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { localDateKey } from '../js/modules/date-utils.js';
+
 import {
   analyzeHourlyPatterns,
   detectRapidChanges,
@@ -145,4 +147,12 @@ test('detectRapidChanges ne compare que la dernière observation valide de chaqu
   ]);
 
   assert.deepEqual(result, []);
+});
+
+test('localDateKey formate les timestamps selon le jour civil local', () => {
+  const late = new Date(2026, 9, 12, 23, 30).getTime();
+  const nextMorning = new Date(2026, 9, 13, 0, 15).getTime();
+
+  assert.equal(localDateKey(late), '2026-10-12');
+  assert.equal(localDateKey(nextMorning), '2026-10-13');
 });
