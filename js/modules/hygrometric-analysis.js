@@ -114,21 +114,6 @@ function prepareIndoorHygrometricRow(row) {
   return { t: row.t, st: row.st, sh: row.sh, indoorHA };
 }
 
-/**
- * Complète une mesure intérieure avec les deux mesures d'air entrant.
- * @param {VmiRecord} row Relevé brut.
- * @param {{t:number,st:number,sh:number,indoorHA:number}} indoor Mesure intérieure validée.
- * @returns {{t:number,st:number,sh:number,te:number,he:number,indoorHA:number,incomingHA:number,delta:number}|null}
- */
-function preparePairedHygrometricRow(row, indoor) {
-  if (!Number.isFinite(row.te) || !isPlausibleTemperature(row.te) ||
-      !Number.isFinite(row.he) || !isPlausibleHumidity(row.he)) return null;
-  const incomingHA = absoluteHumidity(row.te, row.he);
-  const delta = indoor.indoorHA - incomingHA;
-  if (!Number.isFinite(delta)) return null;
-  return { ...indoor, te: row.te, he: row.he, incomingHA, delta };
-}
-
 /** @param {Array<VmiRecord>} data @returns {Array<object>} Relevés intérieurs valides, uniques et triés. */
 function prepareIndoorHygrometricRows(data) {
   const transientTimestamps = new Set(detectTransientSensorSpikes(data).candidates
@@ -506,7 +491,7 @@ function assessHygrometricCoverage({
 
 /**
  * Prépare les relevés hygrométriques valides et mesure la qualité des entrées.
- * Les doublons valides gardent la dernière occurrence rencontrée, comme auparavant.
+ * Les doublons identiques sont regroupés ; les horodatages contradictoires sont exclus.
  * @param {VmiRecord[]} inputRows Historique brut à analyser.
  */
 function prepareHygrometricRows(inputRows) {
