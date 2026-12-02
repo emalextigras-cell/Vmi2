@@ -7,6 +7,7 @@ import {
   summarizeTemperatureLimit
 } from '../js/modules/analysis.js';
 import { analyzeSeasonalVentilation } from '../js/modules/seasonal-advice.js';
+import { buildHygrometricPanelContext } from '../js/modules/hygrometric-analysis.js';
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -92,4 +93,27 @@ test('l’analyse de consigne thermique écarte aussi les relevés de remplaceme
 
   assert.equal(result.eligibleSampleCount, 2);
   assert.equal(result.thresholds[0].sampleCount, 2);
+});
+ 
+test('diagnostic, périodes et panneaux excluent les mêmes pics et doublons contradictoires', () => {
+  const rows = [
+    { ...baseRow(0) },
+    { ...baseRow(1) },
+    { ...baseRow(2), st: 45 },
+    { ...baseRow(3) },
+    { ...baseRow(4) },
+    { ...baseRow(4), st: 22 },
+    { ...baseRow(5) }
+  ];
+
+  const diagnosis = buildHygrometricDiagnosis(rows);
+  const panels = buildHygrometricPanelContext(rows);
+  const periods = analyzeHygrometricPeriods(rows);
+
+  assert.equal(diagnosis.inputQuality.transientSpikeRecordCount, 1);
+  assert.equal(diagnosis.inputQuality.conflictingTimestampCount, 1);
+  assert.equal(diagnosis.sampleCount, 4);
+  assert.equal(periods.sampleCount, diagnosis.sampleCount);
+  assert.equal(panels.hygrometricPeriods.sampleCount, diagnosis.sampleCount);
+  assert.equal(panels.dailyTrends.days[0].sampleCount, diagnosis.sampleCount);
 });
