@@ -740,6 +740,7 @@ async function updateBackupSourceEstimate(){
  if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
  try{
   const archives=await listSourceArchives(dbStore);
+  if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
   const sourceBytes=archives.reduce((total,entry)=>total+entry.size,0);
   const base=createBackupSnapshot({hist,live:[],meta,stateTelemetry});
   const baseBytes=new TextEncoder().encode(JSON.stringify(base)).byteLength;
@@ -766,7 +767,7 @@ $('restoreFile').onchange=async e=>{
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Fichier de sauvegarde invalide : objet attendu.');
   const obj=/** @type {UnknownRecord} */ (parsed);
   const {add,enriched,sourceArchivesRestored}=await restoreBackup(obj);
-  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) et restauré(s).`:'');
+  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) (restauré(s) ou déjà présent(s)).`:'');
   void updateBackupSourceEstimate();
   render();
  }catch(err){$('backupInfo').textContent='Restauration impossible : '+err.message}
