@@ -27,13 +27,13 @@ test('le rendu expose les journées repliées et les événements de sources dis
   const chronology = {
     totalCount: 2,
     items: [
+      { type: 'live-session', timestamp: 2000, sessionId: 'session-123', sampleCount: 2, firstAt: 1500, latestAt: 2000 },
       {
         type: 'history-day', timestamp: 1000, date: '2026-12-01',
         sampleCount: 1, firstAt: 900, latestAt: 1000,
         importedCount: 0, unknownCount: 1, fixedCount: 1, partialCount: 0,
         records: [{ t: 1000, st: 20, sh: 55, te: 10, he: 45, fixed: true, rk: '01/12/2026 10:00:00' }]
-      },
-      { type: 'live-session', timestamp: 2000, sessionId: 'session-123', sampleCount: 2, firstAt: 1500, latestAt: 2000 }
+      }
     ]
   };
   renderHistoryChronology(chronology, {
