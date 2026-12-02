@@ -28,7 +28,7 @@ export class SourceImportError extends Error {
  * @template T
  * @param {File} file Fichier VMI+ CSV/XLS/XLSX.
  * @param {{get:(key:IDBValidKey)=>Promise<unknown>,setMany:(entries:Array<[IDBValidKey,unknown]>)=>Promise<void>}} store Stockage IndexedDB.
- * @param {(file:File)=>Promise<T>} importFile Traitement et intégration des relevés normalisés.
+ * @param {(file:File,archive:SourceArchiveIndexEntry)=>Promise<T>} importFile Traitement et intégration des relevés normalisés.
  * @param {{importedAt?:string,cryptoProvider?:Crypto}} [options] Options d'archivage.
  * @returns {Promise<{archive:{id:string,key:string,duplicate:boolean,metadata:SourceArchiveIndexEntry},result:T}>} Archive et résultat du traitement.
  */
@@ -41,7 +41,7 @@ export async function archiveAndImportSource(file, store, importFile, options = 
   const archive = await saveSourceArchive(file, store, options);
 
   try {
-    const result = await importFile(file);
+    const result = await importFile(file, archive.metadata);
     return { archive, result };
   } catch (error) {
     throw new SourceImportError(error, archive.metadata);
