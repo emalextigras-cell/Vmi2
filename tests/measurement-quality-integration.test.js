@@ -96,14 +96,16 @@ test('l’analyse de consigne thermique écarte aussi les relevés de remplaceme
 });
 
 test('diagnostic, périodes et panneaux excluent les mêmes pics et doublons contradictoires', () => {
+  // Les points voisins du pic doivent être espacés de moins de 30 minutes,
+  // conformément à la fenêtre réellement utilisée par le détecteur.
   const rows = [
-    { ...baseRow(0) },
-    { ...baseRow(1) },
-    { ...baseRow(2), st: 45 },
-    { ...baseRow(3) },
-    { ...baseRow(4) },
-    { ...baseRow(4), st: 22 },
-    { ...baseRow(5) }
+    { ...baseRow(0), t: start },
+    { ...baseRow(1), t: start + MINUTE },
+    { ...baseRow(2), t: start + 2 * MINUTE, st: 45 },
+    { ...baseRow(3), t: start + 3 * MINUTE },
+    { ...baseRow(4), t: start + 4 * MINUTE },
+    { ...baseRow(4), t: start + 4 * MINUTE, st: 22 },
+    { ...baseRow(5), t: start + 5 * MINUTE }
   ];
 
   const diagnosis = buildHygrometricDiagnosis(rows);
