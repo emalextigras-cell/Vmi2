@@ -30,9 +30,13 @@ import { summarizeWeeklyDiagnostic } from './weekly-diagnostic.js';
  * @param {{targetRH?:number,minSamples?:number}} options Paramètres configurables.
  * @returns {object} Résultats métier réutilisables pendant ce rendu.
  */
+const contextCache = new WeakMap();
+
 export function buildVmiAnalysisContext(data, { targetRH = 50, minSamples = 10 } = {}) {
   const rows = Array.isArray(data) ? data : [];
-  return {
+  const cached = contextCache.get(rows);
+  if (cached && cached.targetRH === targetRH && cached.minSamples === minSamples) return cached.result;
+  const result = {
     hygrometricDiagnosis: buildHygrometricDiagnosis(rows),
     dataQuality: summarizeDataQuality(rows),
     hygrometricPeriods: analyzeHygrometricPeriods(rows, { threshold: 1, maxGapHours: 2 }),
@@ -53,4 +57,6 @@ export function buildVmiAnalysisContext(data, { targetRH = 50, minSamples = 10 }
     rawVmiSpeed: summarizeRawVmiSpeed(rows),
     temperatureLimit: summarizeTemperatureLimit(rows)
   };
+  contextCache.set(rows, { targetRH, minSamples, result });
+  return result;
 }
