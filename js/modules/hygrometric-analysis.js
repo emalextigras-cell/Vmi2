@@ -229,6 +229,134 @@ function analyzePreparedHourlyPatterns(rows, minSamples = 3) {
 }
 
 /**
+ * Résume un groupe de relevés appariés déjà validés.
+ * Les valeurs ne sont exposées qu'à partir du minimum quotidien/horaire existant de 3 relevés.
+ * @param {Array<{st:number,sh:number,te:number,he:number,indoorHA:number,incomingHA:number,delta:number}>} rows
+ * @param {number} minSamples
+ * @returns {object}
+ */
+function summarizePairedHygrometryGroup(rows, minSamples) {
+  const enough = rows.length >= minSamples;
+  const value = selector => enough ? median(rows.map(selector)) : null;
+  return {
+    sampleCount: rows.length,
+    enough,
+    medianIndoorTemperature: value(row => row.st),
+    medianIncomingTemperature: value(row => row.te),
+    medianIndoorRH: value(row => row.sh),
+    medianIncomingRH: value(row => row.he),
+    medianIndoorHA: value(row => row.indoorHA),
+    medianIncomingHA: value(row => row.incomingHA),
+    medianDeltaHA: value(row => row.delta)
+  };
+}
+
+/**
+ * Profil local sur 24 heures à partir des mesures intérieures/entrantes appariées.
+ * Les 24 heures restent visibles ; une heure avec moins de 3 relevés conserve son effectif mais pas de médiane.
+ * @param {VmiRecord[]} data Historique normalisé.
+ * @param {number} minSamples Minimum de relevés par heure.
+ * @returns {import('../types/vmi-types.js').HourlyProfile24hResult}
+ */
+export function analyzeHourlyProfile24h(data, minSamples = 3) {
+  if (!Number.isInteger(minSamples) || minSamples <= 0) {
+    throw new RangeError('minSamples doit être un entier strictement positif.');
+  }
+  const rows = preparePairedHygrometricRows(data);
+  const groups = Array.from({ length: 24 }, () => []);
+  for (const row of rows) groups[new Date(row.t).getHours()].push(row);
+  return {
+    minSamples,
+    buckets: groups.map((group, hour) => ({
+      hour,
+      label: String(hour).padStart(2, '0') + ' h',
+      ...summarizePairedHygrometryGroup(group, minSamples)
+    }))
+  };
+}
+
+/**
+ * Médianes journalières des mesures appariées. Les jours incomplets restent visibles avec leur effectif.
+ * @param {VmiRecord[]} data Historique normalisé.
+ * @param {number} minSamples Minimum de relevés appariés par jour.
+ * @returns {import('../types/vmi-types.js').DailyPairedHygrometryResult}
+ */
+export function summarizeDailyPairedHygrometry(data, minSamples = 3) {
+  if (!Number.isInteger(minSamples) || minSamples <= 0) {
+    throw new RangeError('minSamples doit être un entier strictement positif.');
+  }
+  const days = new Map();
+  for (const row of preparePairedHygrometricRows(data)) {
+    const date = new Date(row.t);
+    const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') +
+      '-' + String(date.getDate()).padStart(2, '0');
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(row);
+  }
+  return {
+    minSamples,
+    days: [...days.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, rows]) => ({
+      date,
+      ...summarizePairedHygrometryGroup(rows, minSamples)
+    }))
+  };
+}
+
+function meteorologicalSeason(timestamp) {
+  const month = new Date(timestamp).getMonth() + 1;
+  if (month === 12 || month <= 2) return 'hiver';
+  if (month <= 5) return 'printemps';
+  if (month <= 8) return 'été';
+  return 'automne';
+}
+
+/**
+ * Compare quatre saisons météorologiques par médianes journalières équilibrées.
+ * Une saison n'est interprétable qu'avec au moins deux jours ayant chacun trois relevés appariés.
+ * Ces minima réutilisent les règles quotidiennes et saisonnières déjà présentes.
+ * @param {VmiRecord[]} data Historique normalisé.
+ * @param {{minSamplesPerDay?:number,minDays?:number}} [options]
+ * @returns {import('../types/vmi-types.js').SeasonalPairedHygrometryResult}
+ */
+export function summarizeSeasonalPairedHygrometry(data, { minSamplesPerDay = 3, minDays = 2 } = {}) {
+  for (const [name, value] of Object.entries({ minSamplesPerDay, minDays })) {
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new RangeError(name + ' doit être un entier strictement positif.');
+    }
+  }
+  const daily = summarizeDailyPairedHygrometry(data, minSamplesPerDay).days;
+  const seasonDays = new Map(['hiver', 'printemps', 'été', 'automne'].map(season => [season, []]));
+  for (const day of daily) {
+    const [year, month, date] = day.date.split('-').map(Number);
+    const timestamp = new Date(year, month - 1, date, 12).getTime();
+    seasonDays.get(meteorologicalSeason(timestamp)).push(day);
+  }
+  const metrics = [
+    'medianIndoorTemperature', 'medianIncomingTemperature', 'medianIndoorRH',
+    'medianIncomingRH', 'medianIndoorHA', 'medianIncomingHA', 'medianDeltaHA'
+  ];
+  return {
+    minSamplesPerDay,
+    minDays,
+    seasons: [...seasonDays.entries()].map(([season, days]) => {
+      const representativeDays = days.filter(day => day.enough);
+      const sufficient = representativeDays.length >= minDays;
+      const result = {
+        season,
+        sampleCount: days.reduce((sum, day) => sum + day.sampleCount, 0),
+        dayCount: days.length,
+        representativeDayCount: representativeDays.length,
+        sufficient
+      };
+      for (const key of metrics) {
+        result[key] = sufficient ? median(representativeDays.map(day => day[key]).filter(Number.isFinite)) : null;
+      }
+      return result;
+    })
+  };
+}
+
+/**
  * Repère des variations rapides à examiner, sans les qualifier de panne.
  * Seules les mesures successives espacées de 2 h maximum sont comparées.
  */
