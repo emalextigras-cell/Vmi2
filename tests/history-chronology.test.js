@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHistoryChronology } from '../js/modules/history-chronology.js';
 
-const at = (day, hour = 12) => new Date(2026, 11, day, hour).getTime();
+const at = (day, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
 
 const imported = {
   t: at(1, 10), st: 20, sh: 55, te: 10, he: 45,
