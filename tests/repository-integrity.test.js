@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, access } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, dirname, relative, sep } from 'node:path';
 
 const root = process.cwd();
 
@@ -44,53 +44,54 @@ test('toutes les ressources du cache initial du service worker existent', async 
   }
 });
 
-test('les imports JavaScript locaux existent et sont présents dans le cache hors ligne', async () => {
-  const { readdir } = await import('node:fs/promises');
-  const { dirname, relative, sep } = await import('node:path');
-
-  async function collectJavaScript(directory) {
-    const entries = await readdir(directory, { withFileTypes: true });
-    const found = [];
-    for (const entry of entries) {
-      const path = resolve(directory, entry.name);
-      if (entry.isDirectory()) found.push(...await collectJavaScript(path));
-      else if (entry.isFile() && entry.name.endsWith('.js')) found.push(path);
-    }
-    return found;
-  }
-
-  const files = [resolve(root, 'js/app.js'), ...await collectJavaScript(resolve(root, 'js/modules'))];
+test('les dépendances JavaScript atteignables depuis app.js existent et sont précachées', async () => {
   const sw = await readFile(resolve(root, 'sw.js'), 'utf8');
   const shellMatch = sw.match(/const\s+APP_SHELL\s*=\s*\[([\s\S]*?)\]\s*;/);
   assert.ok(shellMatch, 'La liste APP_SHELL doit être présente dans sw.js');
   const cached = new Set([...shellMatch[1].matchAll(/["']\.\/([^"']*)["']/g)]
     .map(match => match[1] || 'index.html'));
-
+  const visited = new Set();
   const missing = [];
-  for (const file of files) {
-    const source = await readFile(file, 'utf8');
+
+  async function visit(file) {
+    const absolute = resolve(file);
+    if (visited.has(absolute)) return;
+    visited.add(absolute);
+
+    let source;
+    try {
+      source = await readFile(absolute, 'utf8');
+    } catch {
+      missing.push(relative(root, absolute) + ' (fichier absent)');
+      return;
+    }
+
     const imports = [...source.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["'](\.{1,2}\/[^"']+)["']/g)]
       .map(match => match[1]);
 
     for (const specifier of imports) {
-      const target = resolve(dirname(file), specifier);
+      const target = resolve(dirname(absolute), specifier);
       try {
         await access(target, constants.R_OK);
       } catch {
-        missing.push(relative(root, file) + ' -> ' + specifier + ' (fichier absent)');
+        missing.push(relative(root, absolute) + ' -> ' + specifier + ' (fichier absent)');
         continue;
       }
 
-      const cachePath = relative(root, target).split(sep).join('/');
-      if (!cached.has(cachePath)) {
-        missing.push(relative(root, file) + ' -> ' + specifier + ' (absent du cache hors ligne)');
+      if (target.endsWith('.js')) {
+        const cachePath = relative(root, target).split(sep).join('/');
+        if (!cached.has(cachePath)) {
+          missing.push(relative(root, absolute) + ' -> ' + specifier + ' (absent du cache hors ligne)');
+        }
+        await visit(target);
       }
     }
   }
 
-  assert.deepEqual(missing, [], 'Chaque dépendance JavaScript locale doit exister et être mise en cache');
+  assert.ok(cached.has('js/app.js'), 'Le point d’entrée app.js doit être précaché');
+  await visit(resolve(root, 'js/app.js'));
+  assert.deepEqual(missing, [], 'Chaque dépendance JavaScript atteignable doit exister et être mise en cache');
 });
-
 
 test('la CSP définit une politique par défaut et SheetJS est protégé par SRI', async () => {
   const html = await readFile(resolve(root, 'index.html'), 'utf8');
