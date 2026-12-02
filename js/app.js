@@ -77,6 +77,7 @@ let cur={},lastSeen={};
 let stateTelemetry=[];
 let liveSamples=[];
 let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
+let liveCaptureStartPending=false;
 let liveSampleWrite=Promise.resolve();
 let stateTelemetryRangeDays=30;
 let stateTelemetryWrite=Promise.resolve();
@@ -249,7 +250,7 @@ async function setClock(allowDuringDownload=false){
 
 function refreshLiveCaptureControls(message=null){
  const start=$('startLiveCapture'),stop=$('stopLiveCapture'),exportButton=$('exportLiveCapture'),status=$('liveCaptureStatus');
- if(start instanceof HTMLButtonElement)start.disabled=!connected()||liveCaptureState.active;
+ if(start instanceof HTMLButtonElement)start.disabled=!connected()||liveCaptureState.active||liveCaptureStartPending;
  if(stop instanceof HTMLButtonElement)stop.disabled=!liveCaptureState.active;
  if(exportButton instanceof HTMLButtonElement)exportButton.disabled=!liveSamples.length;
  if(status){
@@ -270,14 +271,25 @@ function stopLiveSensorCapture(reason='Capture arrêtée.'){
  liveCaptureState.startedAt=null;
  refreshLiveCaptureControls(reason+' '+liveSamples.length+' relevé(s) conservé(s).');
 }
-function startLiveSensorCapture(){
+async function startLiveSensorCapture(){
  if(!connected()){refreshLiveCaptureControls('Connecte-toi à la VMI avant de démarrer la capture.');return}
- if(liveCaptureState.active)return;
- const now=Date.now();
- const sessionId=globalThis.crypto?.randomUUID?.()||('capture-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,10));
- liveCaptureState={active:true,sessionId,startedAt:now,nextSampleAt:now,pending:false};
- refreshLiveCaptureControls('Capture démarrée. Première mesure dès que les trois flux Bluetooth sont frais.');
- void tickLiveSensorCapture(now);
+ if(liveCaptureState.active||liveCaptureStartPending)return;
+ liveCaptureStartPending=true;
+ refreshLiveCaptureControls('Préparation de la nouvelle session après sauvegarde de la mesure précédente…');
+ try{
+  // Un arrêt suivi d'un redémarrage ne doit pas construire un snapshot avant la fin
+  // de l'écriture précédente, sinon le nouvel array pourrait écraser le dernier échantillon.
+  await liveSampleWrite;
+  if(!connected()){refreshLiveCaptureControls('Connexion Bluetooth interrompue avant le démarrage.');return}
+  const now=Date.now();
+  const sessionId=globalThis.crypto?.randomUUID?.()||('capture-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,10));
+  liveCaptureState={active:true,sessionId,startedAt:now,nextSampleAt:now,pending:false};
+  refreshLiveCaptureControls('Capture démarrée. Première mesure dès que les trois flux Bluetooth sont frais.');
+  void tickLiveSensorCapture(now);
+ }finally{
+  liveCaptureStartPending=false;
+  refreshLiveCaptureControls();
+ }
 }
 async function tickLiveSensorCapture(now=Date.now()){
  if(!liveCaptureState.active||liveCaptureState.pending||now<(liveCaptureState.nextSampleAt??Infinity))return;
