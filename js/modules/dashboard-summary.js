@@ -163,6 +163,7 @@ export function buildDashboardDecisionSummary(input = {}, now = Date.now()) {
       level: item.level,
       title: item.title,
       detail: item.detail,
+      basis: item.basis || {},
       recommendation: item.recommendation
     })),
     recommendations: Array.isArray(assistantSummary.recommendations)
