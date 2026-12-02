@@ -100,7 +100,7 @@ test('distingue l’état Bluetooth déconnecté et l’âge des dernières réc
 
   assert.equal(elements.get('dashboardConnectionStatus').textContent, 'Liaison Bluetooth déconnectée.');
   assert.match(elements.get('dashboardLiveFreshness').textContent, /salon : moins d’une minute/);
-  assert.match(elements.get('dashboardLiveFreshness').textContent, /état : moins d’une minute/);
+  assert.match(elements.get('dashboardLiveFreshness').textContent, /état VMI : moins d’une minute/);
   assert.equal(elements.get('dashboardOperatingBoost').textContent, 'Boost : Actif');
   assert.equal(elements.get('dashboardOperatingVacation').textContent, 'Vacances : Arrêté');
 });
