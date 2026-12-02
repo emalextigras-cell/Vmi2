@@ -47,7 +47,8 @@ test('refuse les valeurs requises hors plage sans modifier les mesures reçues',
 
 test('normalise, trie et dédoublonne les échantillons par session et horodatage',()=>{
   const first=createLiveSensorSample({now,sessionId:'session-1',cur,lastSeen});
-  const second=createLiveSensorSample({now:now+300000,sessionId:'session-1',cur,lastSeen});
+  const secondNow=now+300000;
+  const second=createLiveSensorSample({now:secondNow,sessionId:'session-1',cur,lastSeen:{salon:secondNow-1000,probes:secondNow-2000,state:secondNow-3000}});
   assert.deepEqual(appendLiveSensorSample([second],first).map(row=>row.t),[now,now+300000]);
   assert.equal(appendLiveSensorSample([first],first).length,1);
   assert.equal(normalizeLiveSensorSamples([first,{...first,st:NaN}]).length,1);
