@@ -105,3 +105,13 @@ test('les six filtres rejettent les valeurs juste au-delà de leurs bornes', () 
     assert.deepEqual(filters.filter(key, aboveMax), { value: null, status: 'invalid' });
   }
 });
+
+test('une lecture invalide interrompt la confirmation successive d’un saut', () => {
+  const filters = createLiveMeasurementFilters();
+  filters.filter('sal_t', 20);
+  filters.filter('sal_t', 20);
+  assert.deepEqual(filters.filter('sal_t', 35), { value: 20, status: 'pending' });
+  assert.deepEqual(filters.filter('sal_t', 255), { value: 20, status: 'invalid' });
+  assert.deepEqual(filters.filter('sal_t', 35.5), { value: 20, status: 'pending' });
+  assert.deepEqual(filters.filter('sal_t', 35.2), { value: 35.2, status: 'accepted' });
+});

@@ -26,6 +26,8 @@ function createSingleFilter(limits, maxInvalidReadings = 3) {
   return {
     filter(measurement) {
       if (!Number.isFinite(measurement) || measurement < limits.min || measurement > limits.max) {
+        // Une lecture invalide rompt la succession nécessaire pour confirmer un saut.
+        candidate = null;
         invalidReadings++;
         if (invalidReadings >= maxInvalidReadings) {
           value = null;

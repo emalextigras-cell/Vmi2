@@ -7,6 +7,7 @@ import {
   summarizeTemperatureLimit
 } from '../js/modules/analysis.js';
 import { analyzeSeasonalVentilation } from '../js/modules/seasonal-advice.js';
+import { buildHygrometricPanelContext } from '../js/modules/hygrometric-analysis.js';
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -92,4 +93,44 @@ test('l’analyse de consigne thermique écarte aussi les relevés de remplaceme
 
   assert.equal(result.eligibleSampleCount, 2);
   assert.equal(result.thresholds[0].sampleCount, 2);
+});
+
+test('diagnostic, périodes et panneaux excluent les mêmes pics et doublons contradictoires', () => {
+  // Les points voisins du pic doivent être espacés de moins de 30 minutes,
+  // conformément à la fenêtre réellement utilisée par le détecteur.
+  const rows = [
+    { ...baseRow(0), t: start },
+    { ...baseRow(1), t: start + MINUTE },
+    { ...baseRow(2), t: start + 2 * MINUTE, st: 45 },
+    { ...baseRow(3), t: start + 3 * MINUTE },
+    { ...baseRow(4), t: start + 4 * MINUTE },
+    { ...baseRow(4), t: start + 4 * MINUTE, st: 22 },
+    { ...baseRow(5), t: start + 5 * MINUTE }
+  ];
+
+  const diagnosis = buildHygrometricDiagnosis(rows);
+  const panels = buildHygrometricPanelContext(rows);
+  const periods = analyzeHygrometricPeriods(rows);
+
+  assert.equal(diagnosis.inputQuality.transientSpikeRecordCount, 1);
+  assert.equal(diagnosis.inputQuality.conflictingTimestampCount, 1);
+  assert.equal(diagnosis.sampleCount, 4);
+  assert.equal(periods.sampleCount, diagnosis.sampleCount);
+  assert.equal(panels.hygrometricPeriods.sampleCount, diagnosis.sampleCount);
+  assert.equal(panels.dailyTrends.days[0].sampleCount, diagnosis.sampleCount);
+});
+
+
+test('les tendances intérieures conservent les relevés sans mesures d’air entrant', () => {
+  const rows = [
+    { ...baseRow(0) },
+    { ...baseRow(1), te: undefined, he: undefined },
+    { ...baseRow(2) }
+  ];
+
+  const diagnosis = buildHygrometricDiagnosis(rows);
+  const panels = buildHygrometricPanelContext(rows);
+
+  assert.equal(diagnosis.sampleCount, 2);
+  assert.equal(panels.dailyTrends.days[0].sampleCount, 3);
 });
