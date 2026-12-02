@@ -19,12 +19,13 @@ export const LIVE_SENSOR_MAX_AGE_MS = 35 * 1000;
  */
 export function escapeLiveSensorCsvCell(value) {
   const text = value == null ? '' : typeof value === 'number' ? String(value).replace('.', ',') : String(value);
-  const formulaLike = typeof value === 'string' && /^[=+\\-@]/.test(value.trimStart());
+  const first = typeof value === 'string' ? value.trimStart().charAt(0) : '';
+  const formulaLike = first === '=' || first === '+' || first === '@' || first === '-';
   const safe = formulaLike ? "'" + text : text;
-  const needsQuotes = safe.includes(';') || safe.includes('"') || safe.includes('\\r') || safe.includes('\\n');
+  const needsQuotes = safe.includes(';') || safe.includes('"') ||
+    safe.includes(String.fromCharCode(13)) || safe.includes(String.fromCharCode(10));
   return needsQuotes ? '"' + safe.replace(/"/g, '""') + '"' : safe;
-}
-export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
+}export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
   const reasons = [];
   const fresh = timestamp => Number.isFinite(timestamp) && timestamp <= now && now - timestamp <= maxAgeMs;
   if (!fresh(lastSeen.salon)) reasons.push('mesure du salon absente ou trop ancienne');
