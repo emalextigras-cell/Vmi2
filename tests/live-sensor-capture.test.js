@@ -53,6 +53,12 @@ test('normalise, trie et dédoublonne les échantillons par session et horodatag
   assert.equal(normalizeLiveSensorSamples([first,{...first,st:NaN}]).length,1);
 });
 
+test('rejette un échantillon dont un horodatage source est incohérent',()=>{
+  const sample=createLiveSensorSample({now,sessionId:'session-1',cur,lastSeen});
+  const invalid={...sample,sourceTimestamps:{...sample.sourceTimestamps,probes:now+1}};
+  assert.equal(normalizeLiveSensorSamples([invalid]).length,0);
+});
+
 test('fusionne les sessions et écarte les dates futures',()=>{
   const a=createLiveSensorSample({now,sessionId:'a',cur,lastSeen});
   const b=createLiveSensorSample({now:now+300000,sessionId:'b',cur,lastSeen});
