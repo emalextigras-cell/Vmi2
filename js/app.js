@@ -872,6 +872,7 @@ async function refreshSourceArchiveLibrary(){
  list.replaceChildren();
  try{
   const archives=await listSourceArchives(dbStore);
+  sourceArchives=archives;
   summary.textContent=archives.length
    ? archives.length+' fichier(s) source original(aux) archivé(s) localement. Les fichiers ne quittent pas cet appareil.'
    : 'Aucun fichier source archivé pour le moment. Les prochains imports CSV/XLS/XLSX seront conservés ici.';
@@ -914,8 +915,11 @@ async function refreshSourceArchiveLibrary(){
    card.append(title,metaLine,hash,actions,status);
    list.append(card);
   }
+  render();
  }catch(error){
+  sourceArchives=[];
   summary.textContent='Lecture des archives impossible : '+(error?.message||error);
+  render();
  }finally{
   if(button)button.disabled=false;
  }
