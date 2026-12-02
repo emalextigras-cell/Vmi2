@@ -82,3 +82,107 @@ test('inventorie les champs énergétiques sans inventer d’unité ni de kWh',(
  assert.equal(result.hasVerifiedElectricalEnergy,false);
  assert.match(result.message,/watts ou kWh/);
 });
+
+
+import {
+  analyzeHourlyProfile24h,
+  summarizeDailyPairedHygrometry,
+  summarizeSeasonalPairedHygrometry
+} from '../js/modules/analysis.js';
+
+function pairedRow(year, month, day, hour, minute = 0, overrides = {}) {
+  return {
+    t: new Date(year, month - 1, day, hour, minute).getTime(),
+    st: 20, sh: 60, te: 10, he: 40,
+    ...overrides
+  };
+}
+
+test('le profil 24 h expose les 24 heures et conserve les effectifs sous le minimum', () => {
+  const rows = [
+    pairedRow(2026, 1, 2, 0, 0),
+    pairedRow(2026, 1, 2, 0, 20),
+    pairedRow(2026, 1, 2, 0, 40),
+    pairedRow(2026, 1, 2, 1, 0),
+    pairedRow(2026, 1, 2, 1, 20)
+  ];
+  const result = analyzeHourlyProfile24h(rows);
+
+  assert.equal(result.buckets.length, 24);
+  assert.equal(result.buckets[0].label, '00 h');
+  assert.equal(result.buckets[0].sampleCount, 3);
+  assert.equal(result.buckets[0].enough, true);
+  assert.ok(Number.isFinite(result.buckets[0].medianDeltaHA));
+  assert.equal(result.buckets[1].sampleCount, 2);
+  assert.equal(result.buckets[1].medianDeltaHA, null);
+  assert.equal(result.buckets[1].medianIndoorRH, null);
+  assert.ok(result.buckets.slice(2).every(bucket => bucket.sampleCount === 0 && bucket.medianDeltaHA === null));
+});
+
+test('les profils 24 h écartent les mesures incomplètes et les horodatages contradictoires', () => {
+  const conflictAt = pairedRow(2026, 1, 2, 2, 0);
+  const rows = [
+    pairedRow(2026, 1, 2, 2, 10),
+    pairedRow(2026, 1, 2, 2, 20),
+    pairedRow(2026, 1, 2, 2, 30),
+    conflictAt,
+    { ...conflictAt, sh: 65 },
+    pairedRow(2026, 1, 2, 2, 40, { he: undefined })
+  ];
+  const result = analyzeHourlyProfile24h(rows);
+  assert.equal(result.buckets[2].sampleCount, 3);
+  assert.equal(result.buckets[2].medianDeltaHA, null);
+});
+
+test('les médianes journalières appariées gardent les jours incomplets visibles', () => {
+  const rows = [
+    pairedRow(2026, 1, 2, 8),
+    pairedRow(2026, 1, 2, 9),
+    pairedRow(2026, 1, 3, 8),
+    pairedRow(2026, 1, 3, 9),
+    pairedRow(2026, 1, 3, 10)
+  ];
+  const result = summarizeDailyPairedHygrometry(rows);
+  assert.equal(result.days.length, 2);
+  assert.equal(result.days[0].date, '2026-01-02');
+  assert.equal(result.days[0].sampleCount, 2);
+  assert.equal(result.days[0].medianDeltaHA, null);
+  assert.equal(result.days[1].sampleCount, 3);
+  assert.ok(Number.isFinite(result.days[1].medianIndoorHA));
+  assert.ok(Number.isFinite(result.days[1].medianIncomingHA));
+  assert.ok(Number.isFinite(result.days[1].medianDeltaHA));
+});
+
+test('la synthèse saisonnière distingue les quatre saisons météorologiques', () => {
+  const rows = [];
+  for (const [month, day] of [[1, 10], [4, 10], [7, 10], [10, 10]]) {
+    for (let offset = 0; offset < 2; offset++) {
+      for (let sample = 0; sample < 3; sample++) {
+        rows.push(pairedRow(2026, month, day + offset, 8 + sample));
+      }
+    }
+  }
+  const result = summarizeSeasonalPairedHygrometry(rows);
+  assert.deepEqual(result.seasons.map(season => season.season), ['hiver', 'printemps', 'été', 'automne']);
+  assert.ok(result.seasons.every(season => season.sufficient));
+  assert.ok(result.seasons.every(season => season.representativeDayCount === 2));
+  assert.ok(result.seasons.every(season => Number.isFinite(season.medianDeltaHA)));
+});
+
+test('une saison non représentative affiche les effectifs mais pas de médiane', () => {
+  const rows = [pairedRow(2026, 4, 10, 8), pairedRow(2026, 4, 10, 9), pairedRow(2026, 4, 10, 10)];
+  const result = summarizeSeasonalPairedHygrometry(rows);
+  const spring = result.seasons.find(season => season.season === 'printemps');
+  assert.equal(spring.sampleCount, 3);
+  assert.equal(spring.dayCount, 1);
+  assert.equal(spring.representativeDayCount, 1);
+  assert.equal(spring.sufficient, false);
+  assert.equal(spring.medianDeltaHA, null);
+});
+
+test('les seuils de couverture temporelle invalides sont refusés', () => {
+  assert.throws(() => analyzeHourlyProfile24h([], 0), RangeError);
+  assert.throws(() => summarizeDailyPairedHygrometry([], -1), RangeError);
+  assert.throws(() => summarizeSeasonalPairedHygrometry([], { minSamplesPerDay: 0 }), RangeError);
+  assert.throws(() => summarizeSeasonalPairedHygrometry([], { minDays: 1.5 }), RangeError);
+});
