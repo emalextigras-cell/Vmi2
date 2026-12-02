@@ -3,28 +3,10 @@ import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
 import { median } from './statistics.js';
+import { localDateKey } from './date-utils.js';
+import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
 
-const assertPositiveInteger = (name,value) => {
-  if(!Number.isSafeInteger(value)||value<1) {
-    throw new RangeError(name+' doit être un entier supérieur ou égal à 1.');
-  }
-};
-const assertPositiveFinite = (name,value) => {
-  if(!Number.isFinite(value)||value<=0) {
-    throw new RangeError(name+' doit être un nombre fini strictement positif.');
-  }
-};
-const assertNonNegativeFinite = (name,value) => {
-  if(!Number.isFinite(value)||value<0) {
-    throw new RangeError(name+' doit être un nombre fini positif ou nul.');
-  }
-};
 
-const dayKey = timestamp => {
-  const date = new Date(timestamp);
-  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-};
-const dateKey = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 const shiftDate = (date,days) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+days);
 
 /**
@@ -105,8 +87,8 @@ export function summarizeWeeklyDiagnostic(history,{
     throw new RangeError('windowDays dépasse la plage de dates exploitable.');
   }
   const periods=[
-    {id:'previous',start:dateKey(previousStart),end:dateKey(previousEnd)},
-    {id:'recent',start:dateKey(recentStart),end:dateKey(recentLastDay)}
+    {id:'previous',start:localDateKey(previousStart),end:localDateKey(previousEnd)},
+    {id:'recent',start:localDateKey(recentStart),end:localDateKey(recentLastDay)}
   ];
 
   const dailyMap=new Map();
@@ -115,7 +97,7 @@ export function summarizeWeeklyDiagnostic(history,{
        !Number.isFinite(row.sh)||!isPlausibleHumidity(row.sh)||
        !Number.isFinite(row.te)||!isPlausibleTemperature(row.te)||
        !Number.isFinite(row.he)||!isPlausibleHumidity(row.he)) continue;
-    const key=dayKey(row.t);
+    const key=localDateKey(row.t);
     if(!dailyMap.has(key))dailyMap.set(key,{indoor:[],incoming:[],delta:[],rh:[],temperature:[]});
     const day=dailyMap.get(key);
     const indoor=absoluteHumidity(row.st,row.sh);
