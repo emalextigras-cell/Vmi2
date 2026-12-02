@@ -266,6 +266,14 @@
   <p id="backupSourceEstimate" class="note">Sauvegarde standard : format v1, sans les fichiers sources originaux.</p>
   <div class="row"><label for="restoreFile">Restaurer une sauvegarde (.json) :</label><input type="file" id="restoreFile" accept=".json,application/json"></div>
   <div id="backupInfo" class="note"></div>
+  <section class="source-archive-library" aria-labelledby="sourceArchiveTitle">
+   <div class="row source-archive-heading">
+    <strong id="sourceArchiveTitle">Fichiers sources archivés</strong>
+    <button class="outline" type="button" id="refreshSourceArchives">Actualiser</button>
+   </div>
+   <p id="sourceArchiveSummary" class="note" aria-live="polite">Chargement des fichiers sources…</p>
+   <div id="sourceArchiveList" class="source-archive-list" aria-live="polite"></div>
+  </section>
  </details>
  
  <details class="card compact" id="logDetails">
