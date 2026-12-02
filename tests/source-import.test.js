@@ -102,10 +102,12 @@ test('le gestionnaire d’import réel archive avant le parseur et l’ingestion
   const handlerEnd = app.indexOf('const details=', handlerStart);
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
-  assert.ok(handler.includes("await ingest(records,'Import')"));
+  assert.ok(handler.includes('partitionConflictingImportRecords(records,parsed.conflictingTimestamps)'));
+  assert.ok(handler.includes("await ingest(records,'Import',Date.now(),{excludedRecords:conflictPartition.conflictingRecords})"));
   assert.ok(handler.includes('getColumnMapping(rows[headerIndex],rows[headerIndex-1])'));
   assert.ok(handler.includes('sourceArchiveId:sourceArchive.id'));
   assert.ok(handler.includes('sourceFileName:sourceArchive.fileName'));
+  assert.ok(handler.includes('conflictingRecordCount:conflictPartition.conflictingRecords.length'));
   assert.ok(handler.indexOf('await ingest(') > handler.indexOf('parseVmiImportRows('));
 });
 
