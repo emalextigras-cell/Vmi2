@@ -239,7 +239,7 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
  * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
  * @param {{sourceRowOffset?:number}} [options] Numéro de la première ligne physique (base 1) pour tracer les relevés.
- * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number}} Résultats et compteurs d'import.
+ * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
  */
 export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, options = {}) {
   const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0, duplicateTimestampCount: 0, conflictingTimestampCount: 0, conflictingTimestamps: /** @type {number[]} */ ([]) };
