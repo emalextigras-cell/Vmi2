@@ -880,19 +880,24 @@ function histToCsv(rows){
 /** @param {UnknownRecord} obj Sauvegarde JSON validée comme objet. */
 async function restoreBackup(obj){
  await stateTelemetryWrite;
- const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentMeta:meta,minValid:MIN_VALID});
+ await liveSampleWrite;
+ const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentLiveSamples:liveSamples,currentMeta:meta,minValid:MIN_VALID});
  const nextHist=pruneHistory(result.hist,HIST_MAX).records;
  const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
+ const nextLiveSamples=Array.isArray(result.liveSamples)?result.liveSamples:liveSamples;
  const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
+ if((obj.version??1)===3)entries.push(['liveSamples',nextLiveSamples]);
  if(result.meta.lastSync!==meta.lastSync)entries.push(['meta',result.meta]);
- const sourceRestore = (obj.version ?? 1) === 2
+ const hasSourceArchives=(obj.version??1)===2||(obj.version??1)===3&&Array.isArray(obj.sourceArchives);
+ const sourceRestore=hasSourceArchives
   ? await prepareSourceArchiveRestoreEntries(obj.sourceArchives,dbStore)
   : {entries:[],archiveCount:0};
  // Toutes les archives sont décodées et vérifiées avant cette transaction unique.
- // Une archive invalide empêche donc aussi la fusion de l'historique.
+ // Une archive invalide empêche donc aussi la fusion de l'historique et des captures.
  await dbSetMany([...entries,...sourceRestore.entries]);
- hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;
- return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount};
+ hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;liveSamples=nextLiveSamples;
+ refreshLiveCaptureControls();
+ return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount,liveSamplesRestored:(obj.version??1)===3?nextLiveSamples.length:0};
 }
 $('expHist').onclick=()=>{
  const rows=filterRawDateHistory(hist,MIN_VALID);
@@ -902,17 +907,29 @@ $('expHist').onclick=()=>{
 };
 async function exportBackup(){
  try{
+  await stateTelemetryWrite;
+  await liveSampleWrite;
   const nextMeta={...meta,lastBackupAt:Date.now()};
-  const includeInput=$('includeSourceArchives');
-  const includeSources=includeInput instanceof HTMLInputElement && includeInput.checked;
-  let backup;
+  const includeSourceElement=$('includeSourceArchives');
+  const includeSources=includeSourceElement instanceof HTMLInputElement&&includeSourceElement.checked;
+  const includeLiveElement=$('includeLiveSamples');
+  const includeLive=includeLiveElement instanceof HTMLInputElement&&includeLiveElement.checked;
+  let sourceRecords;
   if(includeSources){
    const sourceMetadata=await listSourceArchives(dbStore);
-   const sourceRecords=await Promise.all(sourceMetadata.map(async entry=>{
+   sourceRecords=await Promise.all(sourceMetadata.map(async entry=>{
     const record=await getSourceArchive(dbStore,entry.id);
     if(!record)throw new Error(`Archive source absente du stockage : ${entry.fileName}`);
     return record;
    }));
+  }
+  let backup;
+  if(includeLive){
+   backup=await createBackupSnapshotV3({
+    hist,live:[],meta:nextMeta,stateTelemetry,liveSamples,
+    ...(includeSources?{sourceArchives:sourceRecords}:{})
+   });
+  }else if(includeSources){
    backup=await createBackupSnapshotV2({hist,live:[],meta:nextMeta,stateTelemetry,sourceArchives:sourceRecords});
   }else{
    backup=createBackupSnapshot({hist,live:[],meta:nextMeta,stateTelemetry});
@@ -921,7 +938,8 @@ async function exportBackup(){
   await dbSet('meta',nextMeta);
   meta=nextMeta;
   const sourceCount=Array.isArray(backup.sourceArchives)?backup.sourceArchives.length:0;
-  $('backupInfo').textContent=`Sauvegarde JSON v${backup.version} générée pour ${hist.length} relevés${backup.version===2?` et ${sourceCount} fichier(s) source original(aux)`:''}. Vérifie le téléchargement et conserve ce fichier hors de ce navigateur.`;
+  const sampleCount=Array.isArray(backup.liveSamples)?backup.liveSamples.length:0;
+  $('backupInfo').textContent=`Sauvegarde JSON v${backup.version} générée pour ${hist.length} relevés${includeSources?` et ${sourceCount} fichier(s) source original(aux)`:''}${includeLive?` et ${sampleCount} capture(s) Bluetooth`:''}. Vérifie le téléchargement et conserve ce fichier hors de ce navigateur.`;
   renderBackupReminder();
  }catch(error){
   $('backupInfo').textContent='Sauvegarde impossible : '+(error?.message||error);
@@ -930,27 +948,30 @@ async function exportBackup(){
 }
 async function updateBackupSourceEstimate(){
  const box=$('backupSourceEstimate');
- const includeElement=$('includeSourceArchives');
- const include=includeElement instanceof HTMLInputElement?includeElement:null;
- if(!box||!include)return;
- if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
+ const sourceElement=$('includeSourceArchives'),liveElement=$('includeLiveSamples');
+ const includeSources=sourceElement instanceof HTMLInputElement&&sourceElement.checked;
+ const includeLive=liveElement instanceof HTMLInputElement&&liveElement.checked;
+ if(!box)return;
+ if(!includeSources&&!includeLive){box.textContent='Sauvegarde standard : format v1, sans sources originales ni captures Bluetooth.';return;}
  try{
-  const archives=await listSourceArchives(dbStore);
-  if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
+  const archives=includeSources?await listSourceArchives(dbStore):[];
   const sourceBytes=archives.reduce((total,entry)=>total+entry.size,0);
   const base=createBackupSnapshot({hist,live:[],meta,stateTelemetry});
   const baseBytes=new TextEncoder().encode(JSON.stringify(base)).byteLength;
   const archiveHeaders=archives.map(entry=>({...entry,schemaVersion:1,contentBase64:''}));
   const metadataBytes=new TextEncoder().encode(JSON.stringify(archiveHeaders)).byteLength;
   const base64Bytes=Math.ceil(sourceBytes/3)*4;
-  const estimate=baseBytes+metadataBytes+base64Bytes;
+  const samplesBytes=includeLive?new TextEncoder().encode(JSON.stringify(liveSamples)).byteLength:0;
+  const estimate=baseBytes+metadataBytes+base64Bytes+samplesBytes;
   const formatBytes=value=>value<1024?`${value} o`:value<1024*1024?`${(value/1024).toFixed(1)} Ko`:`${(value/1048576).toFixed(2)} Mo`;
-  box.textContent=`Format v2 : ${archives.length} fichier(s) source, ${formatBytes(sourceBytes)} originaux. Taille JSON estimée : environ ${formatBytes(estimate)} (encodage base64 inclus).`;
+  const version=includeLive?3:2;
+  box.textContent=`Format v${version} : ${includeLive?liveSamples.length+' capture(s) Bluetooth, ':''}${includeSources?archives.length+' fichier(s) source, '+formatBytes(sourceBytes)+' originaux, ':''}taille JSON estimée : environ ${formatBytes(estimate)}.`;
  }catch(error){
   box.textContent='Estimation indisponible : '+(error?.message||error);
  }
 }
 $('includeSourceArchives').onchange=()=>{void updateBackupSourceEstimate()};
+$('includeLiveSamples').onchange=()=>{void updateBackupSourceEstimate()};
 $('refreshSourceArchives').onclick=()=>{void refreshSourceArchiveLibrary()};
 void refreshSourceArchiveLibrary();
 $('backupReminderExport').onclick=exportBackup;
@@ -964,8 +985,8 @@ $('restoreFile').onchange=async e=>{
   const parsed=JSON.parse(await file.text());
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Fichier de sauvegarde invalide : objet attendu.');
   const obj=/** @type {UnknownRecord} */ (parsed);
-  const {add,enriched,sourceArchivesRestored}=await restoreBackup(obj);
-  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) (restauré(s) ou déjà présent(s)).`:'');
+  const {add,enriched,sourceArchivesRestored,liveSamplesRestored}=await restoreBackup(obj);
+  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) (restauré(s) ou déjà présent(s)).`:'')+(liveSamplesRestored?` ${liveSamplesRestored} capture(s) Bluetooth restaurée(s).`:'');
   void updateBackupSourceEstimate();
   await refreshSourceArchiveLibrary();
   render();
