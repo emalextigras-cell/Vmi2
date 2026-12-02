@@ -269,15 +269,11 @@
  <h2>Historique</h2>
  <p class="note">La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
  <div class="row">
-
- <div class="row">
   <b>Jour :</b><button class="outline" id="prev">◀</button><input type="date" id="dayPicker"><button class="outline" id="next">▶</button><button class="outline" id="clearDay">Annuler le jour</button>
  </div>
  <div class="row">
   <b>Période :</b><button class="outline" data-days="7">7 jours</button><button class="outline" data-days="30">30 jours</button><button class="outline" data-days="90">90 jours</button><button class="outline" data-days="0">Tout</button>
  </div>
- <div class="row">
-
  <div id="historyStatus" class="status"></div>
 
  <div id="fresh" class="advice"></div>
@@ -324,10 +320,12 @@
  <section id="dataImport" aria-labelledby="dataImportTitle">
   <h3 id="dataImportTitle">1. Import</h3>
   <p class="note">Importer un export VMI+ CSV ou Excel. Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible.</p>
-  <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
- </div>
-  <button class="outline" id="clearImport">Effacer l'import</button>
- </div>
+  <div class="row">
+   <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
+  </div>
+  <div class="row">
+   <button class="outline" id="clearImport">Effacer l'import</button>
+  </div>
  <div id="importInfo" class="note"></div>
  </section>
  <section id="dataBackup" aria-labelledby="dataBackupTitle">
