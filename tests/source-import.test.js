@@ -98,7 +98,7 @@ test('le gestionnaire d’import réel archive avant le parseur et l’ingestion
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /import \{ archiveAndImportSource, SourceImportError \} from '\.\/modules\/source-import\.js';/);
   assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async sourceFile\s*=>\s*\{/);
-  const handlerStart = app.indexOf('archiveAndImportSource(file, dbStore, async sourceFile => {');
+  const handlerStart = app.indexOf('archiveAndImportSource(file');
   const handlerEnd = app.indexOf('const details=', handlerStart);
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
