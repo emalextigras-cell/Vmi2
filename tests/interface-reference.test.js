@@ -67,7 +67,7 @@ test('la sauvegarde v2 restaure les archives source dans la même transaction qu
   assert.ok(app.includes('createBackupSnapshotV2'));
   assert.ok(app.includes('prepareSourceArchiveRestoreEntries'));
   assert.ok(app.includes('await dbSetMany([...entries,...sourceRestore.entries])'));
-  assert.ok(app.includes("const includeSources=$('includeSourceArchives').checked"));
+  assert.ok(app.includes('const includeSources=includeInput instanceof HTMLInputElement && includeInput.checked'));
   assert.ok(html.includes('id="includeSourceArchives"'));
   assert.ok(html.includes('id="backupSourceEstimate"'));
   assert.ok(sw.includes("'./js/modules/source-archive.js'"));
