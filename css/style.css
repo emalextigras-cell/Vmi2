@@ -236,6 +236,9 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .history-day .chart-table-scroll{margin-top:8px}
 .history-charts{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
 .history-charts>summary{color:var(--accent);font-weight:700}
+#dataImport,#dataBackup{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+#dataImport h3,#dataBackup h3{margin:4px 0 8px}
+#dataBackup>.row{flex-wrap:wrap}
 .hourly-profile-svg{display:block;width:100%;height:auto;max-height:300px;color:var(--ink)}
 .temporal-values{margin-top:8px;font-size:.82rem}
 .temporal-values>summary{color:var(--accent);font-weight:650}
