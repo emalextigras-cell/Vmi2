@@ -110,3 +110,16 @@ test('le nouveau module est ajouté au précache hors ligne', async () => {
   const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(serviceWorker, /'\.\/js\/modules\/source-import\.js'/);
 });
+
+
+test('transmet les métadonnées de l’archive au traitement pour tracer chaque import', async () => {
+  const file = createFile('Date,Mode,Debit\\n02/12/2026 10:00:00,1,125');
+  const store = createStore();
+  let callbackArchive = null;
+  const result = await archiveAndImportSource(file, store, async (_source, archive) => {
+    callbackArchive = archive;
+    return { archiveId: archive.id, fileName: archive.fileName };
+  }, { importedAt: '2026-12-02T10:00:00.000Z' });
+  assert.equal(result.result.archiveId, result.archive.id);
+  assert.equal(callbackArchive.fileName, 'mesures.csv');
+});
