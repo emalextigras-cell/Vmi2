@@ -84,9 +84,10 @@ test('les estimations énergétiques sont regroupées dans Analyses et Données 
   const analysesStart = html.indexOf('id="analyses"');
   const dataStart = html.indexOf('id="donnees"');
   const historyStart = html.indexOf('id="historique"');
-  assert.ok(analysesStart > -1 && historyStart > analysesStart && dataStart > historyStart);
-  const analysesMarkup = html.slice(analysesStart, dataStart);
-  const dataMarkup = html.slice(dataStart, historyStart);
+  const advancedStart = html.indexOf('id="advancedTools"', dataStart);
+  assert.ok(analysesStart > -1 && historyStart > analysesStart && dataStart > historyStart && advancedStart > dataStart);
+  const analysesMarkup = html.slice(analysesStart, historyStart);
+  const dataMarkup = html.slice(dataStart, advancedStart);
   assert.match(analysesMarkup, /id="energyEstimateCard"/);
   assert.match(analysesMarkup, /id="energyReadiness"/);
   assert.doesNotMatch(dataMarkup, /id="energyEstimateCard"/);
