@@ -1,7 +1,7 @@
 /** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
-import { deduplicateByRelevantValues } from './history.js';
+import { deduplicateByRelevantValues, sortValidTimestampRows } from './history.js';
 import { localDaySegments } from './date-utils.js';
 import { assertNonNegativeInteger } from './analysis-validation.js';
 
@@ -60,9 +60,7 @@ export function estimateFanPowerFromFlow(flow) {
 export function summarizeFanEnergyEstimate(history, options = {}) {
   const { maxGapHours = 2 } = options ?? {};
   assertValidEnergyOptions(maxGapHours);
-  const rows = (Array.isArray(history) ? history : [])
-    .filter(row => Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime()))
-    .sort((a, b) => a.t - b.t);
+  const rows = sortValidTimestampRows(history);
   const deduplicated=deduplicateByRelevantValues(rows,row=>[row.t,row.debit]);
   const unique=deduplicated.rows;
   const sampleCount = unique.length;
@@ -123,9 +121,7 @@ export function summarizeFanEnergyEstimate(history, options = {}) {
 export function summarizeFanEnergyByManualMode(history, options = {}) {
   const { maxGapHours = 2, minDays = 2 } = options ?? {};
   assertValidEnergyOptions(maxGapHours, minDays);
-  const rows = (Array.isArray(history) ? history : [])
-    .filter(row => Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime()))
-    .sort((a, b) => a.t - b.t);
+  const rows = sortValidTimestampRows(history);
   const deduplicated=deduplicateByRelevantValues(rows,row=>[
     row.t,row.debit,row.vmiModeRaw,row.st,row.sh,row.te,row.he,row.tExt
   ]);

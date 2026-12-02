@@ -6,7 +6,7 @@ import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
 import { localDateKey, localDaySegments } from './date-utils.js';
 import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite, assertNonNegativeInteger } from './analysis-validation.js';
-import { deduplicateByRelevantValues } from './history.js';
+import { deduplicateByRelevantValues, sortValidTimestampRows } from './history.js';
 
 const HOUR = 3600000;
 
@@ -30,9 +30,7 @@ export function summarizeDailyEnergyClimateContext(history, {
   assertNonNegativeFinite('minFanHours',minFanHours);
   assertPositiveInteger('minClimateSamples',minClimateSamples);
   assertNonNegativeInteger('minDays',minDays);
-  const rows=(Array.isArray(history)?history:[])
-    .filter(row=>Number.isFinite(row?.t)&&Number.isFinite(new Date(row.t).getTime()))
-    .sort((a,b)=>a.t-b.t);
+  const rows=sortValidTimestampRows(history);
   // Les métadonnées annexes ne définissent pas un conflit pour ce bilan.
   const deduplicated = deduplicateByRelevantValues(rows, row =>
     [row.t,row.debit,row.st,row.sh,row.te,row.he]

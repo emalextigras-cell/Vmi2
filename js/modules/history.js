@@ -12,6 +12,18 @@ import { MIN_VALID } from './date-utils.js';
  * @param {(row:T)=>unknown} fingerprint Valeurs qui définissent l'identité métier d'un relevé.
  * @returns {{rows:T[],duplicateTimestampCount:number,conflictingTimestampCount:number}} Résultat dédupliqué et compteurs.
  */
+/** Filtre les relevés dont l'horodatage est une date JavaScript valide et les trie par ordre croissant.
+ * Retourne toujours un nouveau tableau ; les relevés sources ne sont pas modifiés.
+ * @template {{t:number}} T
+ * @param {T[]} records Relevés à ordonner.
+ * @returns {T[]} Relevés datés et triés chronologiquement.
+ */
+export function sortValidTimestampRows(records) {
+  return (Array.isArray(records) ? records : [])
+    .filter(row => Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime()))
+    .sort((a, b) => a.t - b.t);
+}
+
 export function deduplicateByRelevantValues(rows, fingerprint) {
   const groups = [];
   for (const row of rows) {
