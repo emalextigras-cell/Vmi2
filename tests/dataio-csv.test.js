@@ -67,7 +67,7 @@ test('compte les lignes vides, dates invalides et lignes sans mesure sans perdre
  ];
  const before=structuredClone(rows);
  const result=parseVmiImportRows(rows,null,mapping);
- assert.deepEqual(result,{records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,noMeasurementRows:1});
+ assert.deepEqual(result,{records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,noMeasurementRows:1,duplicateTimestampCount:0,conflictingTimestampCount:0});
  assert.deepEqual(rows,before);
 });
 
@@ -178,4 +178,18 @@ test('parseCsvRows rejette un guillemet inséré au milieu d’un champ non cit�
     () => parseCsvRows('Date,Mode\\n10/11/2026 16:45:35,1"2'),
     /guillemet|quote|CSV/i
   );
+});
+
+
+test('trace les lignes sources et signale les horodatages répétés contradictoires', () => {
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const rows = [
+    ['10/11/2026 16:45:35', '1', '121'],
+    ['10/11/2026 16:45:35', '1', '121'],
+    ['10/11/2026 16:45:35', '2', '125']
+  ];
+  const result = parseVmiImportRows(rows, null, mapping, { sourceRowOffset: 5 });
+  assert.deepEqual(result.records.map(record => record.sourceRow), [5, 6, 7]);
+  assert.equal(result.duplicateTimestampCount, 1);
+  assert.equal(result.conflictingTimestampCount, 1);
 });
