@@ -331,14 +331,19 @@
  <p class="note">Les fichiers sources originaux, les exports analytiques et les sauvegardes restaurables sont des objets distincts. Les imports et sauvegardes sont déclenchés explicitement.</p>
  <section id="dataImport" aria-labelledby="dataImportTitle">
   <h3 id="dataImportTitle">1. Import</h3>
-  <p class="note">Importer un export VMI+ CSV ou Excel. Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. Le fichier est actuellement traité dès sa sélection : l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p>
+  <p class="note">Sélectionner un export VMI+ CSV ou Excel. Le fichier original est archivé avant analyse ; les relevés normalisés ne sont intégrés qu’après confirmation de l’aperçu.</p>
   <div class="row">
-   <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
+   <label for="fx">Sélectionner un export VMI+ à analyser (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
+  </div>
+  <div id="importPreview" class="import-preview" aria-live="polite" hidden></div>
+  <div class="row import-preview-actions">
+   <button id="confirmImport" disabled hidden>Confirmer l’import</button>
+   <button class="outline" id="cancelImport" hidden>Annuler</button>
   </div>
   <div class="row">
-   <button class="outline" id="clearImport">Effacer l'import</button>
+   <button class="outline" id="clearImport">Effacer tout l’historique normalisé</button>
   </div>
- <div id="importInfo" class="note"></div>
+  <div id="importInfo" class="note" aria-live="polite"></div>
  </section>
  <section id="dataBackup" aria-labelledby="dataBackupTitle">
   <h3 id="dataBackupTitle">2. Export et sauvegarde / restauration</h3>
