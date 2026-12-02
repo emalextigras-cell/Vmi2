@@ -285,7 +285,7 @@ export function compareOperatingPeriods(data, {
           new Date(row.t).getHours() >= bucket * 6 &&
           new Date(row.t).getHours() < (bucket + 1) * 6
         );
-        const days = new Set(samples.map(row => key(new Date(row.t))));
+        const days = new Set(samples.map(row => localDateKey(row.t)));
         const values = Object.fromEntries(metrics.map(metric => {
           const valid = samples.map(row => row[metric.key]).filter((value) =>
             typeof value === 'number' && Number.isFinite(value) &&
