@@ -61,7 +61,7 @@ Les indices sont zéro-based, comme dans les tableaux JavaScript. Les plages de 
 - 61, 67, 73, 79, 85, 91, 97, 103, 109 : Capt1, Capt2, Capt3, Capt4, Capt5, Cap6, Capt7, Capt8, Capt9.
 - 115 : Asst.
 
-Les libellés génériques répétés (Temp, Hum rel, Type/Zone, Data1…) ne suffisent pas seuls à établir la signification des cellules. Exception confirmée par l’utilisateur le 02/12/2026 : le bloc `Asst` d’identifiant `042EF33A` est la sonde d’ambiance intérieure, avec `Data1` = température en °C et `Data2` = humidité relative en %. `Data3`` reste non interprété. Aucun sens physique, unité ou rôle de commande n’est déduit pour les autres champs non documentés.
+Les libellés génériques répétés (Temp, Hum rel, Type/Zone, Data1…) ne suffisent pas seuls à établir la signification des cellules. Exception confirmée par l’utilisateur le 02/12/2026 : le bloc `Asst` d’identifiant `042EF33A` est la sonde d’ambiance intérieure, avec `Data1` = température en °C et `Data2` = humidité relative en %. `Data3` reste non interprété. Aucun sens physique, unité ou rôle de commande n’est déduit pour les autres champs non documentés.
 
 ## Conservation des données : architecture constatée
 
