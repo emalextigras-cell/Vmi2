@@ -163,7 +163,7 @@ export function mergeBackupData({
     throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');
   }
   const liveSamples = backupVersion === 3
-    ? mergeLiveSensorSamples(currentLiveSamples, source.liveSamples, maxTimestamp)
+    ? mergeLiveSensorSamples(currentLiveSamples, /** @type {object[]} */ (source.liveSamples), maxTimestamp)
     : normalizeLiveSensorSamples(currentLiveSamples);
   const stateTelemetry = Array.isArray(source.stateTelemetry)
     ? mergeStateTelemetry(currentStateTelemetry, source.stateTelemetry, maxTimestamp, maxStateTelemetry)
