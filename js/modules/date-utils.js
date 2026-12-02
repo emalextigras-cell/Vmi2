@@ -1,5 +1,7 @@
 /** Dates, constantes et normalisation des valeurs. */
 export const DAY=864e5;
+/** Formate un timestamp en date civile locale YYYY-MM-DD. */
+export const localDateKey=timestamp=>{const d=new Date(timestamp);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 /** Formate une valeur sur deux caractères.
  * @param {number|string} n Valeur à compléter.
  * @returns {string} Valeur formatée.
