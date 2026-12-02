@@ -11,6 +11,7 @@ import { median, compareOperatingPeriods } from './modules/analysis.js';
 import { buildVmiAnalysisContext } from './modules/analysis-context.js';
 import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
+import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
@@ -148,7 +149,20 @@ function persistMany(entries,label='Sauvegarde transactionnelle'){
 function renderLog(){const p=$('log');p.textContent=logLines.slice(-70).join('\n');p.scrollTop=p.scrollHeight}
 function log(s){logLines.push(`${new Date().toLocaleTimeString('fr-FR')} ${s}`);if(logLines.length>300)logLines.shift();if($('logDetails').open)renderLog()}
 $('logDetails').addEventListener('toggle',()=>{if($('logDetails').open)renderLog()});
-function setStatus(s,isConnected=false){$('st').textContent=s;$('bleState').textContent=isConnected?'Connecté':'Déconnecté';$('conn').disabled=isConnected;$('disc').disabled=!isConnected;const overview=$('dashboardConnectionStatus');if(overview)overview.textContent=s}
+const connectionStatusTracker=createConnectionStatusTracker();
+function setStatus(s,isConnected=false){
+ const state=connectionStatusTracker.update(s,isConnected);
+ $('st').textContent=s;
+ $('bleState').textContent=state.label;
+ $('bleState').dataset.state=state.state;
+ $('connectionLastChange').textContent=state.changedAt
+  ? 'Dernier changement d’état : '+new Date(state.changedAt).toLocaleString('fr-FR')+'.'
+  : 'Aucun changement d’état enregistré depuis le démarrage de cette session.';
+ $('conn').disabled=isConnected||state.state==='connecting'||state.state==='syncing'||state.state==='disconnecting';
+ $('disc').disabled=!isConnected||state.state==='disconnecting';
+ const overview=$('dashboardConnectionStatus');
+ if(overview)overview.textContent=s;
+}
 
 /* La lecture IndexedDB ancienne reste ici ; la conversion des lignes est isolée.
    Un état "unavailable" interdit de marquer la migration terminée : l'ancienne base
@@ -696,7 +710,14 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
    ? ` · dates recalées avec ${ingestResult.referenceCount} repères indépendants : vérification conseillée`
    : ' · pas assez de nouveaux repères fiables : dates anciennes laissées non corrigées';
  }
- if(completeBoundary&&connected())bluetoothService.disconnectIntentional();
+ if(completeBoundary&&connected()){
+  setStatus(complete?'Synchronisation terminée. Déconnexion Bluetooth…':'Erreur de synchronisation : données non certifiées. Déconnexion Bluetooth…',true);
+  bluetoothService.disconnectIntentional();
+ }else if(connected()&&(persistenceError||interrupted||timeout||!complete)){
+  setStatus('Synchronisation incomplète. Vérifie le journal Bluetooth.',true);
+ }else if(connected()){
+  setStatus('Synchronisation terminée. Connexion conservée.',true);
+ }
 }
 async function startDownload(auto=false){
  if(!connected()){if(!auto)showError('Connecte-toi d’abord à la VMI.');return}
@@ -713,6 +734,7 @@ async function startDownload(auto=false){
  download={on:true,rows:[],buf:'',sigs:baselineSigs,knownSigs,seenSigs:new Set(),bootstrap:baselineSigs.size===0,got:false,lastPacket:Date.now(),timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
  $('dlh').disabled=true;setCommandsDisabled(true);
  $('dlp').textContent=auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
+ setStatus('Synchronisation de l’historique VMI en cours…',true);
  // Terminer la requête de lecture déjà en cours avant d'envoyer les registres du flux historique.
  while(bluetoothService.isPolling(sessionToken)&&connected())await sleep(50);
  if(!download.on||sessionToken!==bluetoothService.getSessionToken()){abortDownload();return}

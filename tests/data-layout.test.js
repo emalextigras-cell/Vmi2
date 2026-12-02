@@ -27,7 +27,7 @@ test('les outils techniques conservent le journal et le diagnostic sans duplique
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const advancedStart = html.indexOf('id="advancedTools"');
   const advanced = html.slice(advancedStart);
-  assert.match(advanced, /id="logDetails"/);
+  assert.doesNotMatch(advanced, /id="logDetails"/);
   assert.match(advanced, /Diagnostic technique/);
   assert.doesNotMatch(advanced, /id="expBackup"|id="restoreFile"|id="sourceArchiveList"/);
 });

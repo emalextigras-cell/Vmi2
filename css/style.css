@@ -228,6 +228,13 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .analysis-subsection>h4{margin:14px 0 6px}
 .temporal-profile-chart{overflow:hidden}
 .history-chronology-controls{display:grid;gap:6px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:var(--radius)}
+.connection-center{display:grid;gap:10px}
+.connection-center>h2{margin-bottom:0}
+.connection-center>h3{margin:8px 0 0;font-size:.95rem}
+.connection-center>details{margin-top:4px}
+#connectionLastChange{margin:0;font-size:.78rem}
+#bleState[data-state="syncing"],#bleState[data-state="connecting"],#bleState[data-state="disconnecting"]{font-weight:750}
+#bleState[data-state="error"]{border:1px solid currentColor;font-weight:750}
 .history-chronology{display:grid;gap:9px;margin:10px 0 16px}
 .history-event,.history-day{padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .history-event h4{margin:0 0 5px;font-size:.9rem}
