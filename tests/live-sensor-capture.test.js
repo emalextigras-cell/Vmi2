@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness,
   createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample,
-  mergeLiveSensorSamples
+  mergeLiveSensorSamples, escapeLiveSensorCsvCell
 } from '../js/modules/live-sensor-capture.js';
 
 const now = Date.UTC(2026, 11, 2, 10);
@@ -64,4 +65,22 @@ test('fusionne les sessions et écarte les dates futures',()=>{
   const a=createLiveSensorSample({now,sessionId:'a',cur,lastSeen});
   const b=createLiveSensorSample({now:now+300000,sessionId:'b',cur,lastSeen});
   assert.deepEqual(mergeLiveSensorSamples([a],[b],now).map(row=>row.sessionId),['a']);
+});
+
+
+test('protège les identifiants texte contre les formules CSV sans convertir les nombres',()=>{
+  assert.equal(escapeLiveSensorCsvCell('=1+1'),"'=1+1");
+  assert.equal(escapeLiveSensorCsvCell('  @SUM(A1:A2)'),"'  @SUM(A1:A2)");
+  assert.equal(escapeLiveSensorCsvCell('session-1'),'session-1');
+  assert.equal(escapeLiveSensorCsvCell('session;1'),'"session;1"');
+  assert.equal(escapeLiveSensorCsvCell(-1),'-1');
+  assert.equal(escapeLiveSensorCsvCell(20.5),'20,5');
+});
+
+test('un redémarrage attend la fin de la persistance avant de créer une nouvelle session',async()=>{
+  const app=await readFile(new URL('../js/app.js',import.meta.url),'utf8');
+  const start=app.slice(app.indexOf('async function startLiveSensorCapture'),app.indexOf('async function tickLiveSensorCapture'));
+  assert.ok(start.includes('await liveSampleWrite'));
+  assert.ok(start.indexOf('await liveSampleWrite')<start.indexOf('liveCaptureState={active:true'));
+  assert.ok(start.includes('liveCaptureStartPending'));
 });
