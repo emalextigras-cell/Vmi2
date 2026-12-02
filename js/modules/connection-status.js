@@ -24,7 +24,8 @@ export function classifyConnectionUiState(message, isConnected = false) {
   if (text.includes('impossible') || text.includes('echec') || text.includes('erreur') ||
       text.includes('interrompue') || text.includes('incomplete') || text.includes('delai depasse')) return 'error';
   if (text.includes('deconnexion demandee') || text.includes('deconnexion en cours')) return 'disconnecting';
-  if (text.includes('connexion perdue') || text.includes('reconnexion') || text.includes('connexion a ')) {
+  if (text.includes('connexion perdue') || text.includes('reconnexion') || text.includes('connexion a ') ||
+      text.includes('recherche du service') || text.includes('service gatt')) {
     return 'connecting';
   }
   if (text.includes('synchronisation') && !text.includes('terminee')) return 'syncing';
