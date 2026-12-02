@@ -709,7 +709,8 @@ $('expHist').onclick=()=>{
 async function exportBackup(){
  try{
   const nextMeta={...meta,lastBackupAt:Date.now()};
-  const includeSources=$('includeSourceArchives').checked;
+  const includeInput=$('includeSourceArchives');
+  const includeSources=includeInput instanceof HTMLInputElement && includeInput.checked;
   let backup;
   if(includeSources){
    const sourceMetadata=await listSourceArchives(dbStore);
@@ -735,7 +736,8 @@ async function exportBackup(){
 }
 async function updateBackupSourceEstimate(){
  const box=$('backupSourceEstimate');
- const include=$('includeSourceArchives');
+ const includeElement=$('includeSourceArchives');
+ const include=includeElement instanceof HTMLInputElement?includeElement:null;
  if(!box||!include)return;
  if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
  try{
