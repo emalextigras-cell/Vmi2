@@ -1,4 +1,4 @@
-import { DAY, pad, localDay, shiftDay, fmt, num, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
+import { DAY, pad, localDay, shiftDay, fmt, num, formatDuration, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from './modules/backup.js';
@@ -1073,12 +1073,7 @@ function selectedHistoricalData(){
  historicalSelectionCache={history:hist,selectedDate,daysSetting,data};
  return data;
 }
-function formatDuration(ms){
- const minutes=Math.round(ms/60000),hours=Math.floor(minutes/60),days=Math.floor(hours/24);
- if(days)return days+' j '+(hours%24)+' h';
- if(hours)return hours+' h '+(minutes%60)+' min';
- return minutes+' min';
-}
+
 function renderHygrometricPeriods(result){
  const box=$('hygroPeriods');
  if(result.sampleCount<2||!result.observedDurationMs){
