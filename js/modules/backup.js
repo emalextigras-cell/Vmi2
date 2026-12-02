@@ -4,6 +4,7 @@
 
 import { mergeRecordFields, isRawDateEligible } from './history.js';
 import { mergeStateTelemetry } from './bluetooth-state-telemetry.js';
+import { serializeSourceArchiveForBackup } from './source-archive.js';
 
 /** Construit une sauvegarde versionnée sans modifier les données sources.
  * @param {{hist: VmiRecord[], live: VmiRecord[], meta: UnknownRecord, stateTelemetry?: object[], exportedAt?: string}} options Données à sauvegarder et horodatage d'export.
@@ -20,6 +21,33 @@ export function createBackupSnapshot({ hist, live, meta, stateTelemetry, exporte
   return snapshot;
 }
 
+/**
+ * Construit une sauvegarde JSON v2 avec les fichiers sources originaux vérifiés.
+ * Le format v1 reste disponible via createBackupSnapshot().
+ * @param {{hist:VmiRecord[],live:VmiRecord[],meta:UnknownRecord,stateTelemetry?:object[],sourceArchives:object[],exportedAt?:string,cryptoProvider?:Crypto}} options Données et archives à sauvegarder.
+ * @returns {Promise<UnknownRecord>} Snapshot JSON v2 prêt à sérialiser.
+ */
+export async function createBackupSnapshotV2({
+  hist, live, meta, stateTelemetry, sourceArchives, exportedAt = new Date().toISOString(), cryptoProvider
+}) {
+  if (!Array.isArray(sourceArchives)) throw new TypeError('Une liste d’archives source est obligatoire pour une sauvegarde v2.');
+  const serializedArchives = [];
+  for (const archive of sourceArchives) {
+    serializedArchives.push(await serializeSourceArchiveForBackup(archive, cryptoProvider));
+  }
+  const snapshot = {
+    app: 'vmi-purevent',
+    version: 2,
+    exportedAt,
+    hist: Array.isArray(hist) ? hist : [],
+    live: Array.isArray(live) ? live : [],
+    meta: meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {},
+    sourceArchives: serializedArchives
+  };
+  if (Array.isArray(stateTelemetry) && stateTelemetry.length) snapshot.stateTelemetry = stateTelemetry;
+  return snapshot;
+}
+
 /** Fusionne une sauvegarde dans les données locales en préservant les champs existants.
  * @param {{backup: UnknownRecord, currentHist?: VmiRecord[], currentLive?: VmiRecord[], currentStateTelemetry?: object[], currentMeta?: UnknownRecord, minValid: number, maxLive?: number, maxStateTelemetry?: number, maxTimestamp?: number}} options Sauvegarde et état local à fusionner.
  * @returns {BackupMergeResult} Données fusionnées et compteurs d'import.
@@ -30,6 +58,10 @@ export function mergeBackupData({
 }) {
   if (!backup || backup.app !== 'vmi-purevent' || !Array.isArray(backup.hist)) {
     throw new Error('Fichier de sauvegarde non reconnu.');
+  }
+  const backupVersion = backup.version ?? 1;
+  if (backupVersion !== 1 && backupVersion !== 2) {
+    throw new Error('Version de sauvegarde non prise en charge.');
   }
   const source = /** @type {UnknownRecord & {hist:VmiRecord[], live?:VmiRecord[], meta?:{lastSync?:string}}} */ (backup);
   if (!Number.isFinite(minValid) || minValid <= 0) {
