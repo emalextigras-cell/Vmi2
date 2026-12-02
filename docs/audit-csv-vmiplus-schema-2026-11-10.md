@@ -78,11 +78,11 @@ C’est la couche de référence pour conserver exactement les 124 colonnes, les
 ### Sauvegarde et restauration
 
 - Sauvegarde JSON v1 : historique, données live et métadonnées ; pas de fichiers source originaux.
-- Sauvegarde JSON v2 : ajoute les archives sources originales si la case « Inclure les fichiers sources originaux » est cochée.
-- Sauvegarde JSON v3 : ajoute les captures Bluetooth ; les archives sources sont facultatives et dépendent de la même case.
+- Sauvegarde JSON v2 : ajoute les archives sources originales si la case « Inclure les fichiers sources originaux » est cochée ; depuis la PR [#128](https://github.com/emalextigras-cell/Vmi2/pull/128), cette case est cochée par défaut (elle peut être décochée pour alléger le fichier).
+- Sauvegarde JSON v3 : ajoute les captures Bluetooth ; les archives sources sont facultatives et dépendent de la même case, cochée par défaut.
 - La sauvegarde fournie du 20/11/2026 est en version 1 : 848 relevés historiques, sans tableau `sourceArchives`. Elle ne contient donc pas le CSV original.
 
-**Conséquence pratique :** pour transporter les données brutes dans une sauvegarde JSON, il faut cocher l’inclusion des fichiers sources. Sinon, utiliser le téléchargement direct de l’original dans la bibliothèque des archives sources. La sauvegarde v1 du 20/11/2026 ne permet pas de reconstituer le fichier CSV original.
+**Conséquence pratique :** l’inclusion des fichiers sources est désormais activée par défaut dans les nouvelles sauvegardes JSON v2/v3 ; décocher la case uniquement pour produire une sauvegarde plus légère. Le téléchargement direct de l’original reste disponible dans la bibliothèque des archives sources. La sauvegarde v1 du 20/11/2026 ne permet pas de reconstituer le fichier CSV original.
 
 ## Règles à préserver pour les évolutions futures
 
