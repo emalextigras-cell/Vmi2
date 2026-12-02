@@ -20,7 +20,7 @@
  <div class="row"><span class="pill" id="ver">v16</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
 
-<nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnosisStatus">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
+<nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
 <section class="card dashboard-intro" id="accueil" aria-labelledby="dashboardTitle">
  <div class="dashboard-heading">
   <div><h2 id="dashboardTitle">Centre de pilotage</h2><p class="sub">Les analyses reposent sur l’historique ; l’état Bluetooth en direct est présenté séparément.</p></div>
@@ -50,6 +50,21 @@
   <div id="dashboardFindings" class="diagnosis-list"></div>
   <h4>Limites de l’interprétation</h4><ul id="dashboardLimits"></ul>
  </details>
+</section>
+<section class="card diagnostic-page" id="diagnostic" aria-labelledby="diagnosticTitle">
+ <h2 id="diagnosticTitle">Diagnostic</h2>
+ <p class="note">Constats fondés sur l’historique sélectionné, les contrôles et les calculs existants. Les causes possibles ne sont pas présentées comme des pannes confirmées ; les recommandations sont des vérifications à effectuer par l’utilisateur.</p>
+ <p id="diagnosisPeriod" class="diagnosis-period">Période analysée : en attente des données.</p>
+ <div class="coverage-card" id="coverageCard">
+  <div class="coverage-heading">Couverture des relevés</div>
+  <div class="coverage-value" id="coverageValue">–</div>
+  <p id="coverageDescription">La couverture sera calculée à partir des horodatages de l’historique.</p>
+  <details><summary>Comment est calculé ce pourcentage ?</summary><p id="coverageMethod">Il compare les intervalles exploitables à la durée entre le premier et le dernier relevé. Les interruptions supérieures à la durée maximale autorisée sont exclues. Ce n’est pas une mesure continue.</p></details>
+ </div>
+ <h3>Constats et vérifications</h3>
+ <div id="diagnosisStatus" class="advice" role="status" aria-live="polite">Le diagnostic attend des mesures valides.</div>
+ <div id="diagnosisEvidence" class="diagnosis-list">Les constats et pistes d’action apparaîtront avec un historique suffisant.</div>
+ <details class="diagnosis-limit"><summary>Comprendre les limites du diagnostic</summary><p id="diagnosisLimits" class="note">Le diagnostic est explicable et indicatif ; il ne pilote pas la VMI.</p></details>
 </section>
 <div id="errBanner" class="advice warn" style="display:none"></div>
 
@@ -172,23 +187,12 @@
    <ul id="assistantLimits"></ul>
   </details>
  </section>
- <div class="coverage-card" id="coverageCard">
-  <div class="coverage-heading">Couverture des relevés</div>
-  <div class="coverage-value" id="coverageValue">–</div>
-  <p id="coverageDescription">La couverture sera calculée à partir des horodatages de l’historique.</p>
-  <details><summary>Comment est calculé ce pourcentage ?</summary><p id="coverageMethod">Il compare les intervalles exploitables à la durée entre le premier et le dernier relevé. Les interruptions supérieures à la durée maximale autorisée sont exclues. Ce n’est pas une mesure continue.</p></details>
- </div>
-
  <div class="grid cols3">
   <div class="metric"><b id="deltaHA">–</b><span>Écart absolu salon − air entrant g/m³</span></div>
   <div class="metric"><b id="deltaT">–</b><span>Écart température salon − air entrant °C</span></div>
   <div class="metric"><b id="dewExt">–</b><span>Point de rosée air entrant °C</span></div>
  </div>
  <div id="hygroAdvice" class="advice">Les indicateurs apparaîtront lorsque les mesures seront disponibles.</div>
- <h3>Diagnostic intelligent</h3>
- <div id="diagnosisStatus" class="advice" role="status" aria-live="polite">Le diagnostic attend des mesures valides.</div>
- <div id="diagnosisEvidence" class="diagnosis-list">Les constats et pistes d’action apparaîtront avec un historique suffisant.</div>
- <details class="diagnosis-limit"><summary>Comprendre les limites du diagnostic</summary><p id="diagnosisLimits" class="note">Le diagnostic est explicable et indicatif ; il ne pilote pas la VMI.</p></details>
  <details class="analysis-details"><summary>Voir les tendances et les détails de l’analyse</summary>
  <div id="hygroPeriods" class="advice">Les durées seront calculées à partir de l’historique disponible.</div>
  <p class="note">Les durées sont estimées par interpolation linéaire entre deux relevés successifs, avec découpage au franchissement des seuils. Les intervalles de plus de 2 h sont exclus. Ce n’est pas une mesure continue.</p>
