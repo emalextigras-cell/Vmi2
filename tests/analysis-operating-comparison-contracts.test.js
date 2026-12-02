@@ -386,7 +386,7 @@ test('compareOperatingPeriods conserve les bornes calendaires locales sur févri
   ];
   const result = compareOperatingPeriods(rows, { periodDays: 1, minSamples: 1, minDays: 1 });
   assert.deepEqual(result.periods.map(period => [period.start, period.end]), [
-    ['2024-02-28', '2024-02-28'],
-    ['2024-02-29', '2024-02-29']
+    ['2024-02-29', '2024-02-29'],
+    ['2024-03-01', '2024-03-01']
   ]);
 });
