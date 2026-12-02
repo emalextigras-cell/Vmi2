@@ -98,8 +98,9 @@ export function analyzeHygrometricPeriods(data, options = {}) {
 }
 
 /**
- * Prépare une mesure intérieure en conservant la règle historique :
- * une seule ligne valide par horodatage, la dernière occurrence valide prévaut.
+ * Prépare une mesure intérieure valide.
+ * Les pics transitoires et les doublons contradictoires sur st/sh sont exclus ; les
+ * doublons identiques sont regroupés en une seule mesure par horodatage.
  * @param {VmiRecord} row Relevé brut.
  * @returns {{t:number,st:number,sh:number,indoorHA:number}|null} Mesure intérieure normalisée.
  */
@@ -294,10 +295,10 @@ function detectPreparedRapidChanges(rows, {
 }
 
 /**
- * Prépare les quatre analyses de panneaux en deux flux cohérents :
- * mesures intérieures pour les tendances et variations rapides ; mesures appariées
- * pour les périodes et profils horaires. Chaque flux conserve sa règle de validation
- * et de dédoublonnage d'origine.
+ * Prépare les analyses des panneaux avec les mêmes exclusions de pics transitoires
+ * et de doublons contradictoires que le diagnostic pour les mesures appariées.
+ * Les tendances intérieures conservent les relevés où seules st/sh sont disponibles,
+ * après validation et dédoublonnage propres à ces deux capteurs.
  * @param {Array<VmiRecord>} data Historique brut.
  * @returns {object} Résultats des analyses hygrométriques des panneaux.
  */
