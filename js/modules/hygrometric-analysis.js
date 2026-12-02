@@ -130,24 +130,28 @@ function preparePairedHygrometricRow(row, indoor) {
 
 /** @param {Array<VmiRecord>} data @returns {Array<object>} Relevés intérieurs valides, uniques et triés. */
 function prepareIndoorHygrometricRows(data) {
-  const unique = new Map();
+  const transientTimestamps = new Set(detectTransientSensorSpikes(data).candidates
+    .filter(candidate => ['st', 'sh'].includes(candidate.key))
+    .map(candidate => candidate.timestamp));
+  const groups = new Map();
   for (const row of Array.isArray(data) ? data : []) {
     const prepared = prepareIndoorHygrometricRow(row);
-    if (prepared) unique.set(prepared.t, prepared);
+    if (!prepared || transientTimestamps.has(prepared.t)) continue;
+    const group = groups.get(prepared.t) || [];
+    group.push(prepared);
+    groups.set(prepared.t, group);
   }
-  return [...unique.values()].sort((a, b) => a.t - b.t);
+  const unique = [];
+  for (const group of groups.values()) {
+    const fingerprints = new Set(group.map(row => JSON.stringify([row.st, row.sh])));
+    if (fingerprints.size === 1) unique.push(group[0]);
+  }
+  return unique.sort((a, b) => a.t - b.t);
 }
 
 /** @param {Array<VmiRecord>} data @returns {Array<object>} Relevés appariés valides, uniques et triés. */
 function preparePairedHygrometricRows(data) {
-  const unique = new Map();
-  for (const row of Array.isArray(data) ? data : []) {
-    const indoor = prepareIndoorHygrometricRow(row);
-    if (!indoor) continue;
-    const paired = preparePairedHygrometricRow(row, indoor);
-    if (paired) unique.set(paired.t, paired);
-  }
-  return [...unique.values()].sort((a, b) => a.t - b.t);
+  return prepareHygrometricRows(Array.isArray(data) ? data : []).rows;
 }
 
 /**
@@ -298,17 +302,8 @@ function detectPreparedRapidChanges(rows, {
  * @returns {object} Résultats des analyses hygrométriques des panneaux.
  */
 export function buildHygrometricPanelContext(data) {
-  const indoorByTimestamp = new Map();
-  const pairedByTimestamp = new Map();
-  for (const row of Array.isArray(data) ? data : []) {
-    const indoor = prepareIndoorHygrometricRow(row);
-    if (!indoor) continue;
-    indoorByTimestamp.set(indoor.t, indoor);
-    const paired = preparePairedHygrometricRow(row, indoor);
-    if (paired) pairedByTimestamp.set(paired.t, paired);
-  }
-  const indoorRows = [...indoorByTimestamp.values()].sort((a, b) => a.t - b.t);
-  const pairedRows = [...pairedByTimestamp.values()].sort((a, b) => a.t - b.t);
+  const indoorRows = prepareIndoorHygrometricRows(data);
+  const pairedRows = preparePairedHygrometricRows(data);
   return {
     hygrometricPeriods: summarizePreparedHygrometricPeriods(pairedRows, { threshold: 1, maxGapHours: 2 }),
     dailyTrends: summarizePreparedDailyTrends(indoorRows),
@@ -508,18 +503,6 @@ function assessHygrometricCoverage({
   };
 }
 
-export function buildHygrometricDiagnosis(data, {
-  dryDelta = 1,
-  trendDelta = 0.8,
-  minSamples = 12,
-  maxGapHours = 2
-} = {}) {
-  if (!Number.isFinite(trendDelta) || trendDelta <= 0) {
-    throw new RangeError('trendDelta doit être un nombre fini strictement positif.');
-  }
-  if (!Number.isInteger(minSamples) || minSamples <= 0) {
-    throw new RangeError('minSamples doit être un entier strictement positif.');
-  }
 /**
  * Prépare les relevés hygrométriques valides et mesure la qualité des entrées.
  * Les doublons valides gardent la dernière occurrence rencontrée, comme auparavant.
@@ -599,6 +582,18 @@ function prepareHygrometricRows(inputRows) {
   };
 }
 
+export function buildHygrometricDiagnosis(data, {
+  dryDelta = 1,
+  trendDelta = 0.8,
+  minSamples = 12,
+  maxGapHours = 2
+} = {}) {
+  if (!Number.isFinite(trendDelta) || trendDelta <= 0) {
+    throw new RangeError('trendDelta doit être un nombre fini strictement positif.');
+  }
+  if (!Number.isInteger(minSamples) || minSamples <= 0) {
+    throw new RangeError('minSamples doit être un entier strictement positif.');
+  }
   const inputRows = Array.isArray(data) ? data : [];
   const {
     rows,
