@@ -29,7 +29,7 @@ export const pad=n=>String(n).padStart(2,'0');
 /** Retourne la date locale du jour au format YYYY-MM-DD.
  * @returns {string} Date locale.
  */
-export const localDay=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+export const localDay=()=>localDateKey(Date.now());
 /** Retourne le timestamp du début d'un jour local.
  * @param {string} s Date au format YYYY-MM-DD.
  * @returns {number} Timestamp en millisecondes.
@@ -40,7 +40,7 @@ export const dayStart=s=>{const [y,m,d]=s.split('-').map(Number);return new Date
  * @param {number} k Nombre de jours à ajouter ou retirer.
  * @returns {string} Date résultante au format YYYY-MM-DD.
  */
-export const shiftDay=(s,k)=>{const d=new Date(dayStart(s||localDay()));d.setDate(d.getDate()+k);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+export const shiftDay=(s,k)=>{const d=new Date(dayStart(s||localDay()));d.setDate(d.getDate()+k);return localDateKey(d.getTime())};
 /** Formate une valeur numérique pour l'affichage.
  * @param {number} v Valeur à formater.
  * @returns {string} Nombre arrondi ou tiret si non numérique.
