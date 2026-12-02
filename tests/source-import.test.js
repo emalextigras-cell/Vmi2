@@ -78,25 +78,26 @@ test('si le traitement échoue après archivage, l’original reste conservé et
   const file = createFile('fichier mal formé');
   const store = createStore();
 
-  await assert.rejects(
-    archiveAndImportSource(file, store, async () => {
+  let caughtError = null;
+  try {
+    await archiveAndImportSource(file, store, async () => {
       throw new Error('En-tête VMI+ introuvable');
-    }),
-    async error => {
-      assert.ok(error instanceof SourceImportError);
-      assert.equal(error.message, 'En-tête VMI+ introuvable');
-      assert.equal(error.archive.fileName, 'mesures.csv');
-      const record = await getSourceArchive(store, error.archive.id);
-      assert.equal(await record.blob.text(), 'fichier mal formé');
-      return true;
-    }
-  );
+    });
+  } catch (error) {
+    caughtError = error;
+  }
+
+  assert.ok(caughtError instanceof SourceImportError);
+  assert.equal(caughtError.message, 'En-tête VMI+ introuvable');
+  assert.equal(caughtError.archive.fileName, 'mesures.csv');
+  const record = await getSourceArchive(store, caughtError.archive.id);
+  assert.equal(await record.blob.text(), 'fichier mal formé');
 });
 
 test('le gestionnaire d’import réel archive avant le parseur et l’ingestion', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /import \{ archiveAndImportSource, SourceImportError \} from '\.\/modules\/source-import\.js';/);
-  assert.match(app, /archiveAndImportSource\(file, dbStore, async sourceFile => \{/);
+  assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async sourceFile\s*=>\s*\{/);
   const handlerStart = app.indexOf('archiveAndImportSource(file, dbStore, async sourceFile => {');
   const handlerEnd = app.indexOf('const details=', handlerStart);
   const handler = app.slice(handlerStart, handlerEnd);
