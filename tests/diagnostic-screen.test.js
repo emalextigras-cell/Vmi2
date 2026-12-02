@@ -7,6 +7,7 @@ test('le diagnostic possède une rubrique dédiée, une période et ses preuves 
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   const diagnosticStart = html.indexOf('id="diagnostic"');
   const analysesStart = html.indexOf('id="analyses"');
+  const diagnosticEnd = html.indexOf('</section>', diagnosticStart);
   const status = html.indexOf('id="diagnosisStatus"');
   const evidence = html.indexOf('id="diagnosisEvidence"');
   const period = html.indexOf('id="diagnosisPeriod"');
@@ -17,7 +18,8 @@ test('le diagnostic possède une rubrique dédiée, une période et ses preuves 
   assert.ok(evidence > status && evidence < analysesStart);
   assert.ok(period > diagnosticStart && period < analysesStart);
   assert.ok(coverage > diagnosticStart && coverage < analysesStart);
-  assert.doesNotMatch(html.slice(diagnosticStart, analysesStart), /data-r=|data-v=|data-advanced=/);
+  assert.ok(diagnosticEnd > diagnosticStart && diagnosticEnd < analysesStart);
+  assert.doesNotMatch(html.slice(diagnosticStart, diagnosticEnd), /data-r=|data-v=|data-advanced=/);
   assert.match(app, /function renderIntelligentDiagnosis\(result, data = \[\]\)/);
   assert.match(app, /renderIntelligentDiagnosis\(dashboardDiagnosis,analysisData\)/);
   assert.match(app, /Période analysée : '\+fmtLocal\(Math\.min\(\.\.\.timestamps\)\)/);
