@@ -58,6 +58,14 @@ export const shiftLocalDate=(date,days)=>{
  * @returns {string} Date résultante au format YYYY-MM-DD.
  */
 export const shiftDay=(s,k)=>localDateKey(shiftLocalDate(dayStart(s||localDay()),k).getTime());
+/** Retourne les bornes [début, fin) d'une journée civile locale.
+ * @param {string} dateKey Date locale au format YYYY-MM-DD.
+ * @returns {{start:number,end:number}} Minuit local et minuit local suivant.
+ */
+export const localDayBounds=dateKey=>{
+  const start=dayStart(dateKey);
+  return {start,end:shiftLocalDate(start,1).getTime()};
+};
 /** Formate une valeur numérique pour l'affichage.
  * @param {number} v Valeur à formater.
  * @returns {string} Nombre arrondi ou tiret si non numérique.
