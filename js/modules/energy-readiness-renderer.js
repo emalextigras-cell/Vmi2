@@ -55,15 +55,16 @@ function appendAdvice(documentRef, parent, value, className = 'advice') {
  * Rendu DOM sûr du bilan des données énergétiques.
  * Toutes les valeurs variables sont affectées via textContent/text nodes.
  * @param {Array<object>} data
- * @param {{documentRef?: Document, container?: Element|null}} options
+ * @param {{documentRef?: Document, container?: Element|null, analysisContext?: object}} options
  */
 export function renderEnergyReadiness(data, {
   documentRef = globalThis.document,
-  container = documentRef?.getElementById?.('energyReadiness')
+  container = documentRef?.getElementById?.('energyReadiness'),
+  analysisContext = null
 } = {}) {
   if (!documentRef || !container) return;
   const rows = Array.isArray(data) ? data : [];
-  const result = summarizeEnergyReadiness(rows);
+  const result = analysisContext?.energyReadiness ?? summarizeEnergyReadiness(rows);
   const labels = {
     rpm: 'Régime moteur',
     debit: 'Débit VMI+ (m³/h)',
@@ -87,7 +88,7 @@ export function renderEnergyReadiness(data, {
         field.max == null ? '–' : fmt(field.max), distinct];
     }));
 
-  const operating = summarizeOperatingReference(rows);
+  const operating = analysisContext?.operatingReference ?? summarizeOperatingReference(rows);
   const operatingSection = element(documentRef, 'section');
   appendSectionTitle(documentRef, operatingSection,
     'Référence descriptive du fonctionnement par mode VMI+',
@@ -109,7 +110,7 @@ export function renderEnergyReadiness(data, {
   }
   appendAdvice(documentRef, operatingSection, operating.limits.join(' '));
 
-  const modeGroups = summarizeRawVmiMode(rows);
+  const modeGroups = analysisContext?.rawVmiMode ?? summarizeRawVmiMode(rows);
   const modeSection = element(documentRef, 'section');
   appendSectionTitle(documentRef, modeSection,
     'Débit et renouvellement théorique par mode VMI+',
@@ -127,7 +128,7 @@ export function renderEnergyReadiness(data, {
       ]));
   }
 
-  const rawGroups = summarizeRawVmiSpeed(rows);
+  const rawGroups = analysisContext?.rawVmiSpeed ?? summarizeRawVmiSpeed(rows);
   const rawSection = element(documentRef, 'section');
   appendSectionTitle(documentRef, rawSection,
     'Débit selon le code vitesse brut VMI+',
@@ -159,7 +160,7 @@ export function renderEnergyReadiness(data, {
     appendAdvice(documentRef, volumeSection, volumeText);
   }
 
-  const temperatureLimit = summarizeTemperatureLimit(rows);
+  const temperatureLimit = analysisContext?.temperatureLimit ?? summarizeTemperatureLimit(rows);
   const temperatureSection = element(documentRef, 'section');
   appendSectionTitle(documentRef, temperatureSection, 'Régulation selon la température extérieure');
   if (!temperatureLimit.thresholds.length) {
