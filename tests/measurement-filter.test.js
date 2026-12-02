@@ -66,3 +66,42 @@ test('refuse une configuration invalide du nombre de rejets', () => {
     assert.throws(() => createLiveMeasurementFilters({ maxInvalidReadings }), RangeError);
   }
 });
+
+
+test('les six filtres acceptent exactement leurs bornes inclusives', () => {
+  const limits = {
+    sal_t: [-30, 70],
+    s1_t: [-30, 70],
+    s2_t: [-30, 70],
+    sal_h: [0, 100],
+    s1_h: [0, 100],
+    s2_h: [0, 100]
+  };
+
+  for (const [key, [min, max]] of Object.entries(limits)) {
+    const filters = createLiveMeasurementFilters();
+    assert.deepEqual(filters.filter(key, min), { value: null, status: 'pending' });
+    assert.deepEqual(filters.filter(key, min), { value: min, status: 'accepted' });
+
+    filters.reset(key);
+    assert.deepEqual(filters.filter(key, max), { value: null, status: 'pending' });
+    assert.deepEqual(filters.filter(key, max), { value: max, status: 'accepted' });
+  }
+});
+
+test('les six filtres rejettent les valeurs juste au-delà de leurs bornes', () => {
+  const limits = {
+    sal_t: [-30.1, 70.1],
+    s1_t: [-30.1, 70.1],
+    s2_t: [-30.1, 70.1],
+    sal_h: [-0.1, 100.1],
+    s1_h: [-0.1, 100.1],
+    s2_h: [-0.1, 100.1]
+  };
+
+  for (const [key, [belowMin, aboveMax]] of Object.entries(limits)) {
+    const filters = createLiveMeasurementFilters();
+    assert.deepEqual(filters.filter(key, belowMin), { value: null, status: 'invalid' });
+    assert.deepEqual(filters.filter(key, aboveMax), { value: null, status: 'invalid' });
+  }
+});
