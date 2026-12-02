@@ -1,9 +1,16 @@
 import { isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 
+/** @typedef {{sal_t?:number|null,sal_h?:number|null,sal_t_raw?:number|null,sal_h_raw?:number|null,s1_t?:number|null,s1_h?:number|null,s1_t_raw?:number|null,s1_h_raw?:number|null,s2_t?:number|null,s2_h?:number|null,s2_t_raw?:number|null,s2_h_raw?:number|null,vit?:number|null,boost?:boolean|null,hol?:boolean|null,renewal?:number|null,airChangesPerHour?:number|null,airflowM3h?:number|null,fixedAirflow?:boolean|null}} LiveSensorValues */
+/** @typedef {{salon?:number,probes?:number,state?:number}} LiveSensorTimestamps */
+
 export const LIVE_SENSOR_CAPTURE_INTERVAL_MS = 5 * 60 * 1000;
 export const LIVE_SENSOR_MAX_AGE_MS = 35 * 1000;
 
-/** Retourne les mesures requises encore fraîches au moment de la capture. */
+/**
+ * Retourne les mesures requises encore fraîches au moment de la capture.
+ * @param {{now?:number,cur?:LiveSensorValues,lastSeen?:LiveSensorTimestamps,maxAgeMs?:number}} [options] État courant et horodatages des notifications.
+ * @returns {{ready:boolean,reasons:string[]}} État de disponibilité et causes de blocage.
+ */
 export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
   const reasons = [];
   const fresh = timestamp => Number.isFinite(timestamp) && timestamp <= now && now - timestamp <= maxAgeMs;
@@ -16,7 +23,11 @@ export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, last
   return { ready: reasons.length === 0, reasons };
 }
 
-/** Construit un échantillon brut et traçable à partir des dernières notifications BLE. */
+/**
+ * Construit un échantillon brut et traçable à partir des dernières notifications BLE.
+ * @param {{now?:number,sessionId?:string,cur?:LiveSensorValues,lastSeen?:LiveSensorTimestamps,maxAgeMs?:number}} [options] Mesures et provenance.
+ * @returns {object|null} Échantillon exploitable ou null si une mesure requise est absente/invalide.
+ */
 export function createLiveSensorSample({ now = Date.now(), sessionId, cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
   if (typeof sessionId !== 'string' || !sessionId.trim()) return null;
   const readiness = getLiveSensorCaptureReadiness({ now, cur, lastSeen, maxAgeMs });
