@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildVmiAnalysisContext } from '../js/modules/analysis-context.js';
+import { buildHygrometricPanelContext } from '../js/modules/hygrometric-analysis.js';
 import { buildVmiAssistantSummary } from '../js/modules/assistant-summary.js';
 import * as analysis from '../js/modules/analysis.js';
 import { summarizeDataQuality } from '../js/modules/data-quality.js';
@@ -62,5 +63,31 @@ test('le contexte n’altère pas les données historiques fournies', () => {
   const rows = makeHistory();
   const before = structuredClone(rows);
   buildVmiAnalysisContext(rows);
+  assert.deepEqual(rows, before);
+});
+
+test('le contexte hygrométrique mutualise la préparation sans changer les règles de chaque analyse', () => {
+  const t0 = new Date(2026, 10, 10, 8, 0, 0).getTime();
+  const rows = [
+    { t: t0, st: 20, sh: 55, te: 10, he: 40 },
+    { t: t0, st: 20, sh: 70, te: 10, he: 40 },
+    { t: t0 + HOUR, st: 20, sh: 60, te: 10, he: 40 },
+    { t: t0 + HOUR, st: 20, sh: 150, te: 10, he: 40 },
+    { t: t0 + 2 * HOUR, st: 20, sh: 80 },
+    { t: t0 + 3 * HOUR, st: 20, sh: 20, te: 10, he: 40 },
+    { t: t0 + 4 * HOUR, st: 20, sh: 50, t1: 20, h1: 50, te: 20, he: 50 }
+  ];
+  const before = structuredClone(rows);
+  const context = buildHygrometricPanelContext(rows);
+  const diagnosis = analysis.buildHygrometricDiagnosis(rows);
+
+  assert.deepEqual(context.hygrometricPeriods, analysis.analyzeHygrometricPeriods(rows, { threshold: 1, maxGapHours: 2 }));
+  assert.deepEqual(context.dailyTrends, analysis.summarizeDailyTrends(rows));
+  assert.deepEqual(context.hourlyPatterns, analysis.analyzeHourlyPatterns(rows, 3));
+  assert.deepEqual(context.rapidChanges, analysis.detectRapidChanges(rows));
+  assert.equal(context.hygrometricPeriods.sampleCount, 3);
+  assert.equal(context.hourlyPatterns.buckets.reduce((sum, bucket) => sum + bucket.sampleCount, 0), 3);
+  assert.equal(context.dailyTrends.days.reduce((sum, day) => sum + day.sampleCount, 0), 4);
+  assert.equal(diagnosis.inputQuality.conflictingTimestampCount, 1);
   assert.deepEqual(rows, before);
 });
