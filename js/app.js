@@ -805,6 +805,9 @@ $('historySourceFilter').onchange=()=>{
  if(value==='all'||value==='imports'||value==='history'||value==='live'||value==='telemetry')historySourceFilter=value;
  render();
 };
+$('historyCharts').addEventListener('toggle',event=>{
+ if((/** @type {HTMLDetailsElement} */ (event.currentTarget)).open)render();
+});
 Array.from(document.getElementsByTagName('button'))
  .filter(button=>button.hasAttribute('data-analysis-period'))
  .forEach(button=>button.onclick=()=>{
