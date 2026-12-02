@@ -84,3 +84,41 @@ test('validTemp applique les bornes prévues', () => {
   assert.equal(validTemp(80), false);
   assert.equal(validTemp(NaN), false);
 });
+
+
+test('absoluteHumidity accepte les bornes RH 0 et 100 % et refuse juste au-delà', () => {
+  assert.equal(absoluteHumidity(20, 0), 0);
+  assert.ok(Number.isFinite(absoluteHumidity(20, 100)));
+  assert.equal(absoluteHumidity(20, -0.1), null);
+  assert.equal(absoluteHumidity(20, 100.1), null);
+});
+
+test('absoluteHumidity applique les bornes strictes de température de Magnus', () => {
+  assert.equal(absoluteHumidity(-80, 50), null);
+  assert.equal(absoluteHumidity(80, 50), null);
+  assert.ok(Number.isFinite(absoluteHumidity(-79.9, 50)));
+  assert.ok(Number.isFinite(absoluteHumidity(79.9, 50)));
+});
+
+test('dewPoint accepte 100 % RH, refuse 0 % et les valeurs juste hors domaine', () => {
+  assert.ok(Math.abs(dewPoint(20, 100) - 20) < 1e-10);
+  assert.equal(dewPoint(20, 0), null);
+  assert.equal(dewPoint(20, -0.1), null);
+  assert.equal(dewPoint(20, 100.1), null);
+});
+
+test('dewPoint applique les bornes strictes de température de Magnus', () => {
+  assert.equal(dewPoint(-80, 50), null);
+  assert.equal(dewPoint(80, 50), null);
+  assert.ok(Number.isFinite(dewPoint(-79.9, 50)));
+  assert.ok(Number.isFinite(dewPoint(79.9, 50)));
+});
+
+test('validTemp applique les bornes strictes et les valeurs immédiatement voisines', () => {
+  assert.equal(validTemp(-40.001), false);
+  assert.equal(validTemp(-40), false);
+  assert.equal(validTemp(-39.999), true);
+  assert.equal(validTemp(79.999), true);
+  assert.equal(validTemp(80), false);
+  assert.equal(validTemp(80.001), false);
+});
