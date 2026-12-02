@@ -276,6 +276,33 @@ export interface AssistantViewModel {
 /** Alias conservé pour compatibilité avec les appels existants. */
 export type AssistantSummary = AssistantViewModel;
 
+/** Contrat de synthèse décisionnelle de l'accueil ; les statuts sont dérivés des règles existantes. */
+export interface DashboardDecisionSummary {
+  status:'insufficient-data'|'to-monitor'|'normal';
+  statusLabel:string;
+  statusExplanation:string;
+  probableAnomalySupported:false;
+  history:{recordCount:number;firstAt:number|null;latestAt:number|null;ageMs:number|null;lastSyncAt:number|null;source:string};
+  analysisPeriod:{firstAt:number|null;latestAt:number|null;recordCount:number};
+  coverage:{level:string;acceptedSampleCount:number;inputSampleCount:number;acceptedSampleShare:number|null;
+    observedCoveragePercent:number|null;hygrometricRecordCoveragePercent:number|null};
+  confidence:string;
+  indicators:{
+    indoorHumidity:{relativeHumidity:number|null;absoluteHumidity:number|null;unitRelative:'%';unitAbsolute:'g/m³';
+      period:string|null;sampleCount:number;method:string};
+    indoorEvolution:{relativeHumidityChange:number|null;absoluteHumidityChange:number|null;
+      unitRelative:string;unitAbsolute:'g/m³';from:string|null;to:string|null;method:string};
+    incomingAirEffect:{deltaAbsoluteHumidity:number|null;unit:'g/m³';convention:'intérieur - air entrant';
+      interpretation:'unavailable'|'incoming-drier'|'incoming-more-humid'|'similar';
+      sampleCount:number;observedDurationMs:number};
+  };
+  observedVmi:{connection:'connected'|'disconnected'|'unknown';source:'bluetooth-live';lastStateAt:number|null;
+    displayedSpeed:number|null;boostValue:number|boolean|null;vacationValue:number|boolean|null};
+  recommendations:Array<{priority:string;title:string;text:string;reason:string}>;
+  limits:string[];
+  automaticCommandsEnabled:false;
+}
+
 export interface FanEnergyEstimateResult {
   status:string;sampleCount:number;firstAt:number|null;lastAt:number|null;observedHours:number;
   coveredHours:number;coveragePercent:number;acceptedIntervalCount:number;longGapCount:number;
