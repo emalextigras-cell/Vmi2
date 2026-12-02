@@ -46,6 +46,12 @@
   <div class="metric"><b id="dew">–</b><span>Salon · point de rosée °C</span></div>
  </div>
  <div class="status" id="sampleAge">En attente des mesures.</div>
+ <div class="row live-capture-controls">
+  <button type="button" id="startLiveCapture" class="outline" disabled>Démarrer la capture (5 min)</button>
+  <button type="button" id="stopLiveCapture" class="outline" disabled>Arrêter la capture</button>
+  <button type="button" id="exportLiveCapture" class="outline" disabled>Exporter les captures CSV</button>
+ </div>
+ <p class="note" id="liveCaptureStatus" role="status" aria-live="polite">Capture inactive. Démarre-la manuellement pendant une connexion Bluetooth pour enregistrer un relevé toutes les 5 minutes.</p>
 </details>
 
 <details class="card compact" open><summary>État de la VMI et commandes manuelles</summary>
@@ -263,6 +269,7 @@
 
   <div class="row"><button class="outline" id="expHist">Exporter l’historique (CSV)</button><button class="outline" id="expBackup">Sauvegarde complète (JSON)</button></div>
   <div class="row"><label for="includeSourceArchives"><input type="checkbox" id="includeSourceArchives"> Inclure les fichiers sources originaux (CSV/XLS/XLSX)</label></div>
+  <div class="row"><label for="includeLiveSamples"><input type="checkbox" id="includeLiveSamples"> Inclure les captures Bluetooth (5 min)</label></div>
   <p id="backupSourceEstimate" class="note">Sauvegarde standard : format v1, sans les fichiers sources originaux.</p>
   <div class="row"><label for="restoreFile">Restaurer une sauvegarde (.json) :</label><input type="file" id="restoreFile" accept=".json,application/json"></div>
   <div id="backupInfo" class="note"></div>
