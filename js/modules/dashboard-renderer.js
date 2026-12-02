@@ -36,7 +36,7 @@ const stateLabel = value => value === true || value === 1 ? 'Actif'
     : 'Non disponible';
 
 /**
- * @param {Object} summary Modèle retourné par buildDashboardDecisionSummary.
+ * @param {import('../types/vmi-types.js').DashboardDecisionSummary} summary Modèle retourné par buildDashboardDecisionSummary.
  * @param {{documentRef?:Document}} [options]
  */
 export function renderDashboardDecisionSummary(summary, { documentRef = globalThis.document } = {}) {
