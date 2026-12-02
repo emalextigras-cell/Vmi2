@@ -62,7 +62,9 @@ export function normalizeLiveSensorSamples(records) {
         !Number.isFinite(record.sh) || !isPlausibleHumidity(record.sh) ||
         !Number.isFinite(record.te) || !isPlausibleTemperature(record.te) ||
         !Number.isFinite(record.he) || !isPlausibleHumidity(record.he) ||
+        !Number.isFinite(new Date(record.t).getTime()) ||
         !record.sourceTimestamps || typeof record.sourceTimestamps !== 'object' ||
+        ![record.sourceTimestamps.salon,record.sourceTimestamps.probes,record.sourceTimestamps.state].every(value=>Number.isFinite(value)&&value<=record.t) ||
         !record.quality || typeof record.quality !== 'object') continue;
     const key = record.sessionId + ':' + record.t;
     byKey.set(key, {
