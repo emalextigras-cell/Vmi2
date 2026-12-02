@@ -238,3 +238,19 @@ test('la plage de température admissible suit la référence Purevent jusqu’�
   assert.equal(isPlausibleTemperature(70), true);
   assert.equal(isPlausibleTemperature(70.1), false);
 });
+
+
+test('les bornes de plausibilité des températures et humidités sont inclusives', () => {
+  for (const value of [-30, 70]) {
+    assert.equal(isPlausibleTemperature(value), true);
+  }
+  for (const value of [-30.1, 70.1]) {
+    assert.equal(isPlausibleTemperature(value), false);
+  }
+  for (const value of [0, 100]) {
+    assert.equal(isPlausibleHumidity(value), true);
+  }
+  for (const value of [-0.1, 100.1]) {
+    assert.equal(isPlausibleHumidity(value), false);
+  }
+});
