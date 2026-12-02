@@ -2,7 +2,7 @@
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
 import { deduplicateByRelevantValues } from './history.js';
-import { localDateKey } from './date-utils.js';
+import { localDaySegments } from './date-utils.js';
 
 /**
  * Estimation indicative de l'énergie électrique du ventilateur PUREVENT.
@@ -181,22 +181,12 @@ export function summarizeFanEnergyByManualMode(history, options = {}) {
         group.climate[key].hours += hours;
       }
     }
-    let segmentStart = a.t;
-    while (segmentStart < b.t) {
-      const segmentDate = new Date(segmentStart);
-      const dayStart = new Date(segmentDate);
-      dayStart.setHours(0, 0, 0, 0);
-      const nextDay = new Date(dayStart);
-      nextDay.setDate(nextDay.getDate() + 1);
-      const segmentEnd = Math.min(b.t, nextDay.getTime());
-      if (!(segmentEnd > segmentStart)) break;
-      const segmentHours = (segmentEnd - segmentStart) / 3600000;
-      const dayKey = localDateKey(segmentStart);
-      const daily = group.daily.get(dayKey) || { wh: 0, hours: 0 };
+    for (const segment of localDaySegments(a.t,b.t)) {
+      const segmentHours = segment.durationMs / 3600000;
+      const daily = group.daily.get(segment.dateKey) || { wh: 0, hours: 0 };
       daily.wh += wh * (segmentHours / hours);
       daily.hours += segmentHours;
-      group.daily.set(dayKey, daily);
-      segmentStart = segmentEnd;
+      group.daily.set(segment.dateKey, daily);
     }
   }
   const results = groups.map(group => {
