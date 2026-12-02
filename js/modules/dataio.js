@@ -301,7 +301,7 @@ export function partitionConflictingImportRecords(records, conflictingTimestamps
 
 /** Sépare les relevés déjà admissibles par date de ceux bloqués par conflit source.
  * @param {Partial<VmiRecord>[]} eligibleRecords Relevés ayant passé le contrôle des dates.
- * @param {Iterable<Partial<VmiRecord>>|Set<Partial<VmiRecord>>} conflictingRecords Références des relevés conflictuels.
+ * @param {Partial<VmiRecord>[]|Set<Partial<VmiRecord>>} conflictingRecords Références des relevés conflictuels.
  * @returns {{importableRecords:Partial<VmiRecord>[],conflictingEligibleRecords:Partial<VmiRecord>[]}}
  */
 export function partitionEligibleImportRecords(eligibleRecords, conflictingRecords = []) {
