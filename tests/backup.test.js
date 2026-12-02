@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBackupSnapshot, mergeBackupData } from '../js/modules/backup.js';
+import { createBackupSnapshot, createBackupSnapshotV2, mergeBackupData } from '../js/modules/backup.js';
+import { getSourceArchive, saveSourceArchive, verifySourceArchive } from '../js/modules/source-archive.js';
 
 const MIN_VALID = new Date(2025, 0, 1).getTime();
 
@@ -253,4 +254,65 @@ test('une ancienne sauvegarde sans télémétrie préserve les transitions local
     backup:{app:'vmi-purevent',hist:[]},currentStateTelemetry,minValid:MIN_VALID
   });
   assert.deepEqual(result.stateTelemetry,currentStateTelemetry);
+});
+
+test('createBackupSnapshotV2 inclut les sources originales vérifiées sans changer le format v1', async () => {
+  const values = new Map();
+  const store = {
+    async get(key) { return values.get(key); },
+    async setMany(entries) { for (const [key, value] of entries) values.set(key, value); }
+  };
+  const file = new Blob(['Date;Mode;Debit\n02/12/2026;1;125'], { type:'text/csv' });
+  Object.defineProperties(file, {
+    name: { value:'export-vmi.csv' },
+    lastModified: { value:1796198400000 }
+  });
+  const saved = await saveSourceArchive(file, store, { importedAt:'2026-12-02T08:00:00.000Z' });
+  const archive = await getSourceArchive(store, saved.id);
+  const snapshot = await createBackupSnapshotV2({
+    hist:[{t:MIN_VALID,sh:50}],
+    live:[],
+    meta:{},
+    sourceArchives:[archive],
+    exportedAt:'2026-12-02T09:00:00.000Z'
+  });
+  const parsed = JSON.parse(JSON.stringify(snapshot));
+
+  assert.equal(snapshot.version, 2);
+  assert.equal(snapshot.sourceArchives.length, 1);
+  assert.equal(snapshot.sourceArchives[0].sha256, saved.id);
+  assert.equal(typeof snapshot.sourceArchives[0].contentBase64, 'string');
+  assert.equal(parsed.sourceArchives[0].contentBase64, snapshot.sourceArchives[0].contentBase64);
+  assert.equal((await verifySourceArchive(archive)).valid, true);
+  assert.equal(createBackupSnapshot({hist:[],live:[],meta:{}}).version, 1);
+});
+
+test('createBackupSnapshotV2 refuse une archive source corrompue', async () => {
+  const values = new Map();
+  const store = {
+    async get(key) { return values.get(key); },
+    async setMany(entries) { for (const [key, value] of entries) values.set(key, value); }
+  };
+  const file = new Blob(['original'], { type:'text/csv' });
+  Object.defineProperties(file, { name:{value:'source.csv'}, lastModified:{value:1} });
+  const saved = await saveSourceArchive(file, store);
+  const archive = await getSourceArchive(store, saved.id);
+  const corrupt = { ...archive, blob:new Blob(['modifie!']) };
+
+  await assert.rejects(
+    createBackupSnapshotV2({hist:[],live:[],meta:{},sourceArchives:[corrupt]}),
+    /invalide|corrompue/
+  );
+});
+
+test('mergeBackupData accepte v2 pour les données normalisées et refuse les versions inconnues', () => {
+  const result = mergeBackupData({
+    backup:{app:'vmi-purevent',version:2,hist:[{t:MIN_VALID,sh:52}],sourceArchives:[]},
+    minValid:MIN_VALID
+  });
+  assert.equal(result.hist.length, 1);
+  assert.throws(
+    () => mergeBackupData({backup:{app:'vmi-purevent',version:3,hist:[]},minValid:MIN_VALID}),
+    /Version de sauvegarde/
+  );
 });
