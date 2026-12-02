@@ -16,6 +16,7 @@ test('APP_SHELL contient les points d’entrée et ressources nécessaires sans 
   assert.ok(cachedFiles.includes('./js/app.js'), 'Le point d’entrée doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/dashboard-summary.js'), 'Le modèle de l’accueil doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/dashboard-renderer.js'), 'Le rendu de l’accueil doit être précaché');
+  assert.ok(cachedFiles.includes('./js/modules/analysis-selection.js'), 'Le sélecteur de période des analyses doit être précaché');
   assert.ok(cachedFiles.includes('./vendor/xlsx.full.min.js'), 'La bibliothèque Excel locale doit être disponible hors ligne');
   assert.ok(!declaration.includes('./tests/'), 'Les pages de test ne doivent pas être dans le cache de production');
 
@@ -32,7 +33,7 @@ test('SheetJS est chargé depuis le bundle local avec une empreinte SRI', async 
   const integrity = createHash('sha384').update(bundle).digest('base64');
   assert.ok(app.includes(`url:'./vendor/xlsx.full.min.js',integrity:'sha384-${integrity}'`));
   assert.match(bundle, /^\/\*! xlsx\.js \(C\) 2013-present SheetJS/);
-  assert.match(core, /APP_VERSION = '17'/);
+  assert.match(core, /APP_VERSION = '18'/);
 });
 
 
@@ -65,24 +66,26 @@ test('la navigation principale expose les six rubriques UX sans déplacer le blo
   const dataSection = html.indexOf('id="donnees"');
   assert.ok(liveMeasurements > -1 && dataSection > liveMeasurements, 'Le bloc de mesures existant reste avant les nouvelles rubriques');
   assert.match(html, /id="energyEstimateCard"/);
-  assert.match(html, /<summary>Aide hygrométrique<\/summary>/);
-  assert.match(html, /<summary>Aide thermique et saisonnière<\/summary>/);
+  for (const id of ['analysis-hygrometry','analysis-temporal','analysis-speeds','analysis-energy','analysis-quality']) {
+    assert.match(html, new RegExp('id="' + id + '"'), 'Section d’analyse conservée : ' + id);
+  }
+  assert.match(html, /data-analysis-period="7d" aria-pressed="true"/);
   for (const id of ['fanEnergyEstimate','fanEnergyByMode','dailyEnergyClimateContext','weeklyDiagnostic','targetRH','minSamples','seasonalAdvice','speedAnalysis','energyReadiness']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'Identifiant fonctionnel conservé : ' + id);
   }
 });
 
 
-test('les informations énergétiques sont regroupées dans Données', async () => {
+test('les estimations énergétiques sont regroupées dans Analyses et Données mène aux opérations de sauvegarde', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const analysesStart = html.indexOf('id="analyses"');
   const dataStart = html.indexOf('id="donnees"');
-  const dataEnd = html.indexOf('id="historique"');
-  const settingsStart = html.indexOf('id="reglageAides"');
-  const settingsEnd = html.indexOf('id="donnees"');
-  assert.ok(dataStart > -1 && dataEnd > dataStart);
-  const dataMarkup = html.slice(dataStart, dataEnd);
-  const settingsMarkup = html.slice(settingsStart, settingsEnd);
-  assert.match(dataMarkup, /id="energyEstimateCard"/);
-  assert.match(dataMarkup, /id="energyReadiness"/);
-  assert.doesNotMatch(settingsMarkup, /id="energyReadiness"/);
+  const historyStart = html.indexOf('id="historique"');
+  assert.ok(analysesStart > -1 && dataStart > analysesStart && historyStart > dataStart);
+  const analysesMarkup = html.slice(analysesStart, dataStart);
+  const dataMarkup = html.slice(dataStart, historyStart);
+  assert.match(analysesMarkup, /id="energyEstimateCard"/);
+  assert.match(analysesMarkup, /id="energyReadiness"/);
+  assert.doesNotMatch(dataMarkup, /id="energyEstimateCard"/);
+  assert.match(dataMarkup, /href="#advancedTools"/);
 });

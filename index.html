@@ -17,7 +17,7 @@
   <h1>VMI Purevent</h1>
   <p class="sub">Comprendre simplement le fonctionnement de ta VMI</p>
  </div>
- <div class="row"><span class="pill" id="ver">v17</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
+ <div class="row"><span class="pill" id="ver">v18</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
 
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
@@ -170,91 +170,95 @@
 
 
 
-<section class="card" id="analyses">
- <h2>Analyses et diagnostic</h2>
- <section class="assistant-card" id="assistantVmi" aria-labelledby="assistantTitle">
-  <div class="assistant-heading"><div><h3 id="assistantTitle">Assistant intelligent VMI</h3><p class="note">Synthèse pédagogique de l’historique et des calculs de l’application. Analyse locale, sans envoi de données.</p></div><span class="pill">Conseils expliqués</span></div>
+<section class="card" id="analyses" aria-labelledby="analysesTitle">
+ <h2 id="analysesTitle">Analyses</h2>
+ <div class="analysis-period-controls">
+  <div class="row" role="group" aria-label="Période des analyses">
+   <button type="button" class="outline" data-analysis-period="24h" aria-pressed="false">24 h</button>
+   <button type="button" class="outline" data-analysis-period="7d" aria-pressed="true">7 jours</button>
+   <button type="button" class="outline" data-analysis-period="30d" aria-pressed="false">30 jours</button>
+   <button type="button" class="outline" data-analysis-period="season" aria-pressed="false">Saisons</button>
+  </div>
+  <div class="row analysis-custom-range">
+   <label for="analysisCustomStart">Du</label><input type="date" id="analysisCustomStart">
+   <label for="analysisCustomEnd">au</label><input type="date" id="analysisCustomEnd">
+   <button type="button" class="outline" id="applyAnalysisCustomPeriod">Appliquer</button>
+  </div>
+  <p id="analysisPeriodStatus" class="note" role="status" aria-live="polite">Analyse initiale sur les 7 derniers jours disponibles.</p>
+  <p class="note">« Saisons » utilise tout l’historique admissible pour comparer les saisons effectivement présentes. La période de l’Historique reste indépendante.</p>
+ </div>
+  <section class="assistant-card" id="assistantVmi" aria-labelledby="assistantTitle">
+  <div class="assistant-heading"><div><h3 id="assistantTitle">Assistant intelligent VMI · synthèse générale</h3><p class="note">Synthèse pédagogique de l’historique et des calculs de l’application. Analyse locale, sans envoi de données.</p></div><span class="pill">Conseils expliqués</span></div>
   <div id="assistantStatus" class="advice">Préparation de la synthèse…</div>
   <p id="assistantOverview">L’assistant rassemble les résultats dès que l’historique est chargé.</p>
-  <h4>Ce que je te conseille</h4>
+  <h4>Conseils issus des analyses</h4>
   <div id="assistantRecommendations" class="diagnosis-list"></div>
-  <details class="assistant-details">
-   <summary>Comprendre tous les résultats et calculs</summary>
-   <div id="assistantSections"></div>
-  </details>
-  <details class="assistant-details">
-   <summary>Limites et précautions de l’assistant</summary>
-   <ul id="assistantLimits"></ul>
+  <details class="assistant-details"><summary>Comprendre tous les résultats et calculs</summary><div id="assistantSections"></div></details>
+  <details class="assistant-details"><summary>Limites et précautions de l’assistant</summary><ul id="assistantLimits"></ul></details>
+ </section>
+ <nav class="analysis-subnav" aria-label="Sections d’analyse">
+  <a href="#analysis-hygrometry">Hygrométrie</a><a href="#analysis-temporal">Temporalité</a><a href="#analysis-speeds">Vitesses</a><a href="#analysis-energy">Énergie</a><a href="#analysis-quality">Qualité et données</a>
+ </nav>
+ <section class="analysis-subsection" id="analysis-hygrometry" aria-labelledby="analysisHygrometryTitle">
+  <h3 id="analysisHygrometryTitle">1. Hygrométrie</h3>
+  <div class="grid cols3">
+   <div class="metric"><b id="deltaHA">–</b><span>Écart absolu salon − air entrant · g/m³</span></div>
+   <div class="metric"><b id="deltaT">–</b><span>Écart température salon − air entrant · °C</span></div>
+   <div class="metric"><b id="dewExt">–</b><span>Point de rosée air entrant · °C</span></div>
+  </div>
+  <div id="hygroAdvice" class="advice">Les indicateurs apparaîtront lorsque les mesures seront disponibles.</div>
+  <details class="analysis-details"><summary>Durées hygrométriques et méthode</summary>
+   <div id="hygroPeriods" class="advice">Les durées seront calculées à partir de l’historique disponible.</div>
+   <p class="note">Les durées sont estimées par interpolation linéaire entre deux relevés successifs, avec découpage au franchissement des seuils. Les intervalles de plus de 2 h sont exclus. Ce n’est pas une mesure continue.</p>
   </details>
  </section>
- <div class="grid cols3">
-  <div class="metric"><b id="deltaHA">–</b><span>Écart absolu salon − air entrant g/m³</span></div>
-  <div class="metric"><b id="deltaT">–</b><span>Écart température salon − air entrant °C</span></div>
-  <div class="metric"><b id="dewExt">–</b><span>Point de rosée air entrant °C</span></div>
- </div>
- <div id="hygroAdvice" class="advice">Les indicateurs apparaîtront lorsque les mesures seront disponibles.</div>
- <details class="analysis-details"><summary>Voir les tendances et les détails de l’analyse</summary>
- <div id="hygroPeriods" class="advice">Les durées seront calculées à partir de l’historique disponible.</div>
- <p class="note">Les durées sont estimées par interpolation linéaire entre deux relevés successifs, avec découpage au franchissement des seuils. Les intervalles de plus de 2 h sont exclus. Ce n’est pas une mesure continue.</p>
- <h3>Tendances jour après jour</h3>
- <div id="dailyTrends" class="advice">Les tendances journalières apparaîtront avec l’historique.</div>
- <h3>Variations selon l’heure</h3>
- <div id="hourlyPatterns" class="advice">Les profils horaires apparaîtront avec suffisamment de relevés.</div>
- <h3>Variations rapides à examiner</h3>
- <div id="rapidChanges" class="advice">Les variations inhabituelles seront signalées ici, sans conclure automatiquement à une panne.</div>
- <p class="note">Les médianes journalières et horaires décrivent les mesures disponibles. Les variations rapides sont des signaux à vérifier : elles peuvent aussi provenir d’une activité domestique, d’une ouverture de fenêtre ou d’un changement de conditions extérieures.</p>
- <p class="note">L'humidité absolue permet de comparer la quantité de vapeur d'eau contenue dans l'air indépendamment de sa température. Un écart positif salon − air entrant signifie que l'air entrant est plus sec en valeur absolue. Cela ne prouve pas à lui seul que le logement est correctement ventilé.</p>
- </details>
-</section>
-
-<details class="card compact settings-menu" id="reglageAides">
- <summary>Aides au réglage</summary>
- <p class="note">Ces aides interprètent les données disponibles. Elles ne modifient aucun paramètre de la VMI automatiquement.</p>
- <details class="settings-group">
-  <summary>Comparaison des vitesses et fonctionnement</summary>
-  <div id="recommendation" class="advice">Connecte la VMI ou importe un historique pour obtenir une première analyse.</div>
-  <h3>Comparaison observée selon la vitesse</h3>
-  <div id="speedAnalysis" class="status">Pas encore assez de données.</div>
-  
- </details>
- <details class="settings-group">
-  <summary>Aide hygrométrique</summary>
-  <p class="note">L’objectif d’humidité sert de repère pour la comparaison descriptive ; il ne constitue pas une consigne automatique envoyée à la VMI.</p>
-  <div class="row">
-   <label for="targetRH">Objectif d'humidité relative :</label>
-   <select id="targetRH"><option value="45">45 %</option><option value="50" selected>50 %</option><option value="55">55 %</option><option value="60">60 %</option></select>
-   <label for="minSamples">Minimum de relevés par vitesse :</label>
-   <select id="minSamples"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="30">30</option></select>
+ <section class="analysis-subsection" id="analysis-temporal" aria-labelledby="analysisTemporalTitle">
+  <h3 id="analysisTemporalTitle">2. Temporalité</h3>
+  <h4>Évolution journalière</h4><div id="dailyTrends" class="advice">Les tendances journalières apparaîtront avec l’historique.</div>
+  <h4>Profil par tranches de 6 h</h4><p class="note">Le moteur actuel regroupe les relevés en quatre tranches de six heures ; les effectifs et les valeurs manquantes restent visibles.</p><div id="hourlyPatterns" class="advice">Les profils horaires apparaîtront avec suffisamment de relevés.</div>
+  <h4>Variations rapides à examiner</h4><div id="rapidChanges" class="advice">Les variations inhabituelles seront signalées ici, sans conclure automatiquement à une panne.</div>
+  <p class="note">Les médianes journalières et horaires décrivent les mesures disponibles. Les variations rapides sont des signaux à vérifier : elles peuvent aussi provenir d’une activité domestique, d’une ouverture de fenêtre ou d’un changement de conditions extérieures.</p>
+  <h4>Contexte saisonnier</h4><p class="note">Le calcul saisonnier existant distingue hiver, été et intersaison ; le printemps et l’automne ne sont pas encore séparés.</p><div id="seasonalAdvice" class="advice">Les conseils apparaîtront après import d’un historique contenant les températures intérieure et extérieure.</div>
+ </section>
+ <section class="analysis-subsection" id="analysis-speeds" aria-labelledby="analysisSpeedsTitle">
+  <h3 id="analysisSpeedsTitle">3. Comparaison des vitesses</h3>
+  <p class="note">Les modes manuels 1, 2 et 3 sont comparés séparément du boost. Les résultats décrivent les périodes observées ; ils ne désignent pas une vitesse optimale et ne prouvent pas de causalité.</p>
+  <div id="recommendation" class="advice">Les conseils apparaîtront avec un historique exploitable.</div>
+  <h4>Comparaison observée selon la vitesse</h4><div id="speedAnalysis" class="status">Pas encore assez de données.</div>
+  <details class="settings-group" id="reglageAides">
+   <summary>Paramètres de comparaison</summary>
+   <p class="note">L’objectif d’humidité sert de repère descriptif ; il ne constitue pas une consigne envoyée à la VMI.</p>
+   <div class="row">
+    <label for="targetRH">Objectif d'humidité relative :</label>
+    <select id="targetRH"><option value="45">45 %</option><option value="50" selected>50 %</option><option value="55">55 %</option><option value="60">60 %</option></select>
+    <label for="minSamples">Minimum de relevés par vitesse :</label>
+    <select id="minSamples"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="30">30</option></select>
+   </div>
+  </details>
+ </section>
+ <section class="analysis-subsection" id="analysis-energy" aria-labelledby="analysisEnergyTitle">
+  <h3 id="analysisEnergyTitle">4. Énergie estimée</h3>
+  <p class="note">Estimation du ventilateur PUREVENT à partir du débit exporté en m³/h et des points de puissance de la notice constructeur. Ce n’est pas une mesure électrique directe de la VMI complète.</p>
+  <div class="energy-panel" id="energyEstimateCard">
+   <div id="fanEnergyEstimate" class="advice">Importe ou télécharge un historique VMI+ pour calculer une première estimation.</div>
+   <h4>Estimation selon les vitesses manuelles</h4><div id="fanEnergyByMode" class="status">La comparaison apparaîtra si le CSV contient le champ Mode manuel.</div>
+   <h4>Contexte journalier : énergie estimée et hygrométrie</h4><div id="dailyEnergyClimateContext" class="advice">Le rapprochement apparaîtra lorsque plusieurs journées auront une couverture suffisante en débit et en mesures hygrométriques.</div>
+   <h4>Bilan hygrométrique hebdomadaire</h4><div id="weeklyDiagnostic" class="advice">Le bilan comparera deux fenêtres de sept jours lorsque chacune contiendra suffisamment de journées avec des mesures intérieures et entrantes valides.</div>
+   <details><summary>Champs énergétiques et données brutes disponibles</summary><div id="energyReadiness" class="status">Inventaire des champs bruts de fonctionnement exportés par VMI+.</div></details>
   </div>
- </details>
- <details class="settings-group">
-  <summary>Aide thermique et saisonnière</summary>
-  <h3>Conseils saisonniers et surventilation</h3>
-  <div id="seasonalAdvice" class="advice">Les conseils apparaîtront après import d’un historique contenant les températures intérieure et extérieure.</div>
- </details>
-</details>
-
+ </section>
+ <section class="analysis-subsection" id="analysis-quality" aria-labelledby="analysisQualityTitle">
+  <h3 id="analysisQualityTitle">5. Qualité et données</h3>
+  <div id="dataQuality" class="advice">Le contrôle qualité apparaîtra lorsque les données seront chargées.</div>
+  <p class="note">Les graphiques, les fichiers sources archivés et les détails de provenance restent consultables dans Historique et Données. Les relevés rejetés ne sont pas supprimés de leur archive source.</p>
+ </section>
+</section>
 
 <section class="card data-section" id="donnees" aria-labelledby="dataSectionTitle">
- <div class="section-heading"><div><h2 id="dataSectionTitle">Données énergétiques</h2><p class="note">Les estimations électriques sont séparées du diagnostic hygrométrique pour garder les analyses climatiques lisibles.</p></div><span class="pill">Estimation</span></div>
- <details class="settings-group energy-details">
-  <summary>Consommation électrique estimée</summary>
-     <div class="energy-panel" id="energyEstimateCard">
-    <h3>Consommation électrique estimée</h3>
-    <p class="note">Estimation du ventilateur PUREVENT à partir du débit exporté en m³/h et des points de puissance de la notice constructeur. Ce n’est pas une mesure électrique directe.</p>
-    <div id="fanEnergyEstimate" class="advice">Importe ou télécharge un historique VMI+ pour calculer une première estimation.</div>
-    <h4>Estimation selon les vitesses manuelles</h4>
-    <div id="fanEnergyByMode" class="status">La comparaison apparaîtra si le CSV contient le champ Mode manuel.</div>
-    <h4>Contexte journalier : énergie estimée et hygrométrie</h4>
-    <div id="dailyEnergyClimateContext" class="advice">Le rapprochement apparaîtra lorsque plusieurs journées auront une couverture suffisante en débit et en mesures hygrométriques.</div>
-    <h4>Bilan hygrométrique hebdomadaire</h4>
-    <div id="weeklyDiagnostic" class="advice">Le bilan comparera deux fenêtres de sept jours lorsque chacune contiendra suffisamment de journées avec des mesures intérieures et entrantes valides.</div>
-  <h4>Champs énergétiques et données brutes disponibles</h4>
-  <div id="energyReadiness" class="status">Inventaire des champs bruts de fonctionnement exportés par VMI+.</div>
-   </div>
- </details>
-</section>
-<section class="card" id="historique">
+ <h2 id="dataSectionTitle">Données</h2>
+ <p class="note">Les opérations d’import, d’export et de sauvegarde sont regroupées ici. Les graphiques et la chronologie restent dans Historique ; les estimations énergétiques sont dans Analyses.</p>
+ <div class="row"><a href="#historique">Importer un export VMI+ et consulter l’historique</a><a href="#advancedTools">Sauvegarder, restaurer ou exporter les données</a></div>
+</section><section class="card" id="historique">
  <h2>Historique et graphiques</h2>
  <div class="row">
   <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
@@ -274,7 +278,6 @@
  <button class="outline" id="backupReminderExport">Créer une sauvegarde JSON maintenant</button>
  <div id="fresh" class="advice"></div>
  <div id="importInfo" class="note"></div>
- <div id="dataQuality" class="advice"></div>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
  <h3>Humidité absolue exportée par VMI+ (valeurs brutes, unité différente du calcul g/m³ à confirmer)</h3><div id="chartVmiAbs" class="chart"></div>
  <h3>Humidité absolue calculée (g/m³)</h3><div id="chartHA" class="chart"></div>
@@ -327,7 +330,7 @@
   <pre id="diagOut"></pre>
  </details>
 </details>
-<footer>VMI Purevent · version 14 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
+<footer>VMI Purevent · version 18 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
 </main>
 
 <script type="module" src="js/modules/navigation.js"></script>

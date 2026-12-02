@@ -37,6 +37,7 @@ import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
 import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
+import { selectAnalysisRange } from './modules/analysis-selection.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
@@ -85,6 +86,8 @@ let stateTelemetryRangeDays=30;
 let stateTelemetryWrite=Promise.resolve();
 /** @type {VmiRecord[]} */ let hist=[];
 let selectedDate=null,daysSetting=30;
+/** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
+let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0;
 let download={on:false,rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
@@ -791,6 +794,19 @@ $('clearDay').onclick=()=>{selectedDate=null;$('dayPicker').value='';resetChartV
 $('prev').onclick=()=>{selectedDate=shiftDay(selectedDate,-1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 $('next').onclick=()=>{selectedDate=shiftDay(selectedDate,1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{daysSetting=Number(b.dataset.days);selectedDate=null;$('dayPicker').value='';resetChartViews();render()});
+Array.from(document.getElementsByTagName('button'))
+ .filter(button=>button.hasAttribute('data-analysis-period'))
+ .forEach(button=>button.onclick=()=>{
+  const period=button.dataset.analysisPeriod;
+  if(period==='24h'||period==='7d'||period==='30d'||period==='season')analysisPeriod=period;
+  render();
+ });
+$('applyAnalysisCustomPeriod').onclick=()=>{
+ analysisCustomStart=(/** @type {HTMLInputElement} */ ($('analysisCustomStart'))).value;
+ analysisCustomEnd=(/** @type {HTMLInputElement} */ ($('analysisCustomEnd'))).value;
+ analysisPeriod='custom';
+ render();
+};
 function downloadText(content,name,type,bom=true){
  const blob=new Blob(bom?['\ufeff',content]:[content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1076,13 +1092,18 @@ $('diagCopy').onclick=async()=>{
 /* ---------- Graphiques SVG ---------- */
 /* Le direct reste une vue facultative ; toutes les analyses utilisent l’historique importé/téléchargé. */
 function selectedData(){return selectDataRange(hist,{selectedDate,daysSetting})}
-let historicalSelectionCache={history:null,selectedDate:null,daysSetting:null,data:null};
+let analysisSelectionCache={history:null,period:null,customStart:null,customEnd:null,data:null};
 function selectedHistoricalData(){
- if(historicalSelectionCache.history===hist&&historicalSelectionCache.selectedDate===selectedDate&&historicalSelectionCache.daysSetting===daysSetting){
-  return historicalSelectionCache.data;
+ if(analysisSelectionCache.history===hist&&analysisSelectionCache.period===analysisPeriod&&
+    analysisSelectionCache.customStart===analysisCustomStart&&analysisSelectionCache.customEnd===analysisCustomEnd){
+  return analysisSelectionCache.data;
  }
- const data=selectDataRange(hist,{selectedDate,daysSetting});
- historicalSelectionCache={history:hist,selectedDate,daysSetting,data};
+ const data=selectAnalysisRange(hist,{
+  period:analysisPeriod,
+  customStart:analysisCustomStart,
+  customEnd:analysisCustomEnd
+ });
+ analysisSelectionCache={history:hist,period:analysisPeriod,customStart:analysisCustomStart,customEnd:analysisCustomEnd,data};
  return data;
 }
 
@@ -1363,6 +1384,19 @@ function analyzeSpeeds(data,analysisContext){
 function render(){
  const data=selectedData();
  const analysisData=selectedHistoricalData();
+ const analysisPeriodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
+ Array.from(document.getElementsByTagName('button'))
+  .filter(button=>button.hasAttribute('data-analysis-period'))
+  .forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.analysisPeriod===analysisPeriod)));
+ const analysisTimestamps=analysisData.map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
+ const analysisPeriodStatus=$('analysisPeriodStatus');
+ if(analysisTimestamps.length){
+  analysisPeriodStatus.textContent=analysisPeriodLabels[analysisPeriod]+' · '+fmtLocal(Math.min(...analysisTimestamps))+' → '+fmtLocal(Math.max(...analysisTimestamps))+' · '+analysisData.length+' relevé(s).';
+ }else{
+  analysisPeriodStatus.textContent=analysisPeriod==='custom'
+   ? 'Aucun relevé dans cette plage personnalisée. Vérifie les dates et la disponibilité de l’historique.'
+   : analysisPeriodLabels[analysisPeriod]+' : aucun relevé historique exploitable dans cette période.';
+ }
  const analysisContext=buildVmiAnalysisContext(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)});
   const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
   const dashboardSummary=buildDashboardDecisionSummary({
