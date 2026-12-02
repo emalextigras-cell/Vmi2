@@ -297,7 +297,10 @@ export interface DashboardDecisionSummary {
       sampleCount:number;observedDurationMs:number};
   };
   observedVmi:{connection:'connected'|'disconnected'|'unknown';source:'bluetooth-live';lastStateAt:number|null;
+    lastSeen:{salon:number|null;probes:number|null;state:number|null};
+    agesMs:{salon:number|null;probes:number|null;state:number|null};
     displayedSpeed:number|null;boostValue:number|boolean|null;vacationValue:number|boolean|null};
+  findings:Array<{code:string;level:string;title:string;detail:string;recommendation:string}>;
   recommendations:Array<{priority:string;title:string;text:string;reason:string}>;
   limits:string[];
   automaticCommandsEnabled:false;
