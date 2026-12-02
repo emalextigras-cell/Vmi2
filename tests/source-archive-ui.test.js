@@ -11,6 +11,8 @@ test('la bibliothèque des sources archivées expose vérification et téléchar
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /Fichiers sources archivés/);
+  assert.match(html, /id="includeSourceArchives"[^>]*checked/);
+  assert.match(html, /Sauvegarde avec fichiers sources originaux activée par défaut/);
   assert.match(app, /Télécharger l’original/);
   assert.match(app, /import \{[^}]*verifySourceArchive[^}]*\} from '\.\/modules\/source-archive\.js';/);
   assert.match(app, /async function refreshSourceArchiveLibrary\(\)/);
@@ -30,5 +32,5 @@ test('la nouvelle interface des archives est couverte par le cache hors ligne', 
   assert.ok(shell.includes("'./index.html'"));
   assert.ok(shell.includes("'./css/style.css'"));
   assert.ok(shell.includes("'./js/app.js'"));
-  assert.match(sw, /const CACHE_NAME = 'vmi-test-v15-cache-10';/);
+  assert.match(sw, /const CACHE_NAME = 'vmi-test-v15-cache-11';/);
 });
