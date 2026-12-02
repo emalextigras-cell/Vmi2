@@ -54,7 +54,7 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
   }
   setText('dashboardConclusion', summary.statusExplanation);
 
-  const history = summary.history || {};
+  const history = summary.history;
   const historyText = history.latestAt == null
     ? 'Aucun relevé historique local disponible.'
     : history.recordCount + ' relevé(s) dans l’historique local · dernier relevé le ' +
@@ -64,7 +64,7 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
     ? 'Dernière synchronisation Bluetooth : non renseignée.'
     : 'Dernière synchronisation Bluetooth : ' + formatDate(history.lastSyncAt) + '.');
 
-  const coverage = summary.coverage || {};
+  const coverage = summary.coverage;
   const coverageParts = [
     number(coverage.acceptedSampleCount, 0) + ' relevé(s) retenu(s) sur ' +
       number(coverage.inputSampleCount, 0) + ' analysé(s)'
@@ -79,8 +79,8 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
   setText('dashboardCoverage', coverageParts.join(' · '));
   setText('dashboardConfidence', summary.confidence || 'Robustesse des données indéterminée.');
 
-  const indicators = summary.indicators || {};
-  const indoor = indicators.indoorHumidity || {};
+  const indicators = summary.indicators;
+  const indoor = indicators.indoorHumidity;
   setText('dashboardIndoorRH', Number.isFinite(indoor.relativeHumidity)
     ? number(indoor.relativeHumidity) + ' %' : '–');
   setText('dashboardIndoorHA', Number.isFinite(indoor.absoluteHumidity)
@@ -88,13 +88,13 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
       ' relevé(s) · ' + (indoor.period || 'période inconnue')
     : 'Humidité absolue non disponible sur la dernière journée exploitable.');
 
-  const trend = indicators.indoorEvolution || {};
+  const trend = indicators.indoorEvolution;
   setText('dashboardTrend', signed(trend.absoluteHumidityChange, 'g/m³'));
   setText('dashboardTrendContext', trend.from && trend.to
     ? 'Différence entre les médianes journalières du ' + trend.from + ' et du ' + trend.to + '.'
     : 'Deux journées suffisamment documentées ne sont pas disponibles.');
 
-  const incoming = indicators.incomingAirEffect || {};
+  const incoming = indicators.incomingAirEffect;
   setText('dashboardDeltaHA', signed(incoming.deltaAbsoluteHumidity, 'g/m³'));
   const incomingText = incoming.interpretation === 'incoming-drier'
     ? 'L’air entrant est plus sec en humidité absolue.'
@@ -105,7 +105,7 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
         : 'Données insuffisantes pour comparer les deux flux.';
   setText('dashboardDeltaContext', incomingText + ' Convention : ΔHA = intérieur − air entrant.');
 
-  const observed = summary.observedVmi || {};
+  const observed = summary.observedVmi;
   setText('dashboardConnectionStatus', observed.connection === 'connected' ? 'Liaison Bluetooth connectée.'
     : observed.connection === 'disconnected' ? 'Liaison Bluetooth déconnectée.'
       : 'État de la liaison Bluetooth inconnu.');
@@ -114,7 +114,7 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
     : 'Vitesse affichée : non disponible');
   setText('dashboardOperatingBoost', 'Boost : ' + stateLabel(observed.boostValue));
   setText('dashboardOperatingVacation', 'Vacances : ' + stateLabel(observed.vacationValue));
-  const seen = observed.agesMs || {};
+  const seen = observed.agesMs;
   const freshness = [
     'salon : ' + formatAge(seen.salon),
     'sondes : ' + formatAge(seen.probes),
@@ -173,7 +173,7 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
     }
   }
 
-  const period = summary.analysisPeriod || {};
+  const period = summary.analysisPeriod;
   setText('dashboardAnalysisPeriod', period.firstAt == null || period.latestAt == null
     ? 'Période analysée : dates indisponibles.'
     : 'Période analysée : ' + formatDate(period.firstAt) + ' → ' +
