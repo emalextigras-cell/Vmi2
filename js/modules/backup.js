@@ -159,7 +159,12 @@ export function mergeBackupData({
     if(maxLive===0) live=[];
     else if(live.length>maxLive) live=live.slice(-maxLive);
   }
-  if (backupVersion === 3 && !Array.isArray(source.liveSamples)) {\n    throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');\n  }\n  const liveSamples = backupVersion === 3\n    ? mergeLiveSensorSamples(currentLiveSamples, source.liveSamples, maxTimestamp)\n    : normalizeLiveSensorSamples(currentLiveSamples);\n  const stateTelemetry = Array.isArray(source.stateTelemetry)
+  if (backupVersion === 3 && !Array.isArray(source.liveSamples)) {
+    throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');
+  }
+  const liveSamples = backupVersion === 3
+    ? mergeLiveSensorSamples(currentLiveSamples, source.liveSamples, maxTimestamp)
+    : normalizeLiveSensorSamples(currentLiveSamples);\n  const stateTelemetry = Array.isArray(source.stateTelemetry)
     ? mergeStateTelemetry(currentStateTelemetry, source.stateTelemetry, maxTimestamp, maxStateTelemetry)
     : currentStateTelemetry;
   const meta={...(currentMeta && typeof currentMeta === 'object' && !Array.isArray(currentMeta) ? currentMeta : {})};
