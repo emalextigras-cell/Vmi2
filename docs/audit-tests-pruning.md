@@ -1,10 +1,11 @@
 # Audit des tests — VMI2
 
-Date : 18 novembre 2026
-Branche de référence : `main`
+Date de l'audit initial : 18 novembre 2026  
+Mise à jour de l'état du dépôt : 2 décembre 2026  
+Branche de référence : `main`  
 Objectif : réduire les tests inutiles sans affaiblir les fonctions réellement utilisées avec la VMI Purevent Vision'R.
 
-## Périmètre constaté
+## Périmètre constaté lors de l'audit initial
 
 - 44 fichiers `*.test.js` dans `tests/`.
 - La commande `npm test` lance les tests Node.js avec `node --test`.
@@ -29,44 +30,59 @@ Ces tests ne doivent pas être supprimés au seul motif qu'ils sont techniques.
 
 ### 1. Contrats et validations transversales
 
-`analysis-contracts.test.js` fait 847 lignes et regroupe de nombreux contrats de fonctions différentes. Il contient notamment plusieurs séries de vérifications sur les horodatages hors plage JavaScript, les doublons et les historiques volumineux.
+L'ancien fichier `analysis-contracts.test.js` a été réparti en suites plus ciblées dans la PR [#94](https://github.com/emalextigras-cell/Vmi2/pull/94). Sur le dépôt actuel, les contrats d'analyse sont répartis notamment dans :
 
-Action recommandée : examiner les cas extrêmes répétés fonction par fonction. Ne garder qu'une protection commune lorsque le même comportement est réellement partagé ; conserver les tests propres à une fonction lorsque celle-ci a une logique différente.
+- `analysis-temporal-contracts.test.js`
+- `analysis-statistics-contracts.test.js`
+- `analysis-hygrometric-contracts.test.js`
+- `analysis-operating-comparison-contracts.test.js`
+- `analysis-operating-reference-contracts.test.js`
+
+La recommandation initiale de réduire les répétitions à l'intérieur de l'ancien fichier est donc dépassée. Le découpage améliore la localisation des contrats ; il ne justifie pas de supprimer les tests de dates extrêmes, de doublons ou de grands historiques, car ils protègent des fonctions publiques distinctes.
 
 ### 2. Comparaisons de vitesses
 
-Les fichiers `speed-analysis.test.js`, `speed-comparison.test.js` et `speed-time-context.test.js` couvrent des notions proches. Ils ne sont pas automatiquement redondants : certains testent les niveaux manuels, d'autres les comparaisons temporelles et les jours réellement communs.
+Les trois suites restent distinctes :
 
-Action recommandée : regrouper les tests par fonction publique et éliminer uniquement les assertions qui répètent exactement le même contrat.
+- `speed-analysis.test.js) vérifie les jours couverts et les jours communs par niveau manuel, ainsi que l'exclusion des codes bruts qui ne sont pas des niveaux manuels.
+- `speed-comparison.test.js` vérifie les comparaisons hygrométriques sur les mêmes dates, la pondération par jour, les métriques d'humidité absolue et les conditions de comparabilité.
+- `speed-time-context.test.js` vérifie la disponibilité des groupes par tranche horaire, les jours communs et les refus de comparaison lorsque la couverture est insuffisante.
+
+Certains thèmes se recoupent (jours communs, niveaux manuels), mais les scénarios observés ne sont pas des doublons exacts. Aucun retrait n'est justifié à ce stade.
 
 ### 3. Dates et données extrêmes
 
-Des cas de dates impossibles ou hors plage JavaScript apparaissent dans plusieurs suites (analyse, sauvegarde, qualité, saisonnalité, diagnostic). Ils peuvent être utiles contre des fichiers corrompus ou des horloges défectueuses, mais leur répétition systématique mérite une revue.
-
-Action recommandée : conserver un test représentatif par contrat partagé et les tests spécifiques lorsqu'une fonction doit traiter les dates indépendamment.
+Les dates hors plage JavaScript et les paramètres invalides sont testés dans plusieurs suites. Les fonctions concernées ont des contrats distincts ; conserver au moins un test par fonction publique qui doit filtrer ou rejeter ces entrées. Ne pas mutualiser artificiellement au prix de perdre la preuve que chaque fonction applique sa règle.
 
 ### 4. Analyse énergétique
 
-Les suites `energy-climate-context`, `energy-climate`, `energy-estimate`, `energy-meter-persistence-source`, `energy-meter` et `energy-readiness` couvrent des sous-fonctions différentes. Leur proximité de thème ne prouve pas qu'elles font double emploi.
-
-Action recommandée : vérifier les imports et les fonctions publiques testées avant toute suppression. Les tests de persistance d'index de compteurs et les calculs estimatifs ne doivent pas être confondus.
+Les suites énergétiques portent sur des fonctions et couches différentes (calcul estimatif, climat, disponibilité des données, rendu et persistance). Leur proximité de thème ne prouve pas qu'elles font double emploi. Vérifier les imports et les fonctions publiques testées avant toute suppression.
 
 ### 5. Tests structurels de l'interface
 
-`repository-integrity.test.js` vérifie les ressources locales, les identifiants HTML, le cache du service worker et les imports. Ces contrôles peuvent éviter une page blanche ou une ressource absente ; ils sont utiles, mais doivent rester simples et ne pas figer inutilement l'organisation interne.
+`repository-integrity.test.js` et `app-shell.test.js` protègent les ressources locales, les identifiants HTML, le cache du service worker, les imports et certains contrats d'interface. Ils sont utiles pour prévenir une page blanche ou une ressource absente. Éviter toutefois de les rendre dépendants de détails de mise en page sans valeur fonctionnelle.
 
-## Décision de nettoyage
+## Décision de nettoyage initiale
 
 Cette PR ne supprime aucun fichier de test. Elle retire toutefois un scénario autonome de `speed-time-context.test.js`, dont le cas est repris et renforcé dans `energy-readiness.test.js`. La première version de la PR avait aussi retiré des assertions de résultats dans deux tests de `analysis-contracts.test.js` ; cette perte de couverture a été identifiée pendant la revue et les assertions sont restaurées dans la correction.
 
-La revue a identifié des candidats à simplification, mais les informations actuellement disponibles ne permettent pas de prouver qu'un scénario est impossible sur le matériel Purevent. Supprimer un test parce qu'il semble rare serait risqué, en particulier pour les erreurs d'horloge, les transferts interrompus et les fichiers incomplets.
+La revue a identifié des candidats à simplification, mais les informations disponibles ne permettent pas de prouver qu'un scénario est impossible sur le matériel Purevent. Supprimer un test parce qu'il semble rare serait risqué, en particulier pour les erreurs d'horloge, les transferts interrompus et les fichiers incomplets.
 
-La prochaine passe de nettoyage doit se faire par petits lots, avec comparaison du nombre de tests et résultat CI avant/après. Priorité proposée :
+## Mise à jour après le découpage — 2 décembre 2026
 
-1. réduire les répétitions clairement identiques dans `analysis-contracts.test.js` ;
-2. vérifier les recouvrements entre les trois suites de comparaison des vitesses ;
-3. examiner les validations extrêmes de dates et de paramètres ;
-4. ne toucher aux tests Bluetooth, stockage et sauvegarde qu'en présence d'un doublon démontré.
+État vérifié sur `main`, commit `8ff4c127bc0fc0f9424b2497149e14c1f399d88d) :
+
+- 73 fichiers `*.test.js` sont présents dans `tests/`.
+- La CI de la PR #103 a exécuté 651 tests avec 0 échec ; syntaxe, ESLint et vérification JSDoc réussis. Les contrôles post-fusion `node-tests` et `build` de la PR #103 sont également réussis.
+- Le nombre de fichiers de test a augmenté depuis l'audit initial, notamment parce que les contrats ont été répartis et que de nouvelles fonctions disposent de suites ciblées. Ce nombre seul ne mesure pas la redondance.
+- La comparaison statique des trois suites de vitesses ne révèle pas de doublon exact justifiant une suppression.
+- Aucun test Bluetooth, stockage, sauvegarde, import ou analyse hygrométrique n'est proposé à la suppression sur la base de cet audit.
+
+### Prochaine passe recommandée
+
+1. Auditer les frontières entre les tests de qualité des mesures (`data-quality`, `measurement-filter`, `measurement-quality-integration`) pour vérifier que chaque suite protège une couche distincte.
+2. Examiner les tests structurels (`app-shell`, `repository-integrity`, `layer-boundaries`, `module-entrypoints)) afin de distinguer les invariants nécessaires des assertions trop liées à l'organisation interne.
+3. Ne supprimer un scénario que si son équivalence est démontrée par les entrées, la fonction testée et les assertions ; comparer le nombre de tests et la CI avant/après.
 
 ## Limites de cet audit
 
