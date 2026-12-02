@@ -52,3 +52,30 @@ test('conserve Mode séparément de Vitesse dans un export VMI+', () => {
   assert.equal(record.vmiSpeedRaw, 5);
   assert.equal(record.vit, null);
 });
+
+
+test('utilise les libellés de groupes VMI+ pour mapper P0, P1 et la sonde Asst confirmée', () => {
+  const headers = Array(124).fill('');
+  headers[0] = 'Date';
+  headers[39] = 'Tempext';
+  headers[40] = 'Temp'; headers[41] = 'Hum rel (%)'; headers[42] = 'Hum abs (%)';
+  headers[43] = 'Temp'; headers[44] = 'Hum rel (%)'; headers[45] = 'Hum abs (%)';
+  headers[117] = 'Data1'; headers[118] = 'Data2';
+  const groups = Array(124).fill('');
+  groups[40] = 'P0_SortieResitance';
+  groups[43] = 'P1_EntreeAir';
+  groups[115] = 'Asst';
+  const values = Array(124).fill('');
+  values[0] = '10/11/2026 16:45:35';
+  values[39] = '12'; values[40] = '18'; values[41] = '55';
+  values[43] = '12'; values[44] = '60';
+  values[117] = '20,4'; values[118] = '58,5';
+  const record = recFrom(values, null, getColumnMapping(headers, groups));
+  assert.equal(record.tExt, 12);
+  assert.equal(record.t1, 18);
+  assert.equal(record.h1, 55);
+  assert.equal(record.te, 12);
+  assert.equal(record.he, 60);
+  assert.equal(record.st, 20.4);
+  assert.equal(record.sh, 58.5);
+});
