@@ -6,7 +6,8 @@ import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
 import { requestPersistentStorage } from './modules/storage-persistence.js';
 import { fromOldRow, readLegacyLocalStorageHistory } from './modules/legacy-migration.js';
-import { median, analyzeSpeedLevels, analyzeSpeedTimeContext, analyzeHygrometricPeriods, summarizeDailyTrends, analyzeHourlyPatterns, detectRapidChanges, compareOperatingPeriods, buildHygrometricDiagnosis } from './modules/analysis.js';
+import { median, compareOperatingPeriods } from './modules/analysis.js';
+import { buildVmiAnalysisContext } from './modules/analysis-context.js';
 import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
@@ -17,11 +18,9 @@ import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRo
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
-import { summarizeDataQuality, isPlausibleHumidity, isPlausibleTemperature } from './modules/data-quality.js';
+import { isPlausibleHumidity, isPlausibleTemperature } from './modules/data-quality.js';
 
-import { summarizeFanEnergyEstimate, summarizeFanEnergyByManualMode } from './modules/energy-estimate.js';
-import { summarizeDailyEnergyClimateContext } from './modules/energy-climate.js';
-import { summarizeWeeklyDiagnostic } from './modules/weekly-diagnostic.js';
+
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
 import { applyAdvancedCommand } from './modules/bluetooth-advanced-commands.js';
 import { createStateTelemetryRecord, appendStateTelemetry, normalizeStateTelemetry } from './modules/bluetooth-state-telemetry.js';
@@ -31,7 +30,6 @@ import { renderStateTelemetryChart, renderOperatingProfile } from './modules/blu
 const ADVANCED_COMMANDS_ENABLED = false;
 import { buildLiveFreshnessText } from './modules/live-freshness.js';
 import { formatDiagnosisConfidence } from './modules/diagnostic-confidence.js';
-import { analyzeSeasonalVentilation } from './modules/seasonal-advice.js';
 import { renderVmiAssistant } from './modules/assistant-renderer.js';
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
@@ -795,33 +793,14 @@ function selectedHistoricalData(){
  historicalSelectionCache={history:hist,selectedDate,daysSetting,data};
  return data;
 }
-const hygrometricDiagnosisCache=new WeakMap();
-function getHygrometricDiagnosis(data){
- let result=hygrometricDiagnosisCache.get(data);
- if(!result){
-  result=buildHygrometricDiagnosis(data);
-  hygrometricDiagnosisCache.set(data,result);
- }
- return result;
-}
-const dataQualityCache=new WeakMap();
-function getDataQuality(data){
- let result=dataQualityCache.get(data);
- if(!result){
-  result=summarizeDataQuality(data);
-  dataQualityCache.set(data,result);
- }
- return result;
-}
 function formatDuration(ms){
  const minutes=Math.round(ms/60000),hours=Math.floor(minutes/60),days=Math.floor(hours/24);
  if(days)return days+' j '+(hours%24)+' h';
  if(hours)return hours+' h '+(minutes%60)+' min';
  return minutes+' min';
 }
-function renderHygrometricPeriods(data){
+function renderHygrometricPeriods(result){
  const box=$('hygroPeriods');
- const result=analyzeHygrometricPeriods(data,{threshold:1,maxGapHours:2});
  if(result.sampleCount<2||!result.observedDurationMs){
   box.className='advice';
   box.textContent=result.sampleCount<2?'Pas assez de mesures simultanées valides pour analyser une durée.':'Aucune durée exploitable : les mesures sont trop espacées (plus de 2 h entre deux relevés).';
@@ -843,9 +822,9 @@ function renderHygrometricPeriods(data){
  box.textContent=message;
 }
 
-function renderTemporalAnalysis(data){
+function renderTemporalAnalysis(analysisContext){
  const dailyBox=$('dailyTrends'), hourlyBox=$('hourlyPatterns'), anomalyBox=$('rapidChanges');
- const daily=summarizeDailyTrends(data);
+ const daily=analysisContext.dailyTrends;
  if(!daily.days.length){
   dailyBox.textContent='Pas assez de températures et d’humidités valides pour établir une tendance journalière.';
  }else{
@@ -861,11 +840,11 @@ function renderTemporalAnalysis(data){
   }else message+='Il faut au moins 3 relevés par jour et deux jours suffisamment documentés pour calculer une évolution.';
   dailyBox.textContent=message;
  }
- const hourly=analyzeHourlyPatterns(data,3);
+ const hourly=analysisContext.hourlyPatterns;
  hourlyBox.textContent='Profils par tranche de 6 h (médiane salon ; minimum 3 relevés) : '+hourly.buckets.map(b=>
   b.label+' : '+(b.medianRH==null?'données insuffisantes':fmt(b.medianRH)+' % HR · '+fmt(b.medianDelta)+' g/m³ écart HA · '+b.sampleCount+' relevés')
  ).join(' | ')+'.';
- const events=detectRapidChanges(data);
+ const events=analysisContext.rapidChanges;
  if(!events.length){
   anomalyBox.className='advice';
   anomalyBox.textContent='Aucune variation rapide dépassant les seuils de surveillance n’a été détectée dans les données valides de cette période.';
@@ -1013,9 +992,9 @@ function renderIntelligentDiagnosis(result){
 }
 
 /* Affichage de la comparaison calculée par le module d'analyse. */
-function analyzeSpeeds(data){
+function analyzeSpeeds(data,analysisContext){
  const min=Number($('minSamples').value);
- const result=analyzeSpeedLevels(data,min,Number($('targetRH').value));
+ const result=analysisContext.speedLevels;
  const groups=result.groups;
  let html='<table><thead><tr><th>Niveau manuel</th><th>Relevés</th><th>Jours mesurés</th><th>Maximum de jours communs avec un autre niveau</th><th>HR médiane</th><th>HA salon</th><th>Écart HA</th><th>Temps couvert</th><th>RPM médian</th><th>Part avec air entrant plus sec</th></tr></thead><tbody>';
  for(const g of groups){
@@ -1028,7 +1007,7 @@ function analyzeSpeeds(data){
  if(result.status==='no-speed-data')advice='Aucun relevé ne contient un niveau manuel identifié. Les codes bruts VMI+ ne sont volontairement pas assimilés aux niveaux 1/2/3. L’analyse reste donc indisponible avec cet import seul.';
  else if(result.status==='insufficient')advice='Données insuffisantes : il faut au moins '+min+' relevés identifiés par niveau pour établir une comparaison. Les résultats partiels restent visibles mais ne permettent pas de conclure.';
  else advice='Comparaison descriptive disponible pour '+usable.map(g=>'niveau '+g.v).join(', ')+'. Le nombre de jours communs affiché correspond au meilleur recoupement avec un seul autre niveau, et non à l’addition de dates provenant de plusieurs comparaisons. Les statistiques générales restent descriptives : les heures, la météo et l’occupation peuvent différer. Aucun niveau n’est désigné comme optimal.';
- const context=analyzeSpeedTimeContext(data,{minSamples:5,minDays:2});
+ const context=analysisContext.speedTimePanel;
  let contextHtml='<h4>Comparaison par tranche horaire et dates communes</h4><p class="muted">Chaque paire de niveaux est comparée séparément, dans la même tranche de 6 h et uniquement sur les mêmes dates calendaires. Il faut au moins 2 dates communes et 5 relevés par niveau sur ces dates. Les relevés sont d’abord résumés par jour, puis chaque jour reçoit le même poids dans la médiane finale.</p>';
  const readyComparisons=context.comparisons.filter(item=>item.ready);
  if(!readyComparisons.length){
@@ -1088,17 +1067,18 @@ function analyzeSpeeds(data){
 function render(){
  const data=selectedData();
  const analysisData=selectedHistoricalData();
+ const analysisContext=buildVmiAnalysisContext(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)});
  const dashboardData=$('dashboardDataStatus');
  const dashboardAnalysis=$('dashboardAnalysisStatus');
  dashboardData.textContent=analysisData.length?`${analysisData.length} relevés historiques dans la période sélectionnée.`:'Aucun relevé historique exploitable dans la période sélectionnée. Importe un export VMI+.';
- const dashboardDiagnosis=getHygrometricDiagnosis(analysisData);
+ const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
  dashboardAnalysis.textContent=dashboardDiagnosis.status==='analysis-available'?'Des constats hygrométriques peuvent être établis à partir de l’historique.':'Historique encore insuffisant pour établir un diagnostic fiable.';
   const rangeLabel=selectedDate?'jour '+selectedDate:(daysSetting?daysSetting+' derniers jours':'toute la période');
  $('historyStatus').textContent=`Graphiques : ${data.length} relevés · historique importé / VMI · ${rangeLabel}.`;
  const lastRpm=filterRawDateHistory(hist,MIN_VALID).reverse().find(r=>Number.isFinite(r.rpm));
  $('rpm').textContent=lastRpm?String(lastRpm.rpm):'–';
- const quality=getDataQuality(analysisData);
- renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),onError:log});
+ const quality=analysisContext.dataQuality;
+ renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),analysisContext,onError:log});
  const qualityBox=$('dataQuality');
  const coreCoverage=quality.fieldCoverage.filter(field=>quality.coreSensorKeys.includes(String(field.key)));
  const missingDetails=coreCoverage.filter(field=>Number(field.missingCount)>0)
@@ -1120,8 +1100,8 @@ function render(){
  qualityBox.textContent='Contrôle qualité de l’historique analysé : '+coverageText+missingText+invalidText+spikeText+' Les données manquantes réduisent la couverture ; elles ne sont pas considérées comme des anomalies.';
  renderCharts(data,selectedDate,$);
  renderStateTelemetryPanel();
- renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analyzeSeasonalVentilation,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisData);renderIntelligentDiagnosis(dashboardDiagnosis);
- renderTemporalAnalysis(analysisData);analyzeSpeeds(analysisData);renderEnergyReadiness(analysisData);renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),summarizeFanEnergyEstimate,summarizeFanEnergyByManualMode,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),summarizeDailyEnergyClimateContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),summarizeWeeklyDiagnostic,format:fmt});renderFreshness();
+ renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis);
+ renderTemporalAnalysis(analysisContext);analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderFreshness();
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;
 

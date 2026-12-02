@@ -6,29 +6,8 @@
  * Ce module ne pilote pas la VMI et ne remplace aucun calcul métier :
  * il réutilise les résultats des modules d'analyse déjà présents.
  */
-import {
-  buildHygrometricDiagnosis,
-  median,
-  analyzeHygrometricPeriods,
-  summarizeDailyTrends,
-  analyzeHourlyPatterns,
-  detectRapidChanges,
-  analyzeSpeedLevels,
-  analyzeSpeedTimeContext,
-  summarizeEnergyReadiness,
-  summarizeOperatingReference,
-  summarizeRawVmiMode,
-  summarizeRawVmiSpeed,
-  summarizeTemperatureLimit
-} from './analysis.js';
-import { summarizeDataQuality } from './data-quality.js';
-import { analyzeSeasonalVentilation } from './seasonal-advice.js';
-import {
-  summarizeFanEnergyEstimate,
-  summarizeFanEnergyByManualMode
-} from './energy-estimate.js';
-import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
-import { summarizeWeeklyDiagnostic } from './weekly-diagnostic.js';
+import { median } from './analysis.js';
+import { buildVmiAnalysisContext } from './analysis-context.js';
 import { formatDiagnosisConfidence } from './diagnostic-confidence.js';
 
 const fmt = (value, digits = 1) => Number.isFinite(value)
@@ -61,9 +40,10 @@ const recommendation = (priority, title, text, reason) => ({
  * buildVmiAssistantSummary — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
  * @param {VmiRecord[]} data Paramètre data.
  * @param {{targetRH?: number, minSamples?: number}} [options] Paramètres de la synthèse.
+ * @param {object|null} [analysisContext] Résultats déjà calculés pour le rendu courant.
  * @returns {import('../types/vmi-types.js').AssistantViewModel} Modèle d'affichage pédagogique structuré.
  */
-export function buildVmiAssistantSummary(data, options = {}) {
+export function buildVmiAssistantSummary(data, options = {}, analysisContext = null) {
   const rows = Array.isArray(data) ? data : [];
   const targetRH = Number.isFinite(options.targetRH) && options.targetRH >= 0 && options.targetRH <= 100
     ? options.targetRH : 50;
@@ -87,25 +67,27 @@ export function buildVmiAssistantSummary(data, options = {}) {
     };
   }
 
-  // Calculs réutilisés : aucune nouvelle formule métier n'est introduite ici.
-  const diagnosis = buildHygrometricDiagnosis(rows);
-  const quality = summarizeDataQuality(rows);
-  const periods = analyzeHygrometricPeriods(rows);
-  const daily = summarizeDailyTrends(rows);
-  const hourly = analyzeHourlyPatterns(rows, 3);
-  const rapid = detectRapidChanges(rows);
-  const speeds = analyzeSpeedLevels(rows, minSamples, targetRH);
-  const speedTime = analyzeSpeedTimeContext(rows, { minSamples: 10, minDays: 5 });
-  const seasonal = analyzeSeasonalVentilation(rows);
-  const fan = summarizeFanEnergyEstimate(rows);
-  const fanByMode = summarizeFanEnergyByManualMode(rows);
-  const dailyEnergy = summarizeDailyEnergyClimateContext(rows);
-  const weekly = summarizeWeeklyDiagnostic(rows);
-  const readiness = summarizeEnergyReadiness(rows);
-  const operating = summarizeOperatingReference(rows);
-  const rawModes = summarizeRawVmiMode(rows);
-  const rawSpeeds = summarizeRawVmiSpeed(rows);
-  const temperatureLimit = summarizeTemperatureLimit(rows);
+  // L'assistant consomme le même contexte que les panneaux ; en appel autonome,
+  // il construit ce contexte avec les paramètres métier d'origine.
+  const sharedAnalysis = analysisContext ?? buildVmiAnalysisContext(rows, { targetRH, minSamples });
+  const diagnosis = sharedAnalysis.hygrometricDiagnosis;
+  const quality = sharedAnalysis.dataQuality;
+  const periods = sharedAnalysis.hygrometricPeriods;
+  const daily = sharedAnalysis.dailyTrends;
+  const hourly = sharedAnalysis.hourlyPatterns;
+  const rapid = sharedAnalysis.rapidChanges;
+  const speeds = sharedAnalysis.speedLevels;
+  const speedTime = sharedAnalysis.speedTimeAssistant;
+  const seasonal = sharedAnalysis.seasonalVentilation;
+  const fan = sharedAnalysis.fanEnergyEstimate;
+  const fanByMode = sharedAnalysis.fanEnergyByMode;
+  const dailyEnergy = sharedAnalysis.dailyEnergyClimate;
+  const weekly = sharedAnalysis.weeklyDiagnostic;
+  const readiness = sharedAnalysis.energyReadiness;
+  const operating = sharedAnalysis.operatingReference;
+  const rawModes = sharedAnalysis.rawVmiMode;
+  const rawSpeeds = sharedAnalysis.rawVmiSpeed;
+  const temperatureLimit = sharedAnalysis.temperatureLimit;
 
   const accepted = diagnosis.sampleCount || 0;
   const level = diagnosis.coverageLevel || 'indéterminée';

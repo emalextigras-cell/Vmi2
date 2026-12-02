@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v15-cache-4';
+const CACHE_NAME = 'vmi-test-v15-cache-6';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -8,6 +8,10 @@ const APP_SHELL = [
   './vendor/xlsx.full.min.js',
   './js/app.js',
   './js/modules/analysis.js',
+  './js/modules/analysis-context.js',
+  './js/modules/analysis-context-hygrometric.js',
+  './js/modules/analysis-context-operating.js',
+  './js/modules/analysis-context-energy.js',
   './js/modules/hygrometric-analysis.js',
   './js/modules/operating-analysis.js',
   './js/modules/statistics.js',

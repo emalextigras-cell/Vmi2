@@ -23,11 +23,11 @@ export function renderHistoryFreshness({ container, history, metadata, now = Dat
  box.className=cls;box.textContent=msg;
 }
 
-/** @param {Array<Object>} data @param {{container:HTMLElement|null,analyzeSeasonalVentilation:Function,format:Function,formatShort:Function}} dependencies */
-export function renderSeasonalAdvice(data, { container, analyzeSeasonalVentilation, format, formatShort }){
+/** @param {Array<Object>} data @param {{container:HTMLElement|null,analysisContext?:object,analyzeSeasonalVentilation?:Function,format:Function,formatShort:Function}} dependencies */
+export function renderSeasonalAdvice(data, { container, analysisContext, analyzeSeasonalVentilation, format, formatShort }){
  const box=container;
  if(!box)return;
- const result=analyzeSeasonalVentilation(data);
+ const result=analysisContext?.seasonalVentilation ?? analyzeSeasonalVentilation(data);
  box.className='advice';
  if(result.status!=='available'){
   box.textContent=result.advice;
