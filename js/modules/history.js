@@ -98,7 +98,13 @@ export function pruneHistory(records, maxRecords) {
       record.he != null || record.rpm != null || record.t1 != null || record.h1 != null ||
       record.debit != null || record.vmiSpeedRaw != null || record.vmiAbsP0 != null || record.vmiAbsP1 != null ||
       record.filterIndexPct != null || record.vmiPwmRaw != null || record.vmiModeRaw != null ||
-      record.volumeRaw != null || record.consDpRaw != null || record.fil != null)
+      record.volumeRaw != null || record.consDpRaw != null || record.fil != null ||
+      record.eventRaw != null || record.consResRaw != null || record.consHydroRRaw != null ||
+      record.consTmaxRaw != null || record.kmoteurRaw != null || record.jmoteurRaw != null ||
+      record.kreseauRaw != null || record.jreseauRaw != null || record.motorPressureRaw != null ||
+      record.offsetPressureRaw != null || record.operatingPctRaw != null || record.operatingPct2Raw != null ||
+      record.dcintRaw != null || record.seasonRaw != null || record.systemStateRaw != null ||
+      record.failureRaw != null)
   );
   const limit = Number.isFinite(maxRecords) ? Math.max(0, Math.floor(maxRecords)) : valid.length;
   const removed = Math.max(0, valid.length - limit);
