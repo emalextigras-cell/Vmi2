@@ -75,6 +75,6 @@ test('localDayBounds respecte les journées de 23 h et 25 h lors des changements
     cwd: process.cwd(),
     env: { ...process.env, TZ: 'Europe/Paris' },
     encoding: 'utf8'
-  }).trim().split(/\\s+/).map(Number);
+  }).trim().split(/\s+/).map(Number);
   assert.deepEqual(durations, [23 * 3600000, 25 * 3600000]);
 });
