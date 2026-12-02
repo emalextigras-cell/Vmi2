@@ -31,7 +31,7 @@ test('localDaySegments ne produit rien pour un intervalle vide, inversé ou inva
 });
 
 test('localDay réutilise le format YYYY-MM-DD de la date locale', () => {
-  assert.match(localDay(), /^\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(localDay(), /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(localDay(), localDateKey(Date.now()));
 });
 
