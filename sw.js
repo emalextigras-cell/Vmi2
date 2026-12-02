@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v15-cache-9';
+const CACHE_NAME = 'vmi-test-v15-cache-10';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -55,6 +55,7 @@ const APP_SHELL = [
   './js/modules/legacy-migration.js',
   './js/modules/navigation.js',
   './js/modules/live-freshness.js',
+  './js/modules/live-sensor-capture.js',
   './js/modules/measurement-filter.js',
   './js/modules/psychrometry.js',
   './js/modules/seasonal-advice.js',
