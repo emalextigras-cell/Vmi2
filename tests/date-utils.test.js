@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localDay, localDateKey, localDaySegments, shiftDay } from '../js/modules/date-utils.js';
+import { localDay, localDateKey, localDaySegments, shiftDay, shiftLocalDate } from '../js/modules/date-utils.js';
 
 test('localDaySegments garde un intervalle contenu dans un jour local', () => {
   const start = new Date(2026, 0, 5, 8).getTime();
@@ -39,4 +39,14 @@ test('shiftDay conserve le calendrier local aux changements de mois et années b
   assert.equal(shiftDay('2024-02-28', 1), '2024-02-29');
   assert.equal(shiftDay('2024-03-01', -1), '2024-02-29');
   assert.equal(shiftDay('2026-01-01', -1), '2025-12-31');
+});
+
+test('shiftLocalDate conserve les dates locales et invalide les débordements JavaScript', () => {
+  const leapEve = new Date(2024, 1, 28, 16, 45);
+  const next = shiftLocalDate(leapEve, 1);
+  assert.equal(localDateKey(next.getTime()), '2024-02-29');
+  assert.equal(next.getHours(), 0);
+  const previous = shiftLocalDate(new Date(2024, 2, 1, 12), -1);
+  assert.equal(localDateKey(previous.getTime()), '2024-02-29');
+  assert.equal(shiftLocalDate(new Date(2026, 0, 1), -100_000_000).getTime(), NaN);
 });
