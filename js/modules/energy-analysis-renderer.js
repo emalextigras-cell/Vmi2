@@ -3,11 +3,13 @@
  * Les calculs métier et les éléments DOM sont injectés par l'orchestrateur.
  */
 
+/** @param {Array<Object>} data @param {{fanEnergyEstimate:HTMLElement|null,fanEnergyByMode:HTMLElement|null,summarizeFanEnergyEstimate?:Function,summarizeFanEnergyByManualMode?:Function,analysisContext?:object,format:Function,formatShort:Function}} options */
 export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,summarizeFanEnergyEstimate,summarizeFanEnergyByManualMode,analysisContext,format,formatShort}){
  const box=fanEnergyEstimate;
  if(!box)return;
- const result=analysisContext?.fanEnergyEstimate ?? summarizeFanEnergyEstimate(data);
- const byMode=analysisContext?.fanEnergyByMode ?? (fanEnergyByMode ? summarizeFanEnergyByManualMode(data) : null);
+ const result=analysisContext?.fanEnergyEstimate ?? summarizeFanEnergyEstimate?.(data);
+ if(!result)return;
+ const byMode=analysisContext?.fanEnergyByMode ?? (fanEnergyByMode ? summarizeFanEnergyByManualMode?.(data) : null);
  const duplicateNotice=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? 'Horodatages : '+result.duplicateTimestampCount+' groupe(s) avec doublons, dont '+result.conflictingTimestampCount+' contradictoire(s) écarté(s). Les doublons identiques sont comptés une seule fois.'
   : 'Aucun doublon d’horodatage détecté.';
@@ -54,10 +56,12 @@ export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,
   }
 }
 
+/** @param {Array<Object>} data @param {{dailyEnergyClimateContext:HTMLElement|null,summarizeDailyEnergyClimateContext?:Function,analysisContext?:object,format:Function}} options */
 export function renderDailyEnergyClimateContext(data,{dailyEnergyClimateContext,summarizeDailyEnergyClimateContext,analysisContext,format}){
  const box=dailyEnergyClimateContext;
  if(!box)return;
- const result=analysisContext?.dailyEnergyClimate ?? summarizeDailyEnergyClimateContext(data);
+ const result=analysisContext?.dailyEnergyClimate ?? summarizeDailyEnergyClimateContext?.(data);
+ if(!result)return;
  const duplicateNotice=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? 'Contrôle des horodatages : '+result.duplicateTimestampCount+' groupe(s) avec doublons détecté(s), dont '+result.conflictingTimestampCount+' groupe(s) contradictoire(s) écarté(s). Les doublons identiques sont comptés une seule fois.'
   : 'Aucun doublon d’horodatage détecté dans les données analysées.';
@@ -82,10 +86,12 @@ export function renderDailyEnergyClimateContext(data,{dailyEnergyClimateContext,
  box.innerHTML=html;
 }
 
+/** @param {Array<Object>} data @param {{weeklyDiagnostic:HTMLElement|null,summarizeWeeklyDiagnostic?:Function,analysisContext?:object,format:Function}} options */
 export function renderWeeklyDiagnostic(data,{weeklyDiagnostic,summarizeWeeklyDiagnostic,analysisContext,format}){
  const box=weeklyDiagnostic;
  if(!box)return;
- const result=analysisContext?.weeklyDiagnostic ?? summarizeWeeklyDiagnostic(data);
+ const result=analysisContext?.weeklyDiagnostic ?? summarizeWeeklyDiagnostic?.(data);
+ if(!result)return;
  const duplicateSummary=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? '<p class="note">Contrôle des horodatages : '+(result.duplicateTimestampCount||0)+' horodatage(s) répété(s), dont '+(result.conflictingTimestampCount||0)+' avec des valeurs contradictoires. Les doublons identiques ne sont comptés qu’une fois ; les horodatages contradictoires sont exclus des calculs.</p>'
   : '';
