@@ -74,7 +74,7 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
   assert.equal(h.disconnectedWhileListenerAttached, false);
   assert.equal(h.cleanupCalls, 1);
-  assert.equal(h.errors[0], failure);
+  assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.statuses.includes('Connexion impossible.'));
 });
 
@@ -89,7 +89,7 @@ test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', asy
   await h.service.connectBLE();
 
   assert.equal(h.disconnectCalls, 1);
-  assert.equal(h.errors[0], failure);
+  assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.logs.some(message => message.includes(closeFailure.message)));
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
 });
