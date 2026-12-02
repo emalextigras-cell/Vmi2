@@ -11,6 +11,18 @@ export const LIVE_SENSOR_MAX_AGE_MS = 35 * 1000;
  * @param {{now?:number,cur?:LiveSensorValues,lastSeen?:LiveSensorTimestamps,maxAgeMs?:number}} [options] État courant et horodatages des notifications.
  * @returns {{ready:boolean,reasons:string[]}} État de disponibilité et causes de blocage.
  */
+/**
+ * Protège l'export CSV contre l'interprétation de texte restauré comme formule tableur.
+ * Les valeurs numériques restent numériques ; les chaînes dangereuses sont préfixées d'une apostrophe.
+ * @param {unknown} value Valeur de cellule.
+ * @returns {string} Cellule CSV échappée.
+ */
+export function escapeLiveSensorCsvCell(value) {
+  const text = value == null ? '' : typeof value === 'number' ? String(value).replace('.', ',') : String(value);
+  const safe = typeof value === 'string' && /^[\\t\\r ]*[=+\\-@]/.test(value) ? "'" + text : text;
+  return /[;"\\r\\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+}
+
 export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
   const reasons = [];
   const fresh = timestamp => Number.isFinite(timestamp) && timestamp <= now && now - timestamp <= maxAgeMs;
