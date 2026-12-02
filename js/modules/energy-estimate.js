@@ -2,6 +2,7 @@
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
 import { deduplicateByRelevantValues } from './history.js';
+import { localDateKey } from './date-utils.js';
 
 /**
  * Estimation indicative de l'énergie électrique du ventilateur PUREVENT.
@@ -190,7 +191,7 @@ export function summarizeFanEnergyByManualMode(history, options = {}) {
       const segmentEnd = Math.min(b.t, nextDay.getTime());
       if (!(segmentEnd > segmentStart)) break;
       const segmentHours = (segmentEnd - segmentStart) / 3600000;
-      const dayKey = [segmentDate.getFullYear(), String(segmentDate.getMonth() + 1).padStart(2, '0'), String(segmentDate.getDate()).padStart(2, '0')].join('-');
+      const dayKey = localDateKey(segmentStart);
       const daily = group.daily.get(dayKey) || { wh: 0, hours: 0 };
       daily.wh += wh * (segmentHours / hours);
       daily.hours += segmentHours;
