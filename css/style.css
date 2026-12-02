@@ -216,6 +216,16 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .diagnostic-page h3{margin:18px 0 8px}
 .diagnostic-page .diagnosis-period{padding:9px 11px;border-radius:var(--radius);background:var(--surface);font-size:.84rem;font-weight:650;font-variant-numeric:tabular-nums}
 .diagnostic-page .coverage-card{margin:12px 0 18px}
+.analysis-period-controls{display:grid;gap:8px;margin:12px 0 16px;padding:12px;border:1px solid var(--line);border-radius:var(--radius)}
+.analysis-period-controls [role="group"]{display:flex;flex-wrap:wrap;gap:7px}
+.analysis-period-controls button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.analysis-custom-range{align-items:center;flex-wrap:wrap}
+.analysis-custom-range input{max-width:170px;min-width:0}
+.analysis-subnav{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;scrollbar-width:thin}
+.analysis-subnav a{flex:0 0 auto;padding:7px 10px;border:1px solid var(--line);border-radius:999px;color:var(--accent);font-size:.82rem;font-weight:650;text-decoration:none;white-space:nowrap}
+.analysis-subsection{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:12px}
+.analysis-subsection>h3{margin:4px 0 10px}
+.analysis-subsection>h4{margin:14px 0 6px}
 .diagnosis-item{
   min-width:0;padding:14px 15px;border:1px solid var(--line);
   border-left:4px solid var(--blue);border-radius:11px;background:var(--surface);
