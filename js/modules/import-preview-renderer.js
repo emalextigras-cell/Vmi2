@@ -31,8 +31,8 @@ function appendList(doc, container, title, lines) {
  */
 export function renderImportPreview(preview, { documentRef = globalThis.document } = {}) {
   const container = documentRef.getElementById('importPreview');
-  const confirmButton = documentRef.getElementById('confirmImport');
-  const cancelButton = documentRef.getElementById('cancelImport');
+  const confirmButton = /** @type {HTMLButtonElement|null} */ (documentRef.getElementById('confirmImport'));
+  const cancelButton = /** @type {HTMLButtonElement|null} */ (documentRef.getElementById('cancelImport'));
   if (!container || !confirmButton || !cancelButton) return;
 
   container.replaceChildren();
