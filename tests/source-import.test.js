@@ -101,7 +101,7 @@ test('le gestionnaire d’import réel archive avant le parseur et l’ingestion
   const handlerEnd = app.indexOf('const details=', handlerStart);
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
-  assert.ok(handler.includes("await ingest(imported.records,'Import')"));
+  assert.ok(handler.includes("await ingest(parsed.records,'Import')"));
   assert.ok(handler.indexOf('await ingest(') > handler.indexOf('parseVmiImportRows('));
 });
 
