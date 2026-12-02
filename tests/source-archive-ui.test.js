@@ -11,7 +11,7 @@ test('la bibliothèque des sources archivées expose vérification et téléchar
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /Fichiers sources archivés/);
-  assert.match(html, /Télécharger l’original/);
+  assert.match(app, /Télécharger l’original/);
   assert.match(app, /import \{[^}]*verifySourceArchive[^}]*\} from '\.\/modules\/source-archive\.js';/);
   assert.match(app, /async function refreshSourceArchiveLibrary\(\)/);
   assert.match(app, /async function inspectSourceArchive\(id,statusNode\)/);
