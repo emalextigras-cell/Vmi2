@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords } from '../js/modules/dataio.js';
+import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from '../js/modules/dataio.js';
 import { historyToCsv } from '../js/modules/history-csv.js';
 
 test('parse les champs CSV entre guillemets contenant une virgule décimale',()=>{
@@ -206,4 +206,19 @@ test('isole toutes les lignes d’un horodatage contradictoire sans supprimer le
  assert.deepEqual(result.acceptedRecords, records.slice(0, 2));
  assert.deepEqual(result.conflictingRecords, records.slice(2));
  assert.strictEqual(result.conflictingRecords[0], records[2]);
+});
+
+
+test('bloque les conflits même lorsque leurs dates sont déjà admissibles', () => {
+  const safe = { t: Date.UTC(2026, 10, 10), sourceRow: 5 };
+  const conflictA = { t: Date.UTC(2026, 10, 11), sourceRow: 6 };
+  const conflictB = { t: Date.UTC(2026, 10, 11), sourceRow: 7 };
+
+  const result = partitionEligibleImportRecords(
+    [safe, conflictA, conflictB],
+    new Set([conflictA, conflictB])
+  );
+
+  assert.deepEqual(result.importableRecords, [safe]);
+  assert.deepEqual(result.conflictingEligibleRecords, [conflictA, conflictB]);
 });
