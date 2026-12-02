@@ -67,7 +67,7 @@ test('compte les lignes vides, dates invalides et lignes sans mesure sans perdre
  ];
  const before=structuredClone(rows);
  const result=parseVmiImportRows(rows,null,mapping);
- assert.deepEqual(result,{records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,noMeasurementRows:1,duplicateTimestampCount:0,conflictingTimestampCount:0});
+ assert.deepEqual(result,{records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,noMeasurementRows:1,duplicateTimestampCount:0,conflictingTimestampCount:0,conflictingTimestamps:[]});
  assert.deepEqual(rows,before);
 });
 
@@ -192,4 +192,19 @@ test('trace les lignes sources et signale les horodatages répétés contradicto
   assert.deepEqual(result.records.map(record => record.sourceRow), [5, 6, 7]);
   assert.equal(result.duplicateTimestampCount, 1);
   assert.equal(result.conflictingTimestampCount, 1);
+ assert.deepEqual(result.conflictingTimestamps, [result.records[0].t]);
+});
+
+test('isole toutes les lignes d’un horodatage contradictoire sans supprimer les doublons identiques', () => {
+ const records = [
+  { t: 1, debit: 120 },
+  { t: 1, debit: 120 },
+  { t: 2, debit: 121 },
+  { t: 2, debit: 130 }
+ ];
+ const { partitionConflictingImportRecords } = await import('../js/modules/dataio.js');
+ const result = partitionConflictingImportRecords(records, [2]);
+ assert.deepEqual(result.acceptedRecords, records.slice(0, 2));
+ assert.deepEqual(result.conflictingRecords, records.slice(2));
+ assert.strictEqual(result.conflictingRecords[0], records[2]);
 });
