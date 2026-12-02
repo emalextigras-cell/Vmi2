@@ -6,29 +6,8 @@
  * Ce module ne pilote pas la VMI et ne remplace aucun calcul métier :
  * il réutilise les résultats des modules d'analyse déjà présents.
  */
-import {
-  buildHygrometricDiagnosis,
-  median,
-  analyzeHygrometricPeriods,
-  summarizeDailyTrends,
-  analyzeHourlyPatterns,
-  detectRapidChanges,
-  analyzeSpeedLevels,
-  analyzeSpeedTimeContext,
-  summarizeEnergyReadiness,
-  summarizeOperatingReference,
-  summarizeRawVmiMode,
-  summarizeRawVmiSpeed,
-  summarizeTemperatureLimit
-} from './analysis.js';
-import { summarizeDataQuality } from './data-quality.js';
-import { analyzeSeasonalVentilation } from './seasonal-advice.js';
-import {
-  summarizeFanEnergyEstimate,
-  summarizeFanEnergyByManualMode
-} from './energy-estimate.js';
-import { summarizeDailyEnergyClimateContext } from './energy-climate.js';
-import { summarizeWeeklyDiagnostic } from './weekly-diagnostic.js';
+import { median } from './analysis.js';
+import { buildVmiAnalysisContext } from './analysis-context.js';
 import { formatDiagnosisConfidence } from './diagnostic-confidence.js';
 
 const fmt = (value, digits = 1) => Number.isFinite(value)
@@ -88,25 +67,27 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
     };
   }
 
-  // Calculs réutilisés : aucune nouvelle formule métier n'est introduite ici.
-  const diagnosis = analysisContext?.hygrometricDiagnosis ?? buildHygrometricDiagnosis(rows);
-  const quality = analysisContext?.dataQuality ?? summarizeDataQuality(rows);
-  const periods = analysisContext?.hygrometricPeriods ?? analyzeHygrometricPeriods(rows);
-  const daily = analysisContext?.dailyTrends ?? summarizeDailyTrends(rows);
-  const hourly = analysisContext?.hourlyPatterns ?? analyzeHourlyPatterns(rows, 3);
-  const rapid = analysisContext?.rapidChanges ?? detectRapidChanges(rows);
-  const speeds = analysisContext?.speedLevels ?? analyzeSpeedLevels(rows, minSamples, targetRH);
-  const speedTime = analysisContext?.speedTimeAssistant ?? analyzeSpeedTimeContext(rows, { minSamples: 10, minDays: 5 });
-  const seasonal = analysisContext?.seasonalVentilation ?? analyzeSeasonalVentilation(rows);
-  const fan = analysisContext?.fanEnergyEstimate ?? summarizeFanEnergyEstimate(rows);
-  const fanByMode = analysisContext?.fanEnergyByMode ?? summarizeFanEnergyByManualMode(rows);
-  const dailyEnergy = analysisContext?.dailyEnergyClimate ?? summarizeDailyEnergyClimateContext(rows);
-  const weekly = analysisContext?.weeklyDiagnostic ?? summarizeWeeklyDiagnostic(rows);
-  const readiness = analysisContext?.energyReadiness ?? summarizeEnergyReadiness(rows);
-  const operating = analysisContext?.operatingReference ?? summarizeOperatingReference(rows);
-  const rawModes = analysisContext?.rawVmiMode ?? summarizeRawVmiMode(rows);
-  const rawSpeeds = analysisContext?.rawVmiSpeed ?? summarizeRawVmiSpeed(rows);
-  const temperatureLimit = analysisContext?.temperatureLimit ?? summarizeTemperatureLimit(rows);
+  // L'assistant consomme le même contexte que les panneaux ; en appel autonome,
+  // il construit ce contexte avec les paramètres métier d'origine.
+  const sharedAnalysis = analysisContext ?? buildVmiAnalysisContext(rows, { targetRH, minSamples });
+  const diagnosis = sharedAnalysis.hygrometricDiagnosis;
+  const quality = sharedAnalysis.dataQuality;
+  const periods = sharedAnalysis.hygrometricPeriods;
+  const daily = sharedAnalysis.dailyTrends;
+  const hourly = sharedAnalysis.hourlyPatterns;
+  const rapid = sharedAnalysis.rapidChanges;
+  const speeds = sharedAnalysis.speedLevels;
+  const speedTime = sharedAnalysis.speedTimeAssistant;
+  const seasonal = sharedAnalysis.seasonalVentilation;
+  const fan = sharedAnalysis.fanEnergyEstimate;
+  const fanByMode = sharedAnalysis.fanEnergyByMode;
+  const dailyEnergy = sharedAnalysis.dailyEnergyClimate;
+  const weekly = sharedAnalysis.weeklyDiagnostic;
+  const readiness = sharedAnalysis.energyReadiness;
+  const operating = sharedAnalysis.operatingReference;
+  const rawModes = sharedAnalysis.rawVmiMode;
+  const rawSpeeds = sharedAnalysis.rawVmiSpeed;
+  const temperatureLimit = sharedAnalysis.temperatureLimit;
 
   const accepted = diagnosis.sampleCount || 0;
   const level = diagnosis.coverageLevel || 'indéterminée';
