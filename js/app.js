@@ -1,4 +1,4 @@
-import { DAY, pad, localDay, shiftDay, fmt, num, formatDuration, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
+import { DAY, pad, localDay, dayStart, shiftDay, fmt, num, formatDuration, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from './modules/backup.js';
@@ -39,6 +39,8 @@ import { renderTemporalAnalysisDetails } from './modules/temporal-analysis-rende
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
 import { selectAnalysisRange } from './modules/analysis-selection.js';
+import { buildHistoryChronology } from './modules/history-chronology.js';
+import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
@@ -80,6 +82,9 @@ let manualCommandPending=false,bluetoothService=null;
 let cur={},lastSeen={};
 let stateTelemetry=[];
 let liveSamples=[];
+let sourceArchives=[];
+/** @type {'all'|'imports'|'history'|'live'|'telemetry'} */
+let historySourceFilter='all';
 let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
 let liveCaptureStartPending=false;
 let liveSampleWrite=Promise.resolve();
@@ -795,6 +800,14 @@ $('clearDay').onclick=()=>{selectedDate=null;$('dayPicker').value='';resetChartV
 $('prev').onclick=()=>{selectedDate=shiftDay(selectedDate,-1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 $('next').onclick=()=>{selectedDate=shiftDay(selectedDate,1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{daysSetting=Number(b.dataset.days);selectedDate=null;$('dayPicker').value='';resetChartViews();render()});
+$('historySourceFilter').onchange=()=>{
+ const value=(/** @type {HTMLSelectElement} */ ($('historySourceFilter'))).value;
+ if(value==='all'||value==='imports'||value==='history'||value==='live'||value==='telemetry')historySourceFilter=value;
+ render();
+};
+$('historyCharts').addEventListener('toggle',event=>{
+ if((/** @type {HTMLDetailsElement} */ (event.currentTarget)).open)render();
+});
 Array.from(document.getElementsByTagName('button'))
  .filter(button=>button.hasAttribute('data-analysis-period'))
  .forEach(button=>button.onclick=()=>{
@@ -866,6 +879,7 @@ async function refreshSourceArchiveLibrary(){
  list.replaceChildren();
  try{
   const archives=await listSourceArchives(dbStore);
+  sourceArchives=archives;
   summary.textContent=archives.length
    ? archives.length+' fichier(s) source original(aux) archivé(s) localement. Les fichiers ne quittent pas cet appareil.'
    : 'Aucun fichier source archivé pour le moment. Les prochains imports CSV/XLS/XLSX seront conservés ici.';
@@ -908,8 +922,11 @@ async function refreshSourceArchiveLibrary(){
    card.append(title,metaLine,hash,actions,status);
    list.append(card);
   }
+  render();
  }catch(error){
+  sourceArchives=[];
   summary.textContent='Lecture des archives impossible : '+(error?.message||error);
+  render();
  }finally{
   if(button)button.disabled=false;
  }
@@ -1093,6 +1110,15 @@ $('diagCopy').onclick=async()=>{
 /* ---------- Graphiques SVG ---------- */
 /* Le direct reste une vue facultative ; toutes les analyses utilisent l’historique importé/téléchargé. */
 function selectedData(){return selectDataRange(hist,{selectedDate,daysSetting})}
+function selectedHistoryPeriodBounds(data){
+ if(selectedDate){
+  const start=dayStart(selectedDate),end=dayStart(shiftDay(selectedDate,1));
+  return {periodStart:start,periodEnd:end-1};
+ }
+ const timestamps=data.map(row=>row.t).filter(Number.isFinite);
+ const latest=timestamps.length?Math.max(...timestamps):Date.now();
+ return {periodStart:daysSetting?latest-daysSetting*DAY:MIN_VALID,periodEnd:latest};
+}
 let analysisSelectionCache={history:null,period:null,customStart:null,customEnd:null,data:null};
 function selectedHistoricalData(){
  if(analysisSelectionCache.history===hist&&analysisSelectionCache.period===analysisPeriod&&
@@ -1384,6 +1410,12 @@ function analyzeSpeeds(data,analysisContext){
 
 function render(){
  const data=selectedData();
+ const historyBounds=selectedHistoryPeriodBounds(data);
+ const chronology=buildHistoryChronology({
+  history:data,sourceArchives,liveSamples,stateTelemetry,metadata:meta,
+  sourceFilter:historySourceFilter,...historyBounds
+ });
+ renderHistoryChronologyView(chronology,{formatDate:fmtLocal,formatNumber:fmt});
  const analysisData=selectedHistoricalData();
  const analysisPeriodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
  Array.from(document.getElementsByTagName('button'))

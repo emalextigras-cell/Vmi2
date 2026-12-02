@@ -17,7 +17,7 @@
   <h1>VMI Purevent</h1>
   <p class="sub">Comprendre simplement le fonctionnement de ta VMI</p>
  </div>
- <div class="row"><span class="pill" id="ver">v19</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
+ <div class="row"><span class="pill" id="ver">v20</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
 
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
@@ -270,7 +270,8 @@
  <p class="note">Les opérations d’import, d’export et de sauvegarde sont regroupées ici. Les graphiques et la chronologie restent dans Historique ; les estimations énergétiques sont dans Analyses.</p>
  <div class="row"><a href="#historique">Importer un export VMI+ et consulter l’historique</a><a href="#advancedTools">Sauvegarder, restaurer ou exporter les données</a></div>
 </section><section class="card" id="historique">
- <h2>Historique et graphiques</h2>
+ <h2>Historique</h2>
+ <p class="note">La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
  <div class="row">
   <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
  </div>
@@ -289,6 +290,21 @@
  <button class="outline" id="backupReminderExport">Créer une sauvegarde JSON maintenant</button>
  <div id="fresh" class="advice"></div>
  <div id="importInfo" class="note"></div>
+ <div class="history-chronology-controls">
+  <label for="historySourceFilter">Source à afficher</label>
+  <select id="historySourceFilter">
+   <option value="all">Toutes les sources</option>
+   <option value="imports">Imports VMI+</option>
+   <option value="history">Historique sans provenance + synchronisation Bluetooth</option>
+   <option value="live">Captures de capteurs Bluetooth</option>
+   <option value="telemetry">Transitions d’état Bluetooth</option>
+  </select>
+  <p class="note">Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures live et les transitions d’état restent séparées. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Analyses.</p>
+ </div>
+ <h3>Chronologie</h3>
+ <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
+ <details id="historyCharts" class="history-charts">
+  <summary>Explorer les graphiques et la télémétrie</summary>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
  <h3>Humidité absolue exportée par VMI+ (valeurs brutes, unité différente du calcul g/m³ à confirmer)</h3><div id="chartVmiAbs" class="chart"></div>
  <h3>Humidité absolue calculée (g/m³)</h3><div id="chartHA" class="chart"></div>
@@ -306,6 +322,7 @@
  <details class="telemetry-transitions">
   <summary>Détail des 30 dernières transitions et du temps écoulé entre elles</summary>
   <div id="telemetryTransitionTable" class="telemetry-table-wrap"></div>
+ </details>
  </details>
 </section>
 
@@ -341,7 +358,7 @@
   <pre id="diagOut"></pre>
  </details>
 </details>
-<footer>VMI Purevent · version 19 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
+<footer>VMI Purevent · version 20 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
 </main>
 
 <script type="module" src="js/modules/navigation.js"></script>
