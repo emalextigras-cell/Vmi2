@@ -99,3 +99,28 @@ test('conserve séparément la connexion, la vitesse affichée et les états Blu
   assert.equal(result.observedVmi.lastStateAt, Date.UTC(2026, 0, 8));
   assert.equal(result.observedVmi.source, 'bluetooth-live');
 });
+
+
+test('expose les horodatages et âges des flux live sans les confondre avec l’historique', () => {
+  const history = makeHistory();
+  const now = history.at(-1).t + 10 * 60 * 1000;
+  const result = buildDashboardDecisionSummary({
+    history,
+    live: {
+      connected: false,
+      current: { vit: 2 },
+      lastSeen: {
+        salon: now - 1000,
+        probes: now - 2000,
+        state: now - 3000
+      }
+    }
+  }, now);
+
+  assert.equal(result.observedVmi.connection, 'disconnected');
+  assert.equal(result.observedVmi.agesMs.salon, 1000);
+  assert.equal(result.observedVmi.agesMs.probes, 2000);
+  assert.equal(result.observedVmi.agesMs.state, 3000);
+  assert.ok(result.findings.every(item => typeof item.code === 'string'));
+  assert.ok(result.history.latestAt < result.observedVmi.lastStateAt);
+});
