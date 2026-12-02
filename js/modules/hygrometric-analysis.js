@@ -93,84 +93,54 @@ function summarizePreparedHygrometricPeriods(rows, { threshold = 1, maxGapHours 
  * @returns {import('../types/vmi-types.js').HygrometricPeriodsResult} Périodes hygrométriques détectées.
  */
 export function analyzeHygrometricPeriods(data, options = {}) {
-  const rows = preparePairedHygrometricRows(data);
-  return summarizePreparedHygrometricPeriods(rows, options);
-}
-
-/**
- * Prépare une mesure intérieure en conservant la règle historique :
- * une seule ligne valide par horodatage, la dernière occurrence valide prévaut.
- * @param {VmiRecord} row Relevé brut.
- * @returns {{t:number,st:number,sh:number,indoorHA:number}|null} Mesure intérieure normalisée.
- */
-function prepareIndoorHygrometricRow(row) {
-  if (isPlaceholderSensorRecord(row) || !Number.isFinite(row?.t) ||
-      !Number.isFinite(new Date(row.t).getTime()) ||
-      !Number.isFinite(row.st) || !isPlausibleTemperature(row.st) ||
-      !Number.isFinite(row.sh) || !isPlausibleHumidity(row.sh)) return null;
-  const indoorHA = absoluteHumidity(row.st, row.sh);
-  if (!Number.isFinite(indoorHA)) return null;
-  return { t: row.t, st: row.st, sh: row.sh, indoorHA };
-}
-
-/**
- * Complète une mesure intérieure avec les deux mesures d'air entrant.
- * @param {VmiRecord} row Relevé brut.
- * @param {{t:number,st:number,sh:number,indoorHA:number}} indoor Mesure intérieure validée.
- * @returns {{t:number,st:number,sh:number,te:number,he:number,indoorHA:number,incomingHA:number,delta:number}|null}
- */
-function preparePairedHygrometricRow(row, indoor) {
-  if (!Number.isFinite(row.te) || !isPlausibleTemperature(row.te) ||
-      !Number.isFinite(row.he) || !isPlausibleHumidity(row.he)) return null;
-  const incomingHA = absoluteHumidity(row.te, row.he);
-  const delta = indoor.indoorHA - incomingHA;
-  if (!Number.isFinite(delta)) return null;
-  return { ...indoor, te: row.te, he: row.he, incomingHA, delta };
-}
-
-/** @param {Array<VmiRecord>} data @returns {Array<object>} Relevés intérieurs valides, uniques et triés. */
-function prepareIndoorHygrometricRows(data) {
-  const unique = new Map();
-  for (const row of Array.isArray(data) ? data : []) {
-    const prepared = prepareIndoorHygrometricRow(row);
-    if (prepared) unique.set(prepared.t, prepared);
+  const unique=new Map();
+  for(const r of Array.isArray(data)?data:[]){
+    if(isPlaceholderSensorRecord(r)||!Number.isFinite(r?.t)||!Number.isFinite(new Date(r.t).getTime())||
+      !Number.isFinite(r.st)||!isPlausibleTemperature(r.st)||
+      !Number.isFinite(r.sh)||!isPlausibleHumidity(r.sh)||
+      !Number.isFinite(r.te)||!isPlausibleTemperature(r.te)||
+      !Number.isFinite(r.he)||!isPlausibleHumidity(r.he))continue;
+    const delta=absoluteHumidity(r.st,r.sh)-absoluteHumidity(r.te,r.he);
+    if(Number.isFinite(delta))unique.set(r.t,{t:r.t,delta});
   }
-  return [...unique.values()].sort((a, b) => a.t - b.t);
+  const rows=[...unique.values()].sort((a,b)=>a.t-b.t);
+  return summarizePreparedHygrometricPeriods(rows,options);
 }
 
-/** @param {Array<VmiRecord>} data @returns {Array<object>} Relevés appariés valides, uniques et triés. */
-function preparePairedHygrometricRows(data) {
-  const unique = new Map();
-  for (const row of Array.isArray(data) ? data : []) {
-    const indoor = prepareIndoorHygrometricRow(row);
-    if (!indoor) continue;
-    const paired = preparePairedHygrometricRow(row, indoor);
-    if (paired) unique.set(paired.t, paired);
-  }
-  return [...unique.values()].sort((a, b) => a.t - b.t);
+function validHygroRow(r) {
+  if (isPlaceholderSensorRecord(r) || !Number.isFinite(r?.t) || !Number.isFinite(r.st) || !isPlausibleTemperature(r.st) ||
+      !Number.isFinite(r.sh) || !isPlausibleHumidity(r.sh)) return false;
+  const ha = absoluteHumidity(r.st, r.sh);
+  return Number.isFinite(ha);
 }
 
+/** Médianes journalières locales : aucune interpolation entre les jours. */
 /**
- * Calcule les médianes journalières à partir de mesures intérieures déjà validées.
- * @param {Array<{t:number,st:number,sh:number,indoorHA:number}>} rows Relevés uniques et triés.
- * @returns {import('../types/vmi-types.js').DailyTrendsResult}
+ * summarizeDailyTrends — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
+ * @param {VmiRecord[]} data Paramètre data.
+ * @returns {import('../types/vmi-types.js').DailyTrendsResult} Médianes journalières et évolutions.
  */
-function summarizePreparedDailyTrends(rows) {
+export function summarizeDailyTrends(data) {
   const days = new Map();
-  for (const row of rows) {
-    const date = new Date(row.t);
+  const uniqueRows = new Map();
+  for (const r of Array.isArray(data) ? data : []) {
+    if (!validHygroRow(r) || !Number.isFinite(new Date(r.t).getTime())) continue;
+    uniqueRows.set(r.t, r);
+  }
+  for (const r of uniqueRows.values()) {
+    const date = new Date(r.t);
     const key = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
     if (!days.has(key)) days.set(key, []);
-    days.get(key).push(row);
+    days.get(key).push(r);
   }
-  const daily = [...days.entries()].map(([date, dayRows]) => ({
+  const daily = [...days.entries()].map(([date, rows]) => ({
     date,
-    sampleCount: dayRows.length,
-    medianRH: median(dayRows.map(row => row.sh)),
-    medianTemperature: median(dayRows.map(row => row.st)),
-    medianAbsoluteHumidity: median(dayRows.map(row => row.indoorHA))
-  })).sort((a, b) => a.date.localeCompare(b.date));
-  const sufficientlySampled = daily.filter(day => day.sampleCount >= 3);
+    sampleCount: rows.length,
+    medianRH: median(rows.map(r => r.sh)),
+    medianTemperature: median(rows.map(r => r.st)),
+    medianAbsoluteHumidity: median(rows.map(r => absoluteHumidity(r.st, r.sh)))
+  })).sort((a,b) => a.date.localeCompare(b.date));
+  const sufficientlySampled = daily.filter(d => d.sampleCount >= 3);
   const last = sufficientlySampled.at(-1) || null;
   const previous = sufficientlySampled.length > 1 ? sufficientlySampled.at(-2) : null;
   return {
@@ -183,16 +153,6 @@ function summarizePreparedDailyTrends(rows) {
   };
 }
 
-/** Médianes journalières locales : aucune interpolation entre les jours. */
-/**
- * summarizeDailyTrends — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
- * @param {VmiRecord[]} data Paramètre data.
- * @returns {import('../types/vmi-types.js').DailyTrendsResult} Médianes journalières et évolutions.
- */
-export function summarizeDailyTrends(data) {
-  return summarizePreparedDailyTrends(prepareIndoorHygrometricRows(data));
-}
-
 /** Profils horaires locaux. Une tranche n'est interprétée qu'à partir de 3 relevés. */
 /**
  * analyzeHourlyPatterns — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
@@ -201,19 +161,10 @@ export function summarizeDailyTrends(data) {
  * @returns {import('../types/vmi-types.js').HourlyPatternsResult} Répartition horaire des mesures.
  */
 export function analyzeHourlyPatterns(data, minSamples = 3) {
-  return analyzePreparedHourlyPatterns(preparePairedHygrometricRows(data), minSamples);
-}
-
-/**
- * Calcule les profils horaires à partir de mesures appariées déjà validées.
- * @param {Array<{t:number,sh:number,delta:number}>} rows Relevés uniques et triés.
- * @param {number} minSamples Seuil de relevés par tranche.
- * @returns {import('../types/vmi-types.js').HourlyPatternsResult}
- */
-function analyzePreparedHourlyPatterns(rows, minSamples = 3) {
   if (!Number.isInteger(minSamples) || minSamples <= 0) {
     throw new RangeError('minSamples doit être un entier strictement positif.');
   }
+
   const buckets = Array.from({length:4}, (_,i) => ({
     label: ['00–05 h','06–11 h','12–17 h','18–23 h'][i],
     startHour: i*6,
@@ -222,17 +173,24 @@ function analyzePreparedHourlyPatterns(rows, minSamples = 3) {
     medianDelta: null
   }));
   const values = buckets.map(() => ({rh:[], delta:[]}));
-  for (const row of rows) {
-    const bucket = Math.floor(new Date(row.t).getHours()/6);
-    values[bucket].rh.push(row.sh);
-    values[bucket].delta.push(row.delta);
+  const uniqueRows = new Map();
+  for (const r of Array.isArray(data) ? data : []) {
+    if (!validHygroRow(r) || !Number.isFinite(new Date(r.t).getTime()) ||
+        !Number.isFinite(r.te) || !isPlausibleTemperature(r.te) ||
+        !Number.isFinite(r.he) || !isPlausibleHumidity(r.he)) continue;
+    uniqueRows.set(r.t, r);
+  }
+  for (const r of uniqueRows.values()) {
+    const bucket = Math.floor(new Date(r.t).getHours()/6);
+    values[bucket].rh.push(r.sh);
+    values[bucket].delta.push(absoluteHumidity(r.st,r.sh)-absoluteHumidity(r.te,r.he));
   }
   for (let i=0;i<buckets.length;i++) {
-    const value = values[i];
-    buckets[i].sampleCount = value.rh.length;
-    if (value.rh.length >= minSamples) {
-      buckets[i].medianRH = median(value.rh);
-      buckets[i].medianDelta = median(value.delta);
+    const v=values[i];
+    buckets[i].sampleCount=v.rh.length;
+    if(v.rh.length>=minSamples) {
+      buckets[i].medianRH=median(v.rh);
+      buckets[i].medianDelta=median(v.delta);
     }
   }
   return { buckets, minSamples };
@@ -248,40 +206,34 @@ function analyzePreparedHourlyPatterns(rows, minSamples = 3) {
  * @param {{maxGapHours?: number, rhJump?: number, absoluteHumidityJump?: number}} options Seuils de détection des variations rapides.
  * @returns {Array<{start:number,end:number,gapMs:number,deltaRH:number,deltaAbsoluteHumidity:number,reasons:string[]}>} Événements de variation rapide.
  */
-export function detectRapidChanges(data, options = {}) {
-  return detectPreparedRapidChanges(prepareIndoorHygrometricRows(data), options);
-}
-
-/**
- * Détecte les variations rapides sur des mesures intérieures déjà validées.
- * @param {Array<{t:number,sh:number,indoorHA:number}>} rows Relevés uniques et triés.
- * @param {{maxGapHours?:number,rhJump?:number,absoluteHumidityJump?:number}} options Seuils.
- * @returns {Array<object>} Événements détectés.
- */
-function detectPreparedRapidChanges(rows, {
-  maxGapHours = 2,
-  rhJump = 15,
-  absoluteHumidityJump = 3
-} = {}) {
+export function detectRapidChanges(data, { maxGapHours = 2, rhJump = 15, absoluteHumidityJump = 3 } = {}) {
   for (const [name, value] of Object.entries({ maxGapHours, rhJump, absoluteHumidityJump })) {
     if (!Number.isFinite(value) || value <= 0) {
       throw new RangeError(`${name} doit être un nombre fini strictement positif.`);
     }
   }
-  const events = [];
-  const maxGap = maxGapHours * 60 * 60 * 1000;
-  for (let i = 1; i < rows.length; i++) {
-    const a = rows[i-1], b = rows[i], gap = b.t - a.t;
-    if (gap <= 0 || gap > maxGap) continue;
-    const deltaRH = b.sh - a.sh;
-    const deltaHA = b.indoorHA - a.indoorHA;
-    if (Math.abs(deltaRH) >= rhJump || Math.abs(deltaHA) >= absoluteHumidityJump) {
+
+  // Une seule observation par horodatage : la dernière ligne valide prévaut.
+  // Une ligne invalide est ignorée et ne remplace jamais une mesure exploitable.
+  const uniqueRows=new Map();
+  for(const row of Array.isArray(data)?data:[]){
+    if(!validHygroRow(row)||!Number.isFinite(new Date(row.t).getTime()))continue;
+    uniqueRows.set(row.t,{t:row.t,rh:row.sh,ha:absoluteHumidity(row.st,row.sh)});
+  }
+  const rows=[...uniqueRows.values()].sort((a,b)=>a.t-b.t);
+  const events=[];
+  const maxGap=maxGapHours*60*60*1000;
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i],gap=b.t-a.t;
+    if(gap<=0||gap>maxGap)continue;
+    const deltaRH=b.rh-a.rh,deltaHA=b.ha-a.ha;
+    if(Math.abs(deltaRH)>=rhJump||Math.abs(deltaHA)>=absoluteHumidityJump){
       events.push({
-        start: a.t, end: b.t, gapMs: gap,
-        deltaRH, deltaAbsoluteHumidity: deltaHA,
-        reasons: [
-          ...(Math.abs(deltaRH) >= rhJump ? ['relative-humidity'] : []),
-          ...(Math.abs(deltaHA) >= absoluteHumidityJump ? ['absolute-humidity'] : [])
+        start:a.t,end:b.t,gapMs:gap,
+        deltaRH,deltaAbsoluteHumidity:deltaHA,
+        reasons:[
+          ...(Math.abs(deltaRH)>=rhJump?['relative-humidity']:[]),
+          ...(Math.abs(deltaHA)>=absoluteHumidityJump?['absolute-humidity']:[ ])
         ]
       });
     }
@@ -289,33 +241,6 @@ function detectPreparedRapidChanges(rows, {
   return events;
 }
 
-/**
- * Prépare les quatre analyses de panneaux en deux flux cohérents :
- * mesures intérieures pour les tendances et variations rapides ; mesures appariées
- * pour les périodes et profils horaires. Chaque flux conserve sa règle de validation
- * et de dédoublonnage d'origine.
- * @param {Array<VmiRecord>} data Historique brut.
- * @returns {object} Résultats des analyses hygrométriques des panneaux.
- */
-export function buildHygrometricPanelContext(data) {
-  const indoorByTimestamp = new Map();
-  const pairedByTimestamp = new Map();
-  for (const row of Array.isArray(data) ? data : []) {
-    const indoor = prepareIndoorHygrometricRow(row);
-    if (!indoor) continue;
-    indoorByTimestamp.set(indoor.t, indoor);
-    const paired = preparePairedHygrometricRow(row, indoor);
-    if (paired) pairedByTimestamp.set(paired.t, paired);
-  }
-  const indoorRows = [...indoorByTimestamp.values()].sort((a, b) => a.t - b.t);
-  const pairedRows = [...pairedByTimestamp.values()].sort((a, b) => a.t - b.t);
-  return {
-    hygrometricPeriods: summarizePreparedHygrometricPeriods(pairedRows, { threshold: 1, maxGapHours: 2 }),
-    dailyTrends: summarizePreparedDailyTrends(indoorRows),
-    hourlyPatterns: analyzePreparedHourlyPatterns(pairedRows, 3),
-    rapidChanges: detectPreparedRapidChanges(indoorRows)
-  };
-}
 
 /**
  * Compare les créneaux horaires sur les mêmes dates et avec un poids égal par jour.
@@ -642,7 +567,7 @@ function prepareHygrometricRows(inputRows) {
     ?Math.round((observedHours/coverageSpanHours)*1000)/10:null;
   const dryShare=periods.observedDurationMs?periods.dryDurationMs/periods.observedDurationMs:null;
   const humidShare=periods.observedDurationMs?periods.humidDurationMs/periods.observedDurationMs:null;
-  const daily=summarizePreparedDailyTrends(rows);
+  const daily=summarizeDailyTrends(rows);
   const dailyAirContext=new Map();
   for(const row of rows){
     const date=dayKey(row.t);
@@ -665,7 +590,7 @@ function prepareHygrometricRows(inputRows) {
     baselineTrendMedian,recentTrendMedian,trendChange,trendDirectionalDays
   }=analyzeHygrometricTrend(daily.days,trendDelta);
 
-  const hourly=analyzePreparedHourlyPatterns(rows,5);
+  const hourly=analyzeHourlyPatterns(rows,5);
   // Index unique : tranche de 6 h -> jour local -> relevés.
   // Toutes les comparaisons horaires réutilisent ces groupes au lieu de filtrer
   // l'historique complet pour chaque paire et chaque date.
