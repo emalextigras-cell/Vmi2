@@ -115,9 +115,11 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
   setText('dashboardOperatingBoost', 'Boost : ' + stateLabel(observed.boostValue));
   setText('dashboardOperatingVacation', 'Vacances : ' + stateLabel(observed.vacationValue));
   const seen = observed.agesMs || {};
-  const freshness = ['salon', 'probes', 'state'].map(key =>
-    key + ' : ' + formatAge(seen[key])
-  );
+  const freshness = [
+    'salon : ' + formatAge(seen.salon),
+    'sondes : ' + formatAge(seen.probes),
+    'état VMI : ' + formatAge(seen.state)
+  ];
   setText('dashboardLiveFreshness', 'Dernières réceptions Bluetooth — ' + freshness.join(' · ') +
     '. Les valeurs observées ne sont pas assimilées à l’historique.');
 
