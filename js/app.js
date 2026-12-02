@@ -37,6 +37,7 @@ import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
 import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
+import { selectAnalysisRange } from './modules/analysis-selection.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
@@ -85,6 +86,7 @@ let stateTelemetryRangeDays=30;
 let stateTelemetryWrite=Promise.resolve();
 /** @type {VmiRecord[]} */ let hist=[];
 let selectedDate=null,daysSetting=30;
+let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0;
 let download={on:false,rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
@@ -1076,13 +1078,18 @@ $('diagCopy').onclick=async()=>{
 /* ---------- Graphiques SVG ---------- */
 /* Le direct reste une vue facultative ; toutes les analyses utilisent l’historique importé/téléchargé. */
 function selectedData(){return selectDataRange(hist,{selectedDate,daysSetting})}
-let historicalSelectionCache={history:null,selectedDate:null,daysSetting:null,data:null};
+let analysisSelectionCache={history:null,period:null,customStart:null,customEnd:null,data:null};
 function selectedHistoricalData(){
- if(historicalSelectionCache.history===hist&&historicalSelectionCache.selectedDate===selectedDate&&historicalSelectionCache.daysSetting===daysSetting){
-  return historicalSelectionCache.data;
+ if(analysisSelectionCache.history===hist&&analysisSelectionCache.period===analysisPeriod&&
+    analysisSelectionCache.customStart===analysisCustomStart&&analysisSelectionCache.customEnd===analysisCustomEnd){
+  return analysisSelectionCache.data;
  }
- const data=selectDataRange(hist,{selectedDate,daysSetting});
- historicalSelectionCache={history:hist,selectedDate,daysSetting,data};
+ const data=selectAnalysisRange(hist,{
+  period:analysisPeriod,
+  customStart:analysisCustomStart,
+  customEnd:analysisCustomEnd
+ });
+ analysisSelectionCache={history:hist,period:analysisPeriod,customStart:analysisCustomStart,customEnd:analysisCustomEnd,data};
  return data;
 }
 
