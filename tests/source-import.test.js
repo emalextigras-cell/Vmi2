@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import {
+  archiveAndImportSource,
+  SourceImportError
+} from '../js/modules/source-import.js';
+import { getSourceArchive } from '../js/modules/source-archive.js';
+
+function createFile(content, name = 'mesures.csv') {
+  const blob = new Blob([content], { type: 'text/csv' });
+  Object.defineProperties(blob, {
+    name: { value: name },
+    lastModified: { value: 1796198400000 }
+  });
+  return blob;
+}
+
+function createStore({ failWrite = false, initial = [] } = {}) {
+  const values = new Map(initial);
+  return {
+    values,
+    async get(key) {
+      return values.get(key);
+    },
+    async setMany(entries) {
+      if (failWrite) throw new Error('quota exceeded');
+      const next = new Map(values);
+      for (const [key, value] of entries) next.set(key, value);
+      values.clear();
+      for (const [key, value] of next) values.set(key, value);
+    }
+  };
+}
+
+test('archive le fichier exact avant de lancer le traitement et retourne son résultat', async () => {
+  const file = createFile('Date,Mode,Debit\n02/12/2026 10:00:00,1,125');
+  const store = createStore();
+  let callbackFile = null;
+  const { archive, result } = await archiveAndImportSource(file, store, async source => {
+    callbackFile = source;
+    const record = await getSourceArchive(store, archiveIdFromStore(store));
+    assert.equal(await record.blob.text(), await file.text());
+    return { importedRows: 1 };
+  }, { importedAt: '2026-12-02T10:00:00.000Z' });
+
+  assert.strictEqual(callbackFile, file);
+  assert.equal(result.importedRows, 1);
+  assert.equal(archive.duplicate, false);
+  assert.equal(archive.metadata.fileName, 'mesures.csv');
+  assert.equal(archive.metadata.size, file.size);
+});
+
+function archiveIdFromStore(store) {
+  return [...store.values.keys()].find(key => key.startsWith('sourceArchive:') && key !== 'sourceArchive:index')
+    ?.slice('sourceArchive:'.length);
+}
+
+test('un échec d’archivage bloque le parseur et préserve intégralement l’historique', async () => {
+  const history = [{ t: 1796198400000, rk: '02/12/2026 10:00:00', sh: 48 }];
+  const store = createStore({ failWrite: true, initial: [['hist', history]] });
+  let callbackCalled = false;
+
+  await assert.rejects(
+    archiveAndImportSource(createFile('CSV'), store, async () => {
+      callbackCalled = true;
+      return 'ne doit jamais être appelé';
+    }),
+    /quota exceeded/
+  );
+
+  assert.equal(callbackCalled, false);
+  assert.strictEqual(store.values.get('hist'), history);
+  assert.deepEqual([...store.values.keys()], ['hist']);
+});
+
+test('si le traitement échoue après archivage, l’original reste conservé et identifié', async () => {
+  const file = createFile('fichier mal formé');
+  const store = createStore();
+
+  await assert.rejects(
+    archiveAndImportSource(file, store, async () => {
+      throw new Error('En-tête VMI+ introuvable');
+    }),
+    async error => {
+      assert.ok(error instanceof SourceImportError);
+      assert.equal(error.message, 'En-tête VMI+ introuvable');
+      assert.equal(error.archive.fileName, 'mesures.csv');
+      const record = await getSourceArchive(store, error.archive.id);
+      assert.equal(await record.blob.text(), 'fichier mal formé');
+      return true;
+    }
+  );
+});
+
+test('le gestionnaire d’import réel archive avant le parseur et l’ingestion', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /import \{ archiveAndImportSource, SourceImportError \} from '\.\/modules\/source-import\.js';/);
+  assert.match(app, /archiveAndImportSource\(file, dbStore, async sourceFile => \{/);
+  const handlerStart = app.indexOf('archiveAndImportSource(file, dbStore, async sourceFile => {');
+  const handlerEnd = app.indexOf('const details=', handlerStart);
+  const handler = app.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
+  assert.ok(handler.includes("await ingest(imported.records,'Import')"));
+  assert.ok(handler.indexOf('await ingest(') > handler.indexOf('parseVmiImportRows('));
+});
+
+test('le nouveau module est ajouté au précache hors ligne', async () => {
+  const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(serviceWorker, /'\.\/js\/modules\/source-import\.js'/);
+});
