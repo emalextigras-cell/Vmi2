@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getColumnMapping, recFrom } from '../js/modules/dataio.js';
+
+test('recFrom conserve les champs énergétiques VMI+ sous forme brute', () => {
+  const headers = [
+    'Date','Cons Res','Cons HydroR','Cons TMax','Kmoteur','Jmoteur',
+    'Kreseau','Jreseau','Pression Moteur','Debit','Cons Dp',
+    'Tachy (rpm)','PWM (1/1000)','Offset Press','% fonct','% fonct.1','Dcint','Tempext'
+  ];
+  const values = [
+    '10/11/2026 16:45:35','4','0','25','4225','47',
+    '1268','99','11,2','121','112','1376','348','0','2','0','0','26,4'
+  ];
+  const record = recFrom(values, null, getColumnMapping(headers));
+  assert.ok(record);
+  assert.equal(record.consResRaw, 4);
+  assert.equal(record.consHydroRRaw, 0);
+  assert.equal(record.consTmaxRaw, 25);
+  assert.equal(record.tExt, 26.4);
+  assert.equal(record.kmoteurRaw, 4225);
+  assert.equal(record.jmoteurRaw, 47);
+  assert.equal(record.kreseauRaw, 1268);
+  assert.equal(record.jreseauRaw, 99);
+  assert.equal(record.motorPressureRaw, 11.2);
+  assert.equal(record.debit, 121);
+  assert.equal(record.consDpRaw, 112);
+  assert.equal(record.rpm, 1376);
+  assert.equal(record.vmiPwmRaw, 348);
+  assert.equal(record.offsetPressureRaw, 0);
+  assert.equal(record.operatingPctRaw, 2);
+  assert.equal(record.operatingPct2Raw, 0);
+  assert.equal(record.dcintRaw, 0);
+});
+
+test('distingue les deux colonnes VMI+ portant le même en-tête % fonct', () => {
+  const headers = ['Date', '% fonct', 'Colonne intermédiaire', '% fonct'];
+  const values = ['10/11/2026 16:45:35', '7', 'sans objet', '3'];
+  const mapping = getColumnMapping(headers);
+  const record = recFrom(values, null, mapping);
+  assert.ok(record);
+  assert.equal(record.operatingPctRaw, 7);
+  assert.equal(record.operatingPct2Raw, 3);
+});
+
+test('conserve Mode séparément de Vitesse dans un export VMI+', () => {
+  const headers = ['Date', 'Mode', 'Vitesse', 'Debit'];
+  const values = ['10/11/2026 16:45:35', '2', '5', '151'];
+  const record = recFrom(values, null, getColumnMapping(headers));
+  assert.ok(record);
+  assert.equal(record.vmiModeRaw, 2);
+  assert.equal(record.vmiSpeedRaw, 5);
+  assert.equal(record.vit, null);
+});
