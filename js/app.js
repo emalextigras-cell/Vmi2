@@ -1145,7 +1145,16 @@ function renderTemporalAnalysis(analysisContext){
 }
 
 
-function renderIntelligentDiagnosis(result){
+function renderIntelligentDiagnosis(result, data = []){
+ const period=$('diagnosisPeriod');
+ const timestamps=filterRawDateHistory(Array.isArray(data)?data:[],MIN_VALID)
+  .map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
+ if(period){
+  period.textContent=timestamps.length
+   ? 'Période analysée : '+fmtLocal(Math.min(...timestamps))+' → '+fmtLocal(Math.max(...timestamps))+' · '+timestamps.length+' relevé(s) transmis au diagnostic.'
+   : 'Période analysée : aucune date exploitable dans la sélection.';
+ }
+
  const box=$('diagnosisStatus'), evidence=$('diagnosisEvidence'), limits=$('diagnosisLimits');
  const coverageValue=$('coverageValue'), coverageDescription=$('coverageDescription'), coverageMethod=$('coverageMethod');
  const available=result.status==='analysis-available';
@@ -1392,7 +1401,7 @@ function render(){
  qualityBox.textContent='Contrôle qualité de l’historique analysé : '+coverageText+missingText+invalidText+spikeText+' Les données manquantes réduisent la couverture ; elles ne sont pas considérées comme des anomalies.';
  renderCharts(data,selectedDate,$);
  renderStateTelemetryPanel();
- renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis);
+ renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData);
  renderTemporalAnalysis(analysisContext);analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderFreshness();
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;

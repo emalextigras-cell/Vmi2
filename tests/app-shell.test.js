@@ -32,7 +32,7 @@ test('SheetJS est chargé depuis le bundle local avec une empreinte SRI', async 
   const integrity = createHash('sha384').update(bundle).digest('base64');
   assert.ok(app.includes(`url:'./vendor/xlsx.full.min.js',integrity:'sha384-${integrity}'`));
   assert.match(bundle, /^\/\*! xlsx\.js \(C\) 2013-present SheetJS/);
-  assert.match(core, /APP_VERSION = '16'/);
+  assert.match(core, /APP_VERSION = '17'/);
 });
 
 
@@ -52,7 +52,7 @@ test('la navigation principale expose les six rubriques UX sans déplacer le blo
   const nav = html.slice(html.indexOf('<nav class="main-nav"'), html.indexOf('</nav>'));
   for (const [id, label] of [
     ['accueil', 'Accueil'],
-    ['diagnosisStatus', 'Diagnostic'],
+    ['diagnostic', 'Diagnostic'],
     ['analyses', 'Analyses'],
     ['historique', 'Historique'],
     ['reglages', 'Connexion'],

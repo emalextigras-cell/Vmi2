@@ -17,7 +17,7 @@ test('la navigation principale expose les six rubriques UX validées', async () 
 
   assert.deepEqual(links, [
     { id: 'accueil', label: 'Accueil' },
-    { id: 'diagnosisStatus', label: 'Diagnostic' },
+    { id: 'diagnostic', label: 'Diagnostic' },
     { id: 'analyses', label: 'Analyses' },
     { id: 'historique', label: 'Historique' },
     { id: 'reglages', label: 'Connexion' },

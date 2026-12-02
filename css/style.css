@@ -213,6 +213,9 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .assistant-detail{padding-bottom:5px}
 .assistant-detail li,.assistant-details li{margin:5px 0;color:var(--muted)}
 .diagnosis-list{display:grid;gap:10px;margin:12px 0}
+.diagnostic-page h3{margin:18px 0 8px}
+.diagnostic-page .diagnosis-period{padding:9px 11px;border-radius:var(--radius);background:var(--surface);font-size:.84rem;font-weight:650;font-variant-numeric:tabular-nums}
+.diagnostic-page .coverage-card{margin:12px 0 18px}
 .diagnosis-item{
   min-width:0;padding:14px 15px;border:1px solid var(--line);
   border-left:4px solid var(--blue);border-radius:11px;background:var(--surface);
