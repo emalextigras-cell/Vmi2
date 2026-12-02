@@ -1,4 +1,4 @@
-/** @typedef {import('./source-archive.js').SourceArchiveIndexEntry} SourceArchiveIndexEntry */
+/** @typedef {{id:string,sha256:string,fileName:string,mimeType:string,size:number,lastModified:number|null,format:string,importedAt:string,lastImportedAt:string,importCount:number}} SourceArchiveIndexEntry */
 
 import { saveSourceArchive } from './source-archive.js';
 
@@ -13,7 +13,8 @@ export class SourceImportError extends Error {
    */
   constructor(cause, archive) {
     const message = cause instanceof Error ? cause.message : String(cause ?? 'Erreur inconnue pendant l’import.');
-    super(message, { cause });
+    super(message);
+    /** @type {unknown} */ (this.originalError = cause);
     this.name = 'SourceImportError';
     this.archive = archive;
   }
