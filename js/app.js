@@ -1380,6 +1380,19 @@ function analyzeSpeeds(data,analysisContext){
 function render(){
  const data=selectedData();
  const analysisData=selectedHistoricalData();
+ const analysisPeriodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
+ document.querySelectorAll('[data-analysis-period]').forEach(button=>{
+  button.setAttribute('aria-pressed',String(button.dataset.analysisPeriod===analysisPeriod));
+ });
+ const analysisTimestamps=analysisData.map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
+ const analysisPeriodStatus=$('analysisPeriodStatus');
+ if(analysisTimestamps.length){
+  analysisPeriodStatus.textContent=analysisPeriodLabels[analysisPeriod]+' · '+fmtLocal(Math.min(...analysisTimestamps))+' → '+fmtLocal(Math.max(...analysisTimestamps))+' · '+analysisData.length+' relevé(s).';
+ }else{
+  analysisPeriodStatus.textContent=analysisPeriod==='custom'
+   ? 'Aucun relevé dans cette plage personnalisée. Vérifie les dates et la disponibilité de l’historique.'
+   : analysisPeriodLabels[analysisPeriod]+' : aucun relevé historique exploitable dans cette période.';
+ }
  const analysisContext=buildVmiAnalysisContext(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)});
   const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
   const dashboardSummary=buildDashboardDecisionSummary({
