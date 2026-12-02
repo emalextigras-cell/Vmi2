@@ -44,3 +44,20 @@ test('affiche le nombre de jours communs entre niveaux réellement comparables',
   assert.equal(ready.length,2);
   assert.ok(ready.every(g=>g.sharedDays===3));
 });
+
+
+test('analyzeSpeedTimeContext conserve les clés de jour locales aux changements de date', () => {
+  const firstDay = new Date(2026, 10, 1, 23, 55).getTime();
+  const secondDay = new Date(2026, 10, 2, 0, 5).getTime();
+  const rows = [
+    { t: firstDay, vmiModeRaw: 1, st: 20, sh: 50, te: 10, he: 60 },
+    { t: secondDay, vmiModeRaw: 1, st: 20, sh: 50, te: 10, he: 60 },
+    { t: firstDay, vmiModeRaw: 2, st: 20, sh: 60, te: 10, he: 60 },
+    { t: secondDay, vmiModeRaw: 2, st: 20, sh: 60, te: 10, he: 60 }
+  ];
+  const result = analyzeSpeedTimeContext(rows, { minSamples: 2, minDays: 2 });
+  const comparison = result.comparisons.find(item =>
+    item.speeds[0] === 1 && item.speeds[1] === 2
+  );
+  assert.equal(comparison.sharedDays, 2);
+});
