@@ -1,7 +1,8 @@
 import { DAY, pad, localDay, shiftDay, fmt, num, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
-import { createBackupSnapshot, mergeBackupData } from './modules/backup.js';
+import { createBackupSnapshot, createBackupSnapshotV2, mergeBackupData } from './modules/backup.js';
+import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
 import { requestPersistentStorage } from './modules/storage-persistence.js';
@@ -689,10 +690,14 @@ async function restoreBackup(obj){
  const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
  const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
  if(result.meta.lastSync!==meta.lastSync)entries.push(['meta',result.meta]);
- // Ne modifier l'état en mémoire qu'après validation atomique du stockage local.
- await dbSetMany(entries);
+ const sourceRestore = (obj.version ?? 1) === 2
+  ? await prepareSourceArchiveRestoreEntries(obj.sourceArchives,dbStore)
+  : {entries:[],archiveCount:0};
+ // Toutes les archives sont décodées et vérifiées avant cette transaction unique.
+ // Une archive invalide empêche donc aussi la fusion de l'historique.
+ await dbSetMany([...entries,...sourceRestore.entries]);
  hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;
- return {add:result.addedHistory,enriched:result.enrichedHistory};
+ return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount};
 }
 $('expHist').onclick=()=>{
  const rows=filterRawDateHistory(hist,MIN_VALID);
@@ -703,19 +708,53 @@ $('expHist').onclick=()=>{
 async function exportBackup(){
  try{
   const nextMeta={...meta,lastBackupAt:Date.now()};
-  const backup=createBackupSnapshot({hist,live:[],meta:nextMeta,stateTelemetry});
+  const includeSources=$('includeSourceArchives').checked;
+  let backup;
+  if(includeSources){
+   const sourceMetadata=await listSourceArchives(dbStore);
+   const sourceRecords=await Promise.all(sourceMetadata.map(async entry=>{
+    const record=await getSourceArchive(dbStore,entry.id);
+    if(!record)throw new Error(`Archive source absente du stockage : ${entry.fileName}`);
+    return record;
+   }));
+   backup=await createBackupSnapshotV2({hist,live:[],meta:nextMeta,stateTelemetry,sourceArchives:sourceRecords});
+  }else{
+   backup=createBackupSnapshot({hist,live:[],meta:nextMeta,stateTelemetry});
+  }
   downloadText(JSON.stringify(backup),`vmi-sauvegarde-${localDay()}.json`,'application/json',false);
   await dbSet('meta',nextMeta);
   meta=nextMeta;
-  $('backupInfo').textContent=`Fichier JSON généré pour ${hist.length} relevés. Vérifie le téléchargement et conserve ce fichier hors de ce navigateur.`;
+  const sourceCount=Array.isArray(backup.sourceArchives)?backup.sourceArchives.length:0;
+  $('backupInfo').textContent=`Sauvegarde JSON v${backup.version} générée pour ${hist.length} relevés${backup.version===2?` et ${sourceCount} fichier(s) source original(aux)`:''}. Vérifie le téléchargement et conserve ce fichier hors de ce navigateur.`;
   renderBackupReminder();
  }catch(error){
   $('backupInfo').textContent='Sauvegarde impossible : '+(error?.message||error);
   recordError('Mise à jour de la date de sauvegarde impossible : '+(error?.message||error));
  }
 }
+async function updateBackupSourceEstimate(){
+ const box=$('backupSourceEstimate');
+ const include=$('includeSourceArchives');
+ if(!box||!include)return;
+ if(!include.checked){box.textContent='Sauvegarde standard : format v1, sans les fichiers sources originaux.';return;}
+ try{
+  const archives=await listSourceArchives(dbStore);
+  const sourceBytes=archives.reduce((total,entry)=>total+entry.size,0);
+  const base=createBackupSnapshot({hist,live:[],meta,stateTelemetry});
+  const baseBytes=new TextEncoder().encode(JSON.stringify(base)).byteLength;
+  const metadataBytes=new TextEncoder().encode(JSON.stringify(archives)).byteLength;
+  const base64Bytes=Math.ceil(sourceBytes/3)*4;
+  const estimate=baseBytes+metadataBytes+base64Bytes;
+  const formatBytes=value=>value<1024?`${value} o`:value<1024*1024?`${(value/1024).toFixed(1)} Ko`:`${(value/1048576).toFixed(2)} Mo`;
+  box.textContent=`Format v2 : ${archives.length} fichier(s) source, ${formatBytes(sourceBytes)} originaux. Taille JSON estimée : environ ${formatBytes(estimate)} (encodage base64 inclus).`;
+ }catch(error){
+  box.textContent='Estimation indisponible : '+(error?.message||error);
+ }
+}
+$('includeSourceArchives').onchange=()=>{void updateBackupSourceEstimate()};
 $('backupReminderExport').onclick=exportBackup;
 $('expBackup').onclick=exportBackup;
+void updateBackupSourceEstimate();
 $('restoreFile').onchange=async e=>{
  const input=e.currentTarget instanceof HTMLInputElement?e.currentTarget:null;
  if(!input)return;
@@ -724,8 +763,9 @@ $('restoreFile').onchange=async e=>{
   const parsed=JSON.parse(await file.text());
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Fichier de sauvegarde invalide : objet attendu.');
   const obj=/** @type {UnknownRecord} */ (parsed);
-  const {add,enriched}=await restoreBackup(obj);
-  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.';
+  const {add,enriched,sourceArchivesRestored}=await restoreBackup(obj);
+  $('backupInfo').textContent='Sauvegarde restaurée : '+add+' relevés d’historique ajoutés et '+enriched+' complétés.'+(sourceArchivesRestored?` ${sourceArchivesRestored} fichier(s) source vérifié(s) et restauré(s).`:'');
+  void updateBackupSourceEstimate();
   render();
  }catch(err){$('backupInfo').textContent='Restauration impossible : '+err.message}
  input.value='';
