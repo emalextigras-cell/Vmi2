@@ -352,3 +352,17 @@ footer{padding:22px 10px 8px;color:var(--muted);font-size:.75rem;line-height:1.5
 @media(forced-colors:active){
   :where(a,button,summary):focus-visible{outline:3px solid Highlight;box-shadow:none}
 }
+
+
+/* Archives sources VMI+ */
+.source-archive-library{margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}
+.source-archive-heading{align-items:center;justify-content:space-between}
+.source-archive-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:9px;margin-top:10px}
+.source-archive-item{min-width:0;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--surface-soft)}
+.source-archive-item h4{margin:0 0 7px;font-size:.9rem;overflow-wrap:anywhere}
+.source-archive-meta{display:grid;gap:3px;color:var(--muted);font-size:.75rem;line-height:1.45}
+.source-archive-hash{margin-top:5px;font: .68rem/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.source-archive-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.source-archive-status{min-height:1.2em;margin:8px 0 0;font-size:.76rem;overflow-wrap:anywhere}
+.source-archive-status[data-state="valid"]{color:var(--success,var(--accent))}
+.source-archive-status[data-state="error"]{color:var(--danger,#b42318)}
