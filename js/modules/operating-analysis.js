@@ -2,7 +2,7 @@
 /** @typedef {import('../types/vmi-types.js').AnalysisOptions} AnalysisOptions */
 
 import { median } from './statistics.js';
-import { localDateKey } from './date-utils.js';
+import { localDateKey, shiftLocalDate } from './date-utils.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { isPlaceholderSensorRecord, isPlausibleHumidity, isPlausibleTemperature } from './data-quality.js';
 
@@ -255,20 +255,16 @@ export function compareOperatingPeriods(data, {
   }
 
   const latestTimestamp = rows.reduce((latest, row) => Math.max(latest, row.t), -Infinity);
-  const latest = new Date(latestTimestamp);
-  const currentEnd = new Date(latest.getFullYear(), latest.getMonth(), latest.getDate() + 1);
-  const currentStart = new Date(currentEnd);
-  currentStart.setDate(currentStart.getDate() - periodDays);
-  const previousStart = new Date(currentStart);
-  previousStart.setDate(previousStart.getDate() - periodDays);
-  const key = date => localDateKey(date.getTime());
+  const currentEnd = shiftLocalDate(latestTimestamp, 1);
+  const currentStart = shiftLocalDate(currentEnd, -periodDays);
+  const previousStart = shiftLocalDate(currentStart, -periodDays);
   const periods = [
     { id: 'previous', start: previousStart, end: currentStart },
     { id: 'current', start: currentStart, end: currentEnd }
   ].map(period => ({
     id: period.id,
-    start: key(period.start),
-    end: key(new Date(period.end.getFullYear(), period.end.getMonth(), period.end.getDate()-1)),
+    start: localDateKey(period.start.getTime()),
+    end: localDateKey(shiftLocalDate(period.end, -1).getTime()),
     startMs: period.start.getTime(),
     endMs: period.end.getTime()
   }));
@@ -289,7 +285,7 @@ export function compareOperatingPeriods(data, {
           new Date(row.t).getHours() >= bucket * 6 &&
           new Date(row.t).getHours() < (bucket + 1) * 6
         );
-        const days = new Set(samples.map(row => key(new Date(row.t))));
+        const days = new Set(samples.map(row => localDateKey(row.t)));
         const values = Object.fromEntries(metrics.map(metric => {
           const valid = samples.map(row => row[metric.key]).filter((value) =>
             typeof value === 'number' && Number.isFinite(value) &&
