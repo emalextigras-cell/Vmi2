@@ -793,6 +793,16 @@ $('clearDay').onclick=()=>{selectedDate=null;$('dayPicker').value='';resetChartV
 $('prev').onclick=()=>{selectedDate=shiftDay(selectedDate,-1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 $('next').onclick=()=>{selectedDate=shiftDay(selectedDate,1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{daysSetting=Number(b.dataset.days);selectedDate=null;$('dayPicker').value='';resetChartViews();render()});
+document.querySelectorAll('[data-analysis-period]').forEach(button=>button.onclick=()=>{
+ analysisPeriod=button.dataset.analysisPeriod;
+ render();
+});
+$('applyAnalysisCustomPeriod').onclick=()=>{
+ analysisCustomStart=$('analysisCustomStart').value;
+ analysisCustomEnd=$('analysisCustomEnd').value;
+ analysisPeriod='custom';
+ render();
+};
 function downloadText(content,name,type,bom=true){
  const blob=new Blob(bom?['\ufeff',content]:[content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
