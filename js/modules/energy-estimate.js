@@ -3,6 +3,7 @@ import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
 import { deduplicateByRelevantValues } from './history.js';
 import { localDaySegments } from './date-utils.js';
+import { assertNonNegativeInteger } from './analysis-validation.js';
 
 /**
  * Estimation indicative de l'énergie électrique du ventilateur PUREVENT.
@@ -16,9 +17,7 @@ const assertValidEnergyOptions = (maxGapHours, minDays = null) => {
   if (!Number.isFinite(maxGapHours) || maxGapHours <= 0 || !Number.isFinite(maxGapMs) || maxGapMs <= 0) {
     throw new RangeError('maxGapHours doit être un nombre fini strictement positif exploitable en millisecondes.');
   }
-  if (minDays !== null && (!Number.isSafeInteger(minDays) || minDays < 0)) {
-    throw new RangeError('minDays doit être un entier sûr positif ou nul.');
-  }
+  if (minDays !== null) assertNonNegativeInteger('minDays', minDays);
 };
 
 
