@@ -70,9 +70,9 @@ La revue a identifié des candidats à simplification, mais les informations dis
 
 ## Mise à jour après le découpage — 2 décembre 2026
 
-État vérifié sur `main`, commit `8ff4c127bc0fc0f9424b2497149e14c1f399d88d` :
+État vérifié sur `main`, commit `d2847cc62d6830a95536356da53db28f46e58c7d` :
 
-- 73 fichiers `*.test.js` sont présents dans `tests/`.
+- 76 fichiers `*.test.js` sont présents dans `tests/` après le découpage de PR #106.
 - La CI de la PR #103 a exécuté 651 tests avec 0 échec ; syntaxe, ESLint et vérification JSDoc réussis. Les contrôles post-fusion `node-tests` et `build` de la PR #103 sont également réussis.
 - Le nombre de fichiers de test a augmenté depuis l'audit initial, notamment parce que les contrats ont été répartis et que de nouvelles fonctions disposent de suites ciblées. Ce nombre seul ne mesure pas la redondance.
 - La comparaison statique des trois suites de vitesses ne révèle pas de doublon exact justifiant une suppression.
@@ -96,17 +96,28 @@ La revue a identifié des candidats à simplification, mais les informations dis
 - `energy-analysis-renderer.test.js` teste le rendu des états d'estimation, de rapprochement quotidien et de diagnostic hebdomadaire. `energy-readiness-renderer.test.js` teste un rendu DOM sûr de l'inventaire des champs bruts. Responsabilités distinctes.
 - Aucun doublon exact n'est démontré entre ces suites énergétiques.
 
-### Point de cohésion à valider avant réorganisation
+### Réorganisation réalisée — PR #106 — 2 décembre 2026
 
-`energy-readiness.test.js` contient 16 tests, dont plusieurs ne concernent pas directement l'inventaire énergétique : mapping CSV des champs VMI+, références et comparaisons des modes manuels, et seuil Cons TMax. Le fichier est trop large pour sa responsabilité et son nom est trompeur.
+Après validation explicite, `energy-readiness.test.js` a été réparti en quatre suites ciblées :
 
-Proposition : répartir les tests entre des fichiers ciblés (mapping des champs VMI+, contrats de comparaison du fonctionnement, seuil thermique et inventaire énergétique), en conservant toutes les assertions et en vérifiant le même nombre de tests avant/après. Cette réorganisation n'est pas commencée et nécessite une validation explicite.
+- `csv-field-mapping.test.js` : 3 tests de mapping des champs CSV VMI+.
+- `operating-analysis-contracts.test.js` : 8 tests des références et comparaisons des modes manuels.
+- `temperature-limit.test.js` : 3 tests du seuil `Cons TMax`.
+- `energy-readiness.test.js` : 2 tests de l'inventaire des champs énergétiques.
+
+Les 16 intitulés de tests d'origine sont présents exactement une fois. Les blocs de tests et leurs assertions ont été repris tels quels ; seuls les imports ont été adaptés. CI PR #106 réussie : 651 tests, 0 échec, syntaxe, ESLint et JSDoc validés. Fusion squash : commit `d2847cc62d6830a95536356da53db28f46e58c7d`. Aucun code applicatif ni protocole Bluetooth n'a été modifié.
+
+### Revue structurelle complémentaire — 2 décembre 2026
+
+- `app-shell.test.js` (5 tests) protège le précache, la version du cache, le chargement SheetJS avec empreinte SRI, le blocage des commandes avancées et des invariants de navigation.
+- `repository-integrity.test.js` (6 tests) vérifie les ressources et ancres, les dépendances atteignables depuis `app.js`, la CSP/SRI et l'absence de gestionnaires `catch` vides.
+- `layer-boundaries.test.js` (3 tests) protège la séparation entre rendu et calcul métier, ainsi que l'indépendance des modules purs vis-à-vis du DOM et des API matérielles.
+- `module-entrypoints.test.js` (2 tests) vérifie les exports publics de `charts.js` et le rendu d'un historique vide. Les tests de `chart-renderer.js` portent sur un autre module et d'autres contrats.
+- Certains contrôles se recoupent partiellement autour du cache, des ressources et de SRI, mais les niveaux de garantie diffèrent. Aucun doublon exact ne justifie une suppression ou une fusion de fichiers.
 
 ### Prochaine passe recommandée
 
-1. Obtenir la validation avant de scinder `energy-readiness.test.js`, car cela réorganise les fichiers de test.
-2. Ensuite, examiner les assertions structurelles qui dépendent de détails DOM, sans retirer les vérifications qui protègent l'accessibilité des fonctions, le cache hors ligne ou la séparation des couches.
-3. Ne supprimer un scénario que si son équivalence est démontrée par les entrées, la fonction testée et les assertions ; comparer le nombre de tests et la CI avant/après.
+Poursuivre l'audit par familles fonctionnelles, en recherchant des doublons exacts entre entrées, fonctions publiques et assertions. Ne supprimer ni fusionner aucun scénario sans équivalence démontrée et comparaison du nombre total de tests avant/après.
 
 ## Limites de cet audit
 
