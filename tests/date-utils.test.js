@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { localDay, localDateKey, localDaySegments, shiftDay, shiftLocalDate, formatDuration } from '../js/modules/date-utils.js';
+import { localDay, localDateKey, localDaySegments, shiftDay, shiftLocalDate, formatDuration, localDayBounds } from '../js/modules/date-utils.js';
 
 test('localDaySegments garde un intervalle contenu dans un jour local', () => {
   const start = new Date(2026, 0, 5, 8).getTime();
