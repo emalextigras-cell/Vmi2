@@ -78,10 +78,20 @@ La revue a identifié des candidats à simplification, mais les informations dis
 - La comparaison statique des trois suites de vitesses ne révèle pas de doublon exact justifiant une suppression.
 - Aucun test Bluetooth, stockage, sauvegarde, import ou analyse hygrométrique n'est proposé à la suppression sur la base de cet audit.
 
+### Revue des tests de qualité et de structure — 2 décembre 2026
+
+- `data-quality.test.js` couvre les domaines physiques plausibles, la couverture et les anomalies de l'historique, les trames de remplacement et les pics transitoires.
+- `measurement-filter.test.js` couvre le filtrage en flux : confirmation d'un changement, rejet de valeurs aberrantes, indépendance des capteurs et réinitialisation.
+- `measurement-quality-integration.test.js` vérifie que les exclusions de qualité sont effectivement appliquées par plusieurs analyses métier (diagnostic hygrométrique, périodes, tendances, saisonnalité et consigne thermique).
+- Ces trois suites se situent à des couches différentes (règles de qualité, filtre temps réel, intégration métier) ; leurs scénarios ne sont pas interchangeables.
+- `repository-integrity.test.js` contrôle les ressources, ancres, identifiants, dépendances précachées, CSP/SRI et gestionnaires d'erreur vides.
+- `app-shell.test.js` contrôle des invariants ciblés du shell, du cache et de l'interface ; `layer-boundaries.test.js` contrôle la séparation des responsabilités et l'absence de dépendances navigateur dans les modules purs ; `module-entrypoints.test.js` vérifie les exports et le comportement minimal du point d'entrée graphique.
+- Les contrôles du cache et des ressources se recoupent partiellement, mais vérifient des garanties différentes. Aucun doublon exact justifiant une suppression n'a été démontré.
+
 ### Prochaine passe recommandée
 
-1. Auditer les frontières entre les tests de qualité des mesures (`data-quality`, `measurement-filter`, `measurement-quality-integration`) pour vérifier que chaque suite protège une couche distincte.
-2. Examiner les tests structurels (`app-shell`, `repository-integrity`, `layer-boundaries`, `module-entrypoints`) afin de distinguer les invariants nécessaires des assertions trop liées à l'organisation interne.
+1. Cartographier les suites énergétiques par fonction publique et couche (calcul, disponibilité, rendu, persistance) avant toute proposition de regroupement.
+2. Examiner les assertions structurelles qui dépendent de détails DOM, sans retirer les vérifications qui protègent l'accessibilité des fonctions, le cache hors ligne ou la séparation des couches.
 3. Ne supprimer un scénario que si son équivalence est démontrée par les entrées, la fonction testée et les assertions ; comparer le nombre de tests et la CI avant/après.
 
 ## Limites de cet audit
