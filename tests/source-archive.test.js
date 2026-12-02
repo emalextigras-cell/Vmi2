@@ -99,7 +99,7 @@ test('vérifie l’intégrité du Blob à partir de son empreinte', async () => 
   const tampered = await verifySourceArchive({
     ...record,
     size: 8,
-    blob: new Blob(['modifie'])
+    blob: new Blob(['modifie!'])
   });
 
   assert.equal(valid.valid, true);
