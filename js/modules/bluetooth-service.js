@@ -316,6 +316,14 @@ export function createBluetoothService(deps) {
     } catch (error) {
       if (!sessionIsCurrent(token, targetDevice)) return false;
       cleanupConnection();
+      if (targetDevice.gatt && targetDevice.gatt.connected) {
+        try {
+          targetDevice.gatt.disconnect();
+        } catch (disconnectError) {
+          deps.log('Échec de fermeture de la liaison GATT après erreur de connexion : ' +
+            (disconnectError.message || disconnectError));
+        }
+      }
       if (intent !== connectionIntent) return false;
       throw error;
     }
