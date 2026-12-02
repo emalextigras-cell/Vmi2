@@ -94,7 +94,7 @@ test('l’analyse de consigne thermique écarte aussi les relevés de remplaceme
   assert.equal(result.eligibleSampleCount, 2);
   assert.equal(result.thresholds[0].sampleCount, 2);
 });
- 
+
 test('diagnostic, périodes et panneaux excluent les mêmes pics et doublons contradictoires', () => {
   const rows = [
     { ...baseRow(0) },
