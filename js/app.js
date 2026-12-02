@@ -23,7 +23,7 @@ import { isPlausibleHumidity, isPlausibleTemperature } from './modules/data-qual
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
-import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample } from './modules/live-sensor-capture.js';
+import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample, escapeLiveSensorCsvCell } from './modules/live-sensor-capture.js';
 import { applyAdvancedCommand } from './modules/bluetooth-advanced-commands.js';
 import { createStateTelemetryRecord, appendStateTelemetry, normalizeStateTelemetry } from './modules/bluetooth-state-telemetry.js';
 import { renderStateTelemetryChart, renderOperatingProfile } from './modules/bluetooth-telemetry-chart.js';
@@ -311,7 +311,7 @@ async function tickLiveSensorCapture(now=Date.now()){
 function exportLiveSensorSamplesCsv(){
  if(!liveSamples.length){refreshLiveCaptureControls('Aucune capture Bluetooth à exporter.');return}
  const fields=['Date','Session','Temp salon filtrée °C','HR salon filtrée %','Temp salon brute °C','HR salon brute %','Temp sonde 1 filtrée °C','HR sonde 1 filtrée %','Temp sonde 1 brute °C','HR sonde 1 brute %','Temp air entrant filtrée °C','HR air entrant filtrée %','Temp air entrant brute °C','HR air entrant brute %','Code vitesse brut','Boost','Vacances','Renouvellement brut','Renouvellement vol/h','Débit m3/h','Débit fixe','Horodatage salon','Horodatage sondes','Horodatage état'];
- const cell=value=>{const text=value==null?'':String(value).replace('.',',');return /[;"\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
+ const cell=escapeLiveSensorCsvCell;
  const rows=[fields.map(cell).join(';')];
  for(const sample of liveSamples){
   rows.push([
