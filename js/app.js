@@ -800,7 +800,11 @@ $('clearDay').onclick=()=>{selectedDate=null;$('dayPicker').value='';resetChartV
 $('prev').onclick=()=>{selectedDate=shiftDay(selectedDate,-1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 $('next').onclick=()=>{selectedDate=shiftDay(selectedDate,1);$('dayPicker').value=selectedDate;resetChartViews();render()};
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{daysSetting=Number(b.dataset.days);selectedDate=null;$('dayPicker').value='';resetChartViews();render()});
-$('historySourceFilter').onchange=()=>{historySourceFilter=$('historySourceFilter').value;render()};
+$('historySourceFilter').onchange=()=>{
+ const value=(/** @type {HTMLSelectElement} */ ($('historySourceFilter'))).value;
+ if(value==='all'||value==='imports'||value==='history'||value==='live'||value==='telemetry')historySourceFilter=value;
+ render();
+};
 Array.from(document.getElementsByTagName('button'))
  .filter(button=>button.hasAttribute('data-analysis-period'))
  .forEach(button=>button.onclick=()=>{
