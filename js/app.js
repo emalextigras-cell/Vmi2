@@ -654,6 +654,7 @@ $('fx').onchange=async e=>{
   const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) exploitable(s), ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure.`;
   $('importInfo').textContent=details;
   log(details);
+  void updateBackupSourceEstimate();
  }catch(err){
   if(err instanceof SourceImportError){
    showError('Import impossible : '+err.message+' Le fichier original a bien été archivé (SHA-256 '+err.archive.id.slice(0,12)+'…).');
