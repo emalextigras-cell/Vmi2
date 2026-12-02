@@ -132,8 +132,8 @@ export async function verifySourceArchive(record, cryptoProvider = globalThis.cr
  * @param {{importedAt?:string,cryptoProvider?:Crypto}} [options] Options de test et date d'import.
  * @returns {Promise<{id:string,key:string,duplicate:boolean,metadata:object}>} Résultat sans exposer le Blob.
  */
-export function saveSourceArchive(file, store, options = {}) {
-  assertStore(store);
+export async function saveSourceArchive(file, store, options = {}) {
+  assertWritableStore(store);
   if (!isBlobLike(file)) throw new TypeError('Le fichier source doit être un Blob ou un File.');
   const fileName = String(file.name ?? '').trim();
   if (!fileName) throw new TypeError('Le nom du fichier source est obligatoire.');
