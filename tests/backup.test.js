@@ -319,7 +319,7 @@ test('mergeBackupData accepte v2 pour les données normalisées et refuse les ve
 
 
 const liveSample = (t, sessionId='session-a') => ({
-  t,sessionId,st:20,sh:50,t1:19,h1:60,te:17,he:70,
+  t,sessionId,st:20,sh:50,stRaw:null,shRaw:null,t1:19,h1:60,t1Raw:null,h1Raw:null,te:17,he:70,teRaw:null,heRaw:null,
   rawSpeed:1,boost:false,holiday:false,renewal:360,airChangesPerHour:0.36,
   airflowM3h:121,fixedAirflow:false,
   sourceTimestamps:{salon:t-1000,probes:t-2000,state:t-3000},
