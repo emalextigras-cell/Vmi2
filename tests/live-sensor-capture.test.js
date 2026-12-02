@@ -8,7 +8,7 @@ import {
 
 const now = Date.UTC(2026, 11, 2, 10);
 const cur = {
-  sal_t:20.1,sal_h:51.2,s1_t:19.8,s1_h:60.1,s2_t:17.4,s2_h:72.3,
+  sal_t:20.1,sal_h:51.2,sal_t_raw:20.2,sal_h_raw:51.4,s1_t:19.8,s1_h:60.1,s1_t_raw:19.9,s1_h_raw:60.2,s2_t:17.4,s2_h:72.3,s2_t_raw:17.5,s2_h_raw:72.4,
   vit:2,boost:false,hol:false,renewal:360,airChangesPerHour:0.36,
   airflowM3h:121,fixedAirflow:false
 };
@@ -31,6 +31,8 @@ test('construit un échantillon brut avec provenance et état observé',()=>{
   assert.equal(sample.t,now);
   assert.equal(sample.st,20.1);
   assert.equal(sample.te,17.4);
+  assert.equal(sample.stRaw,20.2);
+  assert.equal(sample.teRaw,17.5);
   assert.equal(sample.rawSpeed,1);
   assert.deepEqual(sample.sourceTimestamps,lastSeen);
   assert.equal(sample.quality.inletValid,true);
