@@ -310,12 +310,12 @@ async function tickLiveSensorCapture(now=Date.now()){
 }
 function exportLiveSensorSamplesCsv(){
  if(!liveSamples.length){refreshLiveCaptureControls('Aucune capture Bluetooth à exporter.');return}
- const fields=['Date','Session','Temp salon °C','HR salon %','Temp sonde 1 °C','HR sonde 1 %','Temp air entrant °C','HR air entrant %','Code vitesse brut','Boost','Vacances','Renouvellement brut','Renouvellement vol/h','Débit m3/h','Débit fixe','Horodatage salon','Horodatage sondes','Horodatage état'];
+ const fields=['Date','Session','Temp salon filtrée °C','HR salon filtrée %','Temp salon brute °C','HR salon brute %','Temp sonde 1 filtrée °C','HR sonde 1 filtrée %','Temp sonde 1 brute °C','HR sonde 1 brute %','Temp air entrant filtrée °C','HR air entrant filtrée %','Temp air entrant brute °C','HR air entrant brute %','Code vitesse brut','Boost','Vacances','Renouvellement brut','Renouvellement vol/h','Débit m3/h','Débit fixe','Horodatage salon','Horodatage sondes','Horodatage état'];
  const cell=value=>{const text=value==null?'':String(value).replace('.',',');return /[;"\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
  const rows=[fields.map(cell).join(';')];
  for(const sample of liveSamples){
   rows.push([
-   fmtLocal(sample.t),sample.sessionId,sample.st,sample.sh,sample.t1,sample.h1,sample.te,sample.he,
+   fmtLocal(sample.t),sample.sessionId,sample.st,sample.sh,sample.stRaw,sample.shRaw,sample.t1,sample.h1,sample.t1Raw,sample.h1Raw,sample.te,sample.he,sample.teRaw,sample.heRaw,
    sample.rawSpeed,sample.boost,sample.holiday,sample.renewal,sample.airChangesPerHour,
    sample.airflowM3h,sample.fixedAirflow,
    fmtLocal(sample.sourceTimestamps.salon),fmtLocal(sample.sourceTimestamps.probes),fmtLocal(sample.sourceTimestamps.state)
