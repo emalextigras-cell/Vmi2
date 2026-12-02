@@ -88,10 +88,24 @@ La revue a identifié des candidats à simplification, mais les informations dis
 - `app-shell.test.js` contrôle des invariants ciblés du shell, du cache et de l'interface ; `layer-boundaries.test.js` contrôle la séparation des responsabilités et l'absence de dépendances navigateur dans les modules purs ; `module-entrypoints.test.js` vérifie les exports et le comportement minimal du point d'entrée graphique.
 - Les contrôles du cache et des ressources se recoupent partiellement, mais vérifient des garanties différentes. Aucun doublon exact justifiant une suppression n'a été démontré.
 
+### Revue des tests énergétiques — 2 décembre 2026
+
+- `energy-estimate.test.js` couvre l'interpolation sans extrapolation, l'intégration temporelle, les grands trous, les débits hors plage, l'estimation par mode manuel, les jours équilibrés et les conflits de doublons.
+- `energy-climate.test.js` couvre le rapprochement journalier entre énergie estimée et mesures hygrométriques, les couvertures minimales, les valeurs entrantes absentes, les doublons contradictoires et les intervalles traversant minuit.
+- `weekly-diagnostic.test.js` couvre la comparaison de deux fenêtres calendaires, les médianes journalières équilibrées, la couverture, l'exclusion des dates anciennes, l'ordre des relevés et les conflits. Il consomme le module énergie-climat ; il ne remplace pas ses tests unitaires.
+- `energy-analysis-renderer.test.js` teste le rendu des états d'estimation, de rapprochement quotidien et de diagnostic hebdomadaire. `energy-readiness-renderer.test.js` teste un rendu DOM sûr de l'inventaire des champs bruts. Responsabilités distinctes.
+- Aucun doublon exact n'est démontré entre ces suites énergétiques.
+
+### Point de cohésion à valider avant réorganisation
+
+`energy-readiness.test.js` contient 16 tests, dont plusieurs ne concernent pas directement l'inventaire énergétique : mapping CSV des champs VMI+, références et comparaisons des modes manuels, et seuil Cons TMax. Le fichier est trop large pour sa responsabilité et son nom est trompeur.
+
+Proposition : répartir les tests entre des fichiers ciblés (mapping des champs VMI+, contrats de comparaison du fonctionnement, seuil thermique et inventaire énergétique), en conservant toutes les assertions et en vérifiant le même nombre de tests avant/après. Cette réorganisation n'est pas commencée et nécessite une validation explicite.
+
 ### Prochaine passe recommandée
 
-1. Cartographier les suites énergétiques par fonction publique et couche (calcul, disponibilité, rendu, persistance) avant toute proposition de regroupement.
-2. Examiner les assertions structurelles qui dépendent de détails DOM, sans retirer les vérifications qui protègent l'accessibilité des fonctions, le cache hors ligne ou la séparation des couches.
+1. Obtenir la validation avant de scinder `energy-readiness.test.js`, car cela réorganise les fichiers de test.
+2. Ensuite, examiner les assertions structurelles qui dépendent de détails DOM, sans retirer les vérifications qui protègent l'accessibilité des fonctions, le cache hors ligne ou la séparation des couches.
 3. Ne supprimer un scénario que si son équivalence est démontrée par les entrées, la fonction testée et les assertions ; comparer le nombre de tests et la CI avant/après.
 
 ## Limites de cet audit
