@@ -1,19 +1,27 @@
+/** @typedef {{id:string,sha256:string,fileName:string,mimeType:string,size:number,lastModified:number|null,format:string,importedAt:string,lastImportedAt:string,importCount:number}} SourceArchiveIndexEntry */
+/** @typedef {{schemaVersion:1,id:string,sha256:string,fileName:string,mimeType:string,size:number,lastModified:number|null,format:string,importedAt:string,lastImportedAt:string,importCount:number,blob:Blob}} SourceArchiveRecord */
+/** @typedef {{schemaVersion:1,archives:SourceArchiveIndexEntry[]}} SourceArchiveIndex */
+
 const INDEX_KEY = 'sourceArchive:index';
 const ARCHIVE_KEY_PREFIX = 'sourceArchive:';
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const SUPPORTED_EXTENSIONS = new Set(['csv', 'xls', 'xlsx']);
 const storeQueues = new WeakMap();
 
-/** Vérifie qu'une valeur expose l'API minimale d'un Blob/File. */
+/** Vérifie qu'une valeur expose l'API minimale d'un Blob/File.
+ * @param {unknown} value Valeur à tester.
+ * @returns {value is Blob} true si la valeur est de type Blob.
+ */
 function isBlobLike(value) {
   return value != null &&
+    typeof value === 'object' &&
     typeof value.arrayBuffer === 'function' &&
     typeof value.slice === 'function' &&
     Number.isFinite(value.size) &&
     value.size >= 0;
 }
 
-/** Valide l'API de stockage attendue sans dépendre directement d'IndexedDB. */
+/** Valide l'API de stockage en lecture. */
 function assertReadableStore(store) {
   if (!store || typeof store.get !== 'function') {
     throw new TypeError('Un stockage avec get() est obligatoire.');
@@ -51,9 +59,14 @@ export async function sha256Blob(blob, cryptoProvider = globalThis.crypto) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** Vérifie les champs minimaux d'un enregistrement d'archive. */
+/**
+ * Vérifie les champs minimaux d'un enregistrement d'archive.
+ * @param {unknown} record Valeur à valider.
+ * @returns {record is SourceArchiveRecord} true si l'enregistrement est exploitable.
+ */
 export function isValidSourceArchiveRecord(record) {
   return Boolean(record &&
+    typeof record === 'object' &&
     record.schemaVersion === 1 &&
     typeof record.id === 'string' &&
     SHA256_PATTERN.test(record.id) &&
@@ -72,29 +85,45 @@ export function isValidSourceArchiveRecord(record) {
     record.blob.size === record.size);
 }
 
-/** Normalise l'index sans accepter de références mal formées. */
+/** Valide une entrée de l'index d'archives.
+ * @param {unknown} entry Valeur à valider.
+ * @returns {entry is SourceArchiveIndexEntry} true si l'entrée est valide.
+ */
+function isValidIndexEntry(entry) {
+  return Boolean(entry &&
+    typeof entry === 'object' &&
+    typeof entry.id === 'string' &&
+    SHA256_PATTERN.test(entry.id) &&
+    entry.sha256 === entry.id &&
+    typeof entry.fileName === 'string' &&
+    Number.isFinite(entry.size) &&
+    entry.size >= 0 &&
+    SUPPORTED_EXTENSIONS.has(entry.format) &&
+    typeof entry.importedAt === 'string' &&
+    Number.isFinite(Date.parse(entry.importedAt)) &&
+    Number.isSafeInteger(entry.importCount) &&
+    entry.importCount >= 1);
+}
+
+/** Normalise l'index sans accepter de références mal formées.
+ * @param {unknown} value Valeur issue d'IndexedDB.
+ * @returns {SourceArchiveIndex} Index normalisé.
+ */
 function normalizeIndex(value) {
-  if (!value || value.schemaVersion !== 1 || !Array.isArray(value.archives)) {
+  const candidate = /** @type {{schemaVersion?:unknown,archives?:unknown[]}|null} */ (value);
+  if (!candidate || candidate.schemaVersion !== 1 || !Array.isArray(candidate.archives)) {
     return { schemaVersion: 1, archives: [] };
   }
   return {
     schemaVersion: 1,
-    archives: value.archives.filter(entry =>
-      entry &&
-      typeof entry.id === 'string' &&
-      SHA256_PATTERN.test(entry.id) &&
-      typeof entry.fileName === 'string' &&
-      Number.isFinite(entry.size) &&
-      entry.size >= 0 &&
-      SUPPORTED_EXTENSIONS.has(entry.format) &&
-      typeof entry.importedAt === 'string' &&
-      Number.isFinite(Date.parse(entry.importedAt)) &&
-      Number.isSafeInteger(entry.importCount) &&
-      entry.importCount >= 1)
+    archives: candidate.archives.filter(isValidIndexEntry)
   };
 }
 
-/** Construit les métadonnées publiques de l'index sans y recopier le Blob. */
+/** Construit les métadonnées publiques de l'index sans y recopier le Blob.
+ * @param {SourceArchiveRecord} record Archive complète.
+ * @returns {SourceArchiveIndexEntry} Métadonnées légères.
+ */
 function toIndexEntry(record) {
   return {
     id: record.id,
@@ -110,7 +139,12 @@ function toIndexEntry(record) {
   };
 }
 
-/** Vérifie un fichier déjà archivé en recalculant son empreinte. */
+/**
+ * Vérifie un fichier déjà archivé en recalculant son empreinte.
+ * @param {unknown} record Archive à vérifier.
+ * @param {Crypto} [cryptoProvider] Fournisseur Web Crypto.
+ * @returns {Promise<{valid:boolean,expected:string|null,actual:string|null,reason:string|null}>} Résultat du contrôle.
+ */
 export async function verifySourceArchive(record, cryptoProvider = globalThis.crypto) {
   if (!isValidSourceArchiveRecord(record)) {
     return { valid: false, expected: record?.id ?? null, actual: null, reason: 'invalid-record' };
@@ -127,10 +161,10 @@ export async function verifySourceArchive(record, cryptoProvider = globalThis.cr
 /**
  * Archive un CSV/XLS/XLSX original dans le stockage fourni.
  * L'archive et son index sont écrits dans une seule transaction setMany().
- * @param {File|Blob} file Fichier d'origine ; un nom avec extension est obligatoire.
+ * @param {File} file Fichier d'origine ; un nom avec extension est obligatoire.
  * @param {{get:(key:IDBValidKey)=>Promise<unknown>,setMany:(entries:Array<[IDBValidKey,unknown]>)=>Promise<void>}} store Adaptateur IndexedDB.
  * @param {{importedAt?:string,cryptoProvider?:Crypto}} [options] Options de test et date d'import.
- * @returns {Promise<{id:string,key:string,duplicate:boolean,metadata:object}>} Résultat sans exposer le Blob.
+ * @returns {Promise<{id:string,key:string,duplicate:boolean,metadata:SourceArchiveIndexEntry}>} Résultat sans exposer le Blob.
  */
 export async function saveSourceArchive(file, store, options = {}) {
   assertWritableStore(store);
@@ -147,20 +181,23 @@ export async function saveSourceArchive(file, store, options = {}) {
   const importedAt = importedAtDate.toISOString();
 
   return enqueueStoreWrite(store, async () => {
-    const sha256 = await sha256Blob(file, options.cryptoProvider ?? globalThis.crypto);
+    const cryptoProvider = options.cryptoProvider ?? globalThis.crypto;
+    const sha256 = await sha256Blob(file, cryptoProvider);
     const key = ARCHIVE_KEY_PREFIX + sha256;
-    const [storedIndex, storedRecord] = await Promise.all([store.get(INDEX_KEY), store.get(key)]);
+    const [storedIndex, candidateRecord] = await Promise.all([store.get(INDEX_KEY), store.get(key)]);
     const index = normalizeIndex(storedIndex);
-    const existingIsValid = isValidSourceArchiveRecord(storedRecord) &&
-      storedRecord.id === sha256 &&
-      (await verifySourceArchive(storedRecord, options.cryptoProvider ?? globalThis.crypto)).valid;
+    const existingRecord = isValidSourceArchiveRecord(candidateRecord) ? candidateRecord : null;
+    const existingIsValid = existingRecord !== null &&
+      existingRecord.id === sha256 &&
+      (await verifySourceArchive(existingRecord, cryptoProvider)).valid;
 
+    /** @type {SourceArchiveRecord} */
     let record;
     if (existingIsValid) {
       record = {
-        ...storedRecord,
+        ...existingRecord,
         lastImportedAt: importedAt,
-        importCount: storedRecord.importCount + 1
+        importCount: existingRecord.importCount + 1
       };
     } else {
       record = {
@@ -198,7 +235,7 @@ export async function saveSourceArchive(file, store, options = {}) {
  * Lit une archive par empreinte, sans la transformer.
  * @param {{get:(key:IDBValidKey)=>Promise<unknown>}} store Adaptateur de stockage.
  * @param {string} id Empreinte SHA-256.
- * @returns {Promise<object|null>} Enregistrement complet ou null.
+ * @returns {Promise<SourceArchiveRecord|null>} Enregistrement complet ou null.
  */
 export async function getSourceArchive(store, id) {
   assertReadableStore(store);
@@ -216,7 +253,7 @@ export async function getSourceArchive(store, id) {
 /**
  * Liste les métadonnées des archives sans charger leurs Blobs.
  * @param {{get:(key:IDBValidKey)=>Promise<unknown>}} store Adaptateur de stockage.
- * @returns {Promise<object[]>} Métadonnées triées de la plus récente à la plus ancienne.
+ * @returns {Promise<SourceArchiveIndexEntry[]>} Métadonnées triées de la plus récente à la plus ancienne.
  */
 export async function listSourceArchives(store) {
   assertReadableStore(store);
