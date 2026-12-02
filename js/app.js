@@ -910,8 +910,8 @@ async function exportBackup(){
   await stateTelemetryWrite;
   await liveSampleWrite;
   const nextMeta={...meta,lastBackupAt:Date.now()};
-  const includeSourceElement=$('includeSourceArchives');
-  const includeSources=includeSourceElement instanceof HTMLInputElement&&includeSourceElement.checked;
+  const includeInput=$('includeSourceArchives');
+  const includeSources=includeInput instanceof HTMLInputElement && includeInput.checked;
   const includeLiveElement=$('includeLiveSamples');
   const includeLive=includeLiveElement instanceof HTMLInputElement&&includeLiveElement.checked;
   let sourceRecords;
