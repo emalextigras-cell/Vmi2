@@ -282,6 +282,8 @@ const handleNotification = createPureventNotificationHandler({
  updateLiveMetrics,
  log,
  $,
+ filterMeasurement:(key,raw)=>liveMeasurementFilters.filter(key,raw),
+ resetMeasurementFilter:key=>liveMeasurementFilters.reset(key),
  notifyResponse:(kind,decoded)=>bluetoothService?.notifyResponse(kind,decoded)
 });
 function onNotification(ev){
