@@ -117,3 +117,18 @@ test('diagnostic, périodes et panneaux excluent les mêmes pics et doublons con
   assert.equal(panels.hygrometricPeriods.sampleCount, diagnosis.sampleCount);
   assert.equal(panels.dailyTrends.days[0].sampleCount, diagnosis.sampleCount);
 });
+
+
+test('les tendances intérieures conservent les relevés sans mesures d’air entrant', () => {
+  const rows = [
+    { ...baseRow(0) },
+    { ...baseRow(1), te: undefined, he: undefined },
+    { ...baseRow(2) }
+  ];
+
+  const diagnosis = buildHygrometricDiagnosis(rows);
+  const panels = buildHygrometricPanelContext(rows);
+
+  assert.equal(diagnosis.sampleCount, 2);
+  assert.equal(panels.dailyTrends.days[0].sampleCount, 3);
+});
