@@ -6,6 +6,7 @@ import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
 import { localDateKey } from './date-utils.js';
 import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
+import { deduplicateByRelevantValues } from './history.js';
 
 const assertNonNegativeInteger = (name,value) => {
   if(!Number.isSafeInteger(value)||value<0) {
@@ -38,28 +39,11 @@ export function summarizeDailyEnergyClimateContext(history, {
   const rows=(Array.isArray(history)?history:[])
     .filter(row=>Number.isFinite(row?.t)&&Number.isFinite(new Date(row.t).getTime()))
     .sort((a,b)=>a.t-b.t);
-  const groups=[];
-  for(const row of rows){
-    const last=groups[groups.length-1];
-    if(last&&last.timestamp===row.t)last.rows.push(row);
-    else groups.push({timestamp:row.t,rows:[row]});
-  }
-  const unique=[];
-  let duplicateTimestampCount=0;
-  let conflictingTimestampCount=0;
-  for(const group of groups){
-    if(group.rows.length>1)duplicateTimestampCount++;
-    // Seules les données utilisées par cette analyse définissent un conflit.
-    // Les métadonnées annexes ne doivent pas écarter une mesure exploitable.
-    const fingerprints=new Set(group.rows.map(row=>JSON.stringify(
-      [row.t,row.debit,row.st,row.sh,row.te,row.he]
-    )));
-    if(fingerprints.size>1){
-      conflictingTimestampCount++;
-      continue;
-    }
-    unique.push(group.rows[0]);
-  }
+  // Les métadonnées annexes ne définissent pas un conflit pour ce bilan.
+  const deduplicated = deduplicateByRelevantValues(rows, row =>
+    [row.t,row.debit,row.st,row.sh,row.te,row.he]
+  );
+  const { rows: unique, duplicateTimestampCount, conflictingTimestampCount } = deduplicated;
   const days=new Map();
   const ensure=key=>{
     if(!days.has(key))days.set(key,{
