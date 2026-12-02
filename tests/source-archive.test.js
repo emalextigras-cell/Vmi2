@@ -164,7 +164,7 @@ test('refuse une archive base64 altérée avant toute écriture de restauration'
   const saved = await saveSourceArchive(createFile('contenu original'), sourceStore);
   const record = await getSourceArchive(sourceStore, saved.id);
   const serialized = await serializeSourceArchiveForBackup(record);
-  const changed = serialized.contentBase64.slice(0, -4) + 'AAAA';
+  const changed = (serialized.contentBase64[0] === 'A' ? 'B' : 'A') + serialized.contentBase64.slice(1);
   const tampered = { ...serialized, contentBase64: changed };
   const targetStore = createMemoryStore();
 
