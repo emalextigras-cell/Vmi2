@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localDaySegments } from '../js/modules/date-utils.js';
+import { localDay, localDateKey, localDaySegments, shiftDay } from '../js/modules/date-utils.js';
 
 test('localDaySegments garde un intervalle contenu dans un jour local', () => {
   const start = new Date(2026, 0, 5, 8).getTime();
@@ -28,4 +28,15 @@ test('localDaySegments ne produit rien pour un intervalle vide, inversé ou inva
   assert.deepEqual([...localDaySegments(start, start)], []);
   assert.deepEqual([...localDaySegments(start + 1, start)], []);
   assert.deepEqual([...localDaySegments(NaN, start)], []);
+});
+
+test('localDay réutilise le format YYYY-MM-DD de la date locale', () => {
+  assert.match(localDay(), /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(localDay(), localDateKey(Date.now()));
+});
+
+test('shiftDay conserve le calendrier local aux changements de mois et années bissextiles', () => {
+  assert.equal(shiftDay('2024-02-28', 1), '2024-02-29');
+  assert.equal(shiftDay('2024-03-01', -1), '2024-02-29');
+  assert.equal(shiftDay('2026-01-01', -1), '2025-12-31');
 });
