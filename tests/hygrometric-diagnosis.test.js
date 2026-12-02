@@ -695,7 +695,7 @@ test('la part acceptée tient compte des lignes sans horodatage et des doublons'
 });
 
 
-test('analyzeHygrometricPeriods conserve la dernière mesure valide par horodatage',()=>{
+test('analyzeHygrometricPeriods exclut un horodatage aux mesures valides contradictoires',()=>{
  const t0=new Date(2026,10,10,8,0,0).getTime();
  const t1=t0+3600000;
  const rows=[
@@ -706,10 +706,10 @@ test('analyzeHygrometricPeriods conserve la dernière mesure valide par horodata
  const before=JSON.stringify(rows);
  const result=analyzeHygrometricPeriods(rows);
  const expectedDelta=absoluteHumidity(20,75)-absoluteHumidity(10,40);
- assert.equal(result.sampleCount,2);
- assert.equal(result.intervalCount,1);
+ assert.equal(result.sampleCount,1);
+ assert.equal(result.intervalCount,0);
  assert.equal(result.medianDelta,expectedDelta);
- assert.equal(result.observedDurationMs,3600000);
+ assert.equal(result.observedDurationMs,0);
  assert.equal(JSON.stringify(rows),before);
 });
 
