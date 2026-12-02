@@ -19,10 +19,11 @@ export const LIVE_SENSOR_MAX_AGE_MS = 35 * 1000;
  */
 export function escapeLiveSensorCsvCell(value) {
   const text = value == null ? '' : typeof value === 'number' ? String(value).replace('.', ',') : String(value);
-  const safe = typeof value === 'string' && /^[\\t\\r ]*[=+\\-@]/.test(value) ? "'" + text : text;
-  return /[;"\\r\\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+  const formulaLike = typeof value === 'string' && /^[=+\\-@]/.test(value.trimStart());
+  const safe = formulaLike ? "'" + text : text;
+  const needsQuotes = safe.includes(';') || safe.includes('"') || safe.includes('\\r') || safe.includes('\\n');
+  return needsQuotes ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
-
 export function getLiveSensorCaptureReadiness({ now = Date.now(), cur = {}, lastSeen = {}, maxAgeMs = LIVE_SENSOR_MAX_AGE_MS } = {}) {
   const reasons = [];
   const fresh = timestamp => Number.isFinite(timestamp) && timestamp <= now && now - timestamp <= maxAgeMs;
