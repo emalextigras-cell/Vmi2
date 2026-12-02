@@ -70,3 +70,16 @@ export const fmt=v=>Number.isFinite(v)?v.toFixed(1):'–';
 export const num=v=>{if(typeof v==='number')return Number.isFinite(v)?v:null;if(typeof v!=='string')return null;const n=parseFloat(v.trim().replace(',','.'));return Number.isFinite(n)?n:null};
 export const MIN_VALID=new Date(2025,0,1).getTime();
 export const HIST_MAX=100000;
+
+/** Formate une durée en millisecondes en jours, heures et minutes.
+ * @param {number} milliseconds Durée en millisecondes.
+ * @returns {string} Durée lisible.
+ */
+export function formatDuration(milliseconds) {
+  const minutes = Math.round(milliseconds / 60000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days) return days + ' j ' + (hours % 24) + ' h';
+  if (hours) return hours + ' h ' + (minutes % 60) + ' min';
+  return minutes + ' min';
+}
