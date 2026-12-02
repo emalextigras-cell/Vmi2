@@ -2,6 +2,25 @@
 export const DAY=864e5;
 /** Formate un timestamp en date civile locale YYYY-MM-DD. */
 export const localDateKey=timestamp=>{const d=new Date(timestamp);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+/**
+ * Découpe un intervalle [startAt, endAt) aux minuits locaux.
+ * Les durées reflètent les journées civiles réelles, y compris les changements d'heure.
+ * @param {number} startAt Début inclus, en millisecondes.
+ * @param {number} endAt Fin exclue, en millisecondes.
+ * @yields {{start:number,end:number,durationMs:number,dateKey:string}} Segment d'un jour local.
+ */
+export function* localDaySegments(startAt,endAt) {
+  if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || !(endAt > startAt)) return;
+  let cursor=startAt;
+  while(cursor<endAt) {
+    const nextDay=new Date(cursor);
+    nextDay.setHours(24,0,0,0);
+    const segmentEnd=Math.min(endAt,nextDay.getTime());
+    if(!(segmentEnd>cursor)) break;
+    yield {start:cursor,end:segmentEnd,durationMs:segmentEnd-cursor,dateKey:localDateKey(cursor)};
+    cursor=segmentEnd;
+  }
+}
 /** Formate une valeur sur deux caractères.
  * @param {number|string} n Valeur à compléter.
  * @returns {string} Valeur formatée.

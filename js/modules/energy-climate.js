@@ -4,7 +4,7 @@
 import { estimateFanPowerFromFlow } from './energy-estimate.js';
 import { absoluteHumidity } from './psychrometry.js';
 import { median } from './statistics.js';
-import { localDateKey } from './date-utils.js';
+import { localDateKey, localDaySegments } from './date-utils.js';
 import { assertPositiveInteger, assertPositiveFinite, assertNonNegativeFinite } from './analysis-validation.js';
 import { deduplicateByRelevantValues } from './history.js';
 
@@ -77,17 +77,11 @@ export function summarizeDailyEnergyClimateContext(history, {
     const powerA=estimateFanPowerFromFlow(a.debit),powerB=estimateFanPowerFromFlow(b.debit);
     if(powerA==null||powerB==null)continue;
     const intervalEnergyWh=((powerA+powerB)/2)*(elapsed/HOUR);
-    let cursor=a.t;
-    while(cursor<b.t){
-      const date=new Date(cursor);
-      date.setHours(24,0,0,0);
-      const segmentEnd=Math.min(b.t,date.getTime());
-      const segmentDuration=segmentEnd-cursor;
-      const day=ensure(localDateKey(cursor));
-      day.energyWh+=intervalEnergyWh*(segmentDuration/elapsed);
-      day.fanCoveredMs+=segmentDuration;
+    for(const segment of localDaySegments(a.t,b.t)){
+      const day=ensure(segment.dateKey);
+      day.energyWh+=intervalEnergyWh*(segment.durationMs/elapsed);
+      day.fanCoveredMs+=segment.durationMs;
       day.fanIntervals++;
-      cursor=segmentEnd;
     }
   }
   const daily=[...days.values()].map(day=>{
