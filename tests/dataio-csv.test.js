@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile } from '../js/modules/dataio.js';
+import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords } from '../js/modules/dataio.js';
 import { historyToCsv } from '../js/modules/history-csv.js';
 
 test('parse les champs CSV entre guillemets contenant une virgule décimale',()=>{
@@ -202,7 +202,6 @@ test('isole toutes les lignes d’un horodatage contradictoire sans supprimer le
   { t: 2, debit: 121 },
   { t: 2, debit: 130 }
  ];
- const { partitionConflictingImportRecords } = await import('../js/modules/dataio.js');
  const result = partitionConflictingImportRecords(records, [2]);
  assert.deepEqual(result.acceptedRecords, records.slice(0, 2));
  assert.deepEqual(result.conflictingRecords, records.slice(2));
