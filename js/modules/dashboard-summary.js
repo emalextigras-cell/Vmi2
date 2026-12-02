@@ -24,7 +24,7 @@ const validTimestamp = value =>
  *   live?:{connected?:boolean,current?:Object,lastSeen?:Object}
  * }} [input]
  * @param {number} [now] Horodatage courant en millisecondes, injectable pour les tests.
- * @returns {Object} Modèle stable destiné au rendu de l'accueil.
+ * @returns {import('../types/vmi-types.js').DashboardDecisionSummary} Modèle stable destiné au rendu de l'accueil.
  */
 export function buildDashboardDecisionSummary(input = {}, now = Date.now()) {
   const history = Array.isArray(input.history) ? input.history : [];
