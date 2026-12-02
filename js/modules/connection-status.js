@@ -22,7 +22,7 @@ export function classifyConnectionUiState(message, isConnected = false) {
   const text = normalizeStatus(message);
   if (text.includes('deconnecte') || text.includes('bluetooth deconnecte')) return 'disconnected';
   if (text.includes('impossible') || text.includes('echec') || text.includes('erreur') ||
-      text.includes('interrompue') || text.includes('delai depasse')) return 'error';
+      text.includes('interrompue') || text.includes('incomplete') || text.includes('delai depasse')) return 'error';
   if (text.includes('deconnexion demandee') || text.includes('deconnexion en cours')) return 'disconnecting';
   if (text.includes('connexion perdue') || text.includes('reconnexion') || text.includes('connexion a ')) {
     return 'connecting';
