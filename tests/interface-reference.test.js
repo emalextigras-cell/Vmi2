@@ -59,3 +59,16 @@ test('l’assistant reste local, consomme le contexte partagé et ne modifie auc
   assert.ok(assistant.includes('Aucune commande de vitesse'));
   assert.ok(!assistant.includes('fetch('));
 });
+
+test('la sauvegarde v2 restaure les archives source dans la même transaction que l’historique', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('createBackupSnapshotV2'));
+  assert.ok(app.includes('prepareSourceArchiveRestoreEntries'));
+  assert.ok(app.includes('await dbSetMany([...entries,...sourceRestore.entries])'));
+  assert.ok(app.includes("const includeSources=$('includeSourceArchives').checked"));
+  assert.ok(html.includes('id="includeSourceArchives"'));
+  assert.ok(html.includes('id="backupSourceEstimate"'));
+  assert.ok(sw.includes("'./js/modules/source-archive.js'"));
+});
