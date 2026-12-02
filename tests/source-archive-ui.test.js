@@ -32,5 +32,5 @@ test('la nouvelle interface des archives est couverte par le cache hors ligne', 
   assert.ok(shell.includes("'./index.html'"));
   assert.ok(shell.includes("'./css/style.css'"));
   assert.ok(shell.includes("'./js/app.js'"));
-  assert.match(sw, /const CACHE_NAME = 'vmi-test-v\\d+-cache-\\d+';/);
+  assert.match(sw, /const CACHE_NAME = 'vmi-test-v\d+-cache-\d+';/);
 });
