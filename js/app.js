@@ -16,8 +16,9 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow } from './modules/sync.js';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, describeVmiImportColumns, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
+import { renderImportPreview } from './modules/import-preview-renderer.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { isPlausibleHumidity, isPlausibleTemperature } from './modules/data-quality.js';
@@ -84,6 +85,8 @@ let cur={},lastSeen={};
 let stateTelemetry=[];
 let liveSamples=[];
 let sourceArchives=[];
+/** @type {any|null} */
+let pendingImport=null;
 /** @type {'all'|'imports'|'history'|'live'|'telemetry'} */
 let historySourceFilter='all';
 let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
@@ -774,15 +777,17 @@ $('fx').onchange=async e=>{
  const input=e.currentTarget instanceof HTMLInputElement?e.currentTarget:null;
  if(!input)return;
  const file=input.files&&input.files[0];if(!file)return;showError('');
+ pendingImport=null;
+ renderImportPreview(null);
  try{
-  $('importInfo').textContent='Archivage du fichier source original…';
-  const {archive,result:imported}=await archiveAndImportSource(file,dbStore,async (sourceFile,sourceArchive)=>{
+  $('importInfo').textContent='Archivage du fichier source original avant analyse…';
+  const {archive,result:preview}=await archiveAndImportSource(file,dbStore,async (sourceFile,sourceArchive)=>{
    let rows,spreadsheet=null;
    if(isCsvFile(sourceFile.name)){
-    $('importInfo').textContent='Source archivée. Lecture du CSV…';
+    $('importInfo').textContent='Source archivée. Lecture du CSV pour aperçu…';
     rows=parseCsvRows(await sourceFile.text());
    }else{
-    $('importInfo').textContent='Source archivée. Chargement de la bibliothèque Excel…';
+    $('importInfo').textContent='Source archivée. Chargement de la bibliothèque Excel pour aperçu…';
     await loadXLSX();spreadsheet=XLSX;
     const wb=XLSX.read(await sourceFile.arrayBuffer(),{type:'array',cellDates:false});
     const sheet=wb.Sheets[wb.SheetNames[0]];
@@ -790,33 +795,87 @@ $('fx').onchange=async e=>{
     rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});
    }
    const headerIndex=findVmiHeaderRowIndex(rows);
-   if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
-   const columnMapping=getColumnMapping(rows[headerIndex],rows[headerIndex-1]);
-   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping,{sourceRowOffset:headerIndex+2});
+   if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été intégré.');
+   const columnDescription=describeVmiImportColumns(rows[headerIndex],rows[headerIndex-1]);
+   if(!columnDescription.requiredColumnsReady)throw new Error('Les colonnes obligatoires Date, Mode et Debit ne sont pas reconnues.');
+   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnDescription.mapping,{sourceRowOffset:headerIndex+2});
    const records=parsed.records.map(record=>({
     ...record,
     sourceArchiveId:sourceArchive.id,
     sourceFileName:sourceArchive.fileName
    }));
    const conflictPartition=partitionConflictingImportRecords(records,parsed.conflictingTimestamps);
-   const ingestion=await ingest(records,'Import',Date.now(),{excludedRecords:conflictPartition.conflictingRecords});
-   return {...parsed,records,ingestion,conflictingRecordCount:conflictPartition.conflictingRecords.length};
+   const timestamps=records.map(record=>record.t).filter(Number.isFinite);
+   const dateRange=timestamps.length
+    ? {firstAt:Math.min(...timestamps),latestAt:Math.max(...timestamps)}
+    : null;
+   return {
+    parsed,records,conflictPartition,
+    conflictingRecordCount:conflictPartition.conflictingRecords.length,
+    headerIndex,columnDescription,dateRange
+   };
   });
-  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.keptCount} admissible(s) après contrôle des dates, ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
-  $('importInfo').textContent=details;
-  log(details);
-  void updateBackupSourceEstimate();
+  pendingImport={archive:archive.metadata,...preview};
+  renderImportPreview(pendingImport);
+  $('importInfo').textContent='Source originale archivée : '+archive.metadata.fileName+
+   ' ('+archive.metadata.size.toLocaleString('fr-FR')+' octets, SHA-256 '+archive.id.slice(0,12)+'…). '+
+   'Aperçu prêt : aucun relevé n’a encore été ajouté. Confirme l’import ou annule-le.';
+  log('Aperçu VMI+ prêt pour '+archive.metadata.fileName+' ; aucun relevé intégré.');
  }catch(err){
+  pendingImport=null;
+  renderImportPreview(null);
   if(err instanceof SourceImportError){
-   showError('Import impossible : '+err.message+' Le fichier original a bien été archivé (SHA-256 '+err.archive.id.slice(0,12)+'…).');
+   showError('Analyse impossible : '+err.message+' Le fichier original a bien été archivé (SHA-256 '+err.archive.id.slice(0,12)+'…). Aucun relevé n’a été intégré.');
   }else{
-   showError('Import impossible : '+err.message+' L’archivage source a échoué ; aucun relevé n’a été importé.');
+   showError('Analyse impossible : '+err.message+' L’archivage source a échoué ; aucun relevé n’a été intégré.');
   }
  }
  await refreshSourceArchiveLibrary();
  input.value='';
 };
-$('clearImport').onclick=async()=>{if(!confirm('Effacer tout l’historique importé ?'))return;try{await persist('hist',[],'Effacement de l’historique');hist=[];$('importInfo').textContent='';render()}catch(error){showError('Effacement de l’historique impossible : '+(error?.message||error))} };
+$('confirmImport').onclick=async()=>{
+ if(!pendingImport)return;
+ const preview=pendingImport;
+ $('confirmImport').disabled=true;
+ showError('');
+ $('importInfo').textContent='Intégration des relevés confirmés dans l’historique…';
+ try{
+  const ingestion=await ingest(preview.records,'Import',Date.now(),{
+   excludedRecords:preview.conflictPartition.conflictingRecords
+  });
+  const imported={...preview.parsed,ingestion,conflictingRecordCount:preview.conflictingRecordCount};
+  const details=`Source originale archivée : ${preview.archive.fileName} (${preview.archive.size} octets, SHA-256 ${preview.archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.keptCount} admissible(s) après contrôle des dates, ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
+  $('importInfo').textContent=details;
+  log(details);
+  pendingImport=null;
+  renderImportPreview(null);
+  render();
+  void updateBackupSourceEstimate();
+ }catch(error){
+  showError('Import non validé : '+(error?.message||error)+'. Le fichier original reste archivé ; tu peux réessayer.');
+  $('confirmImport').disabled=false;
+ }
+ await refreshSourceArchiveLibrary();
+};
+$('cancelImport').onclick=()=>{
+ if(!pendingImport)return;
+ const fileName=pendingImport.archive.fileName;
+ pendingImport=null;
+ renderImportPreview(null);
+ $('importInfo').textContent='Import annulé pour '+fileName+'. Le fichier source original reste archivé ; aucun relevé n’a été ajouté.';
+ log('Import annulé : '+fileName+' ; archive source conservée.');
+};
+$('clearImport').onclick=async()=>{
+ if(!confirm('Effacer tout l’historique normalisé (relevés Bluetooth et imports) ? Les fichiers sources originaux archivés ne seront pas supprimés.'))return;
+ try{
+  await persist('hist',[],'Effacement de l’historique normalisé');
+  hist=[];
+  pendingImport=null;
+  renderImportPreview(null);
+  $('importInfo').textContent='Historique normalisé effacé. Les fichiers sources originaux archivés sont conservés.';
+  render();
+ }catch(error){showError('Effacement de l’historique impossible : '+(error?.message||error))}
+};
 $('dayPicker').onchange=e=>{if(!(e.currentTarget instanceof HTMLInputElement))return;selectedDate=e.currentTarget.value||null;resetChartViews();render()};
 $('clearDay').onclick=()=>{selectedDate=null;$('dayPicker').value='';resetChartViews();render()};
 $('prev').onclick=()=>{selectedDate=shiftDay(selectedDate,-1);$('dayPicker').value=selectedDate;resetChartViews();render()};
