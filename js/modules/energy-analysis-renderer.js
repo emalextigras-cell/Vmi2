@@ -7,7 +7,7 @@ export function renderFanEnergyEstimate(data,{fanEnergyEstimate,fanEnergyByMode,
  const box=fanEnergyEstimate;
  if(!box)return;
  const result=analysisContext?.fanEnergyEstimate ?? summarizeFanEnergyEstimate(data);
- const byMode=analysisContext?.fanEnergyByMode ?? summarizeFanEnergyByManualMode(data);
+ const byMode=analysisContext?.fanEnergyByMode ?? (fanEnergyByMode ? summarizeFanEnergyByManualMode(data) : null);
  const duplicateNotice=(result.duplicateTimestampCount||result.conflictingTimestampCount)
   ? 'Horodatages : '+result.duplicateTimestampCount+' groupe(s) avec doublons, dont '+result.conflictingTimestampCount+' contradictoire(s) écarté(s). Les doublons identiques sont comptés une seule fois.'
   : 'Aucun doublon d’horodatage détecté.';
