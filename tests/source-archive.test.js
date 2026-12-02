@@ -113,7 +113,7 @@ test('refuse les formats, noms et dates non valides avant toute écriture', asyn
   await assert.rejects(saveSourceArchive(createFile('data', 'mesures.txt'), store), /Format source non pris en charge/);
   const unnamed = new Blob(['data']);
   await assert.rejects(saveSourceArchive(unnamed, store), /nom du fichier source/);
-  await assert.rejects(saveSourceArchive(createFile('data'), store, { importedAt: 'date invalide' }), /date d’import invalide/);
+  await assert.rejects(saveSourceArchive(createFile('data'), store, { importedAt: 'date invalide' }), /date d’import est invalide/);
   assert.equal(store.values.size, 0);
 });
 
