@@ -16,14 +16,33 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
     'dashboardIndoorRH','dashboardIndoorHA','dashboardTrend','dashboardTrendContext',
     'dashboardDeltaHA','dashboardDeltaContext','dashboardConnectionStatus',
     'dashboardOperatingSpeed','dashboardOperatingBoost','dashboardOperatingVacation',
-    'dashboardLiveFreshness','dashboardRecommendations','dashboardFindings','dashboardLimits'
+    'dashboardLiveFreshness','dashboardRecommendations','dashboardFindings','dashboardLimits',
+    'dashboardHistoricalMeasurementStatus',
+    'dashboardHistoricalIndoorTemp',
+    'dashboardHistoricalIndoorRH',
+    'dashboardHistoricalIndoorHA',
+    'dashboardHistoricalIncomingTemp',
+    'dashboardHistoricalIncomingRH',
+    'dashboardHistoricalIncomingHA',
+    'dashboardHistoricalDeltaHA',
+    'dashboardLiveMeasurementStatus',
+    'dashboardLiveIndoorTemp',
+    'dashboardLiveIndoorRH',
+    'dashboardLiveIndoorHA',
+    'dashboardLiveIncomingTemp',
+    'dashboardLiveIncomingRH',
+    'dashboardLiveIncomingHA',
+    'dashboardLiveDeltaHA'
   ]) {
     assert.ok(home.includes('id="' + id + '"'), 'Identifiant d’accueil présent : ' + id);
   }
-  assert.equal((home.match(/class="metric"/g) || []).length, 3, 'Trois indicateurs et pas davantage');
+  assert.equal((home.match(/class="metric"/g) || []).length, 17, 'Les indicateurs, mesures historiques et mesures Bluetooth sont visibles');
   assert.doesNotMatch(home, /data-r=|data-v=|data-advanced=/, 'Aucune commande VMI sur l’accueil');
   assert.match(app, /buildDashboardDecisionSummary/);
   assert.match(app, /renderDashboardDecisionSummary/);
+  assert.match(app, /updateDashboardLiveMeasurements\(p\)/);
+  assert.match(home, /Dernières mesures historiques/);
+  assert.match(home, /Dernières mesures Bluetooth reçues/);
   assert.match(worker, /\.\/js\/modules\/dashboard-summary\.js/);
   assert.match(worker, /\.\/js\/modules\/dashboard-renderer\.js/);
 });

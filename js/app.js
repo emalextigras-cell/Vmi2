@@ -457,10 +457,30 @@ function refreshTechnicalDiagnostic(){
   cur,lastSeen,connected:connected(),now:Date.now(),maxAgeMs:35000
  });
 }
+function updateDashboardLiveMeasurements(result){
+ const set=(id,value)=>{const element=$(id);if(element)element.textContent=value};
+ const value=(raw,unit)=>Number.isFinite(raw)?fmt(raw)+' '+unit:'–';
+ set('dashboardLiveIndoorTemp',value(cur.sal_t,'°C'));
+ set('dashboardLiveIndoorRH',value(cur.sal_h,'%'));
+ set('dashboardLiveIndoorHA',value(result.haIn,'g/m³'));
+ set('dashboardLiveIncomingTemp',value(cur.s2_t,'°C'));
+ set('dashboardLiveIncomingRH',value(cur.s2_h,'%'));
+ set('dashboardLiveIncomingHA',value(result.haOut,'g/m³'));
+ set('dashboardLiveDeltaHA',Number.isFinite(result.haIn)&&Number.isFinite(result.haOut)
+  ?fmt(result.haIn-result.haOut)+' g/m³':'–');
+ const received=[];
+ if(Number.isFinite(lastSeen.salon))received.push('salon : '+fmtLocal(lastSeen.salon));
+ if(Number.isFinite(lastSeen.probes))received.push('air entrant : '+fmtLocal(lastSeen.probes));
+ set('dashboardLiveMeasurementStatus',received.length
+  ?'Dernières réceptions Bluetooth — '+received.join(' · ')+
+   '. Si la liaison est déconnectée, ces valeurs sont les dernières reçues et non des mesures instantanées.'
+  :'Aucune mesure Bluetooth reçue depuis cette connexion.');
+}
 function updateLiveMetrics(){
  $('sampleAge').textContent=buildLiveFreshnessText(lastSeen);
  const r={st:cur.sal_t,sh:cur.sal_h,te:cur.s2_t,he:cur.s2_h};
  const p=psychro(r);
+ updateDashboardLiveMeasurements(p);
  $('haSalon').textContent=fmt(p.haIn);$('haExt').textContent=fmt(p.haOut);$('dew').textContent=fmt(p.dewIn);$('dewExt').textContent=fmt(p.dewOut);
  $('deltaHA').textContent=p.haIn!=null&&p.haOut!=null?fmt(p.haIn-p.haOut):'–';
  $('deltaT').textContent=validTemp(r.st)&&validTemp(r.te)?fmt(r.st-r.te):'–';

@@ -47,7 +47,8 @@ test('le rendu expose les journées repliées et les événements de sources dis
   assert.match(container.children[1].children[0].textContent, /Capture Bluetooth des capteurs/);
   assert.equal(container.children[2].tagName, 'details');
   assert.match(container.children[2].children[0].textContent, /Origine non documentée/);
-  const tableWrapper = container.children[2].children[2];
+  assert.match(container.children[2].children[1].textContent, /Dernier relevé du jour : Salon 20 °C · HR salon 55 %/);
+  const tableWrapper = container.children[2].children[3];
   const table = tableWrapper.children[0];
   const body = table.children[1];
   assert.equal(body.children.length, 1);

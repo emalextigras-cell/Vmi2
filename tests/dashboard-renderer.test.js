@@ -29,7 +29,10 @@ const IDS = [
   'dashboardIndoorRH','dashboardIndoorHA','dashboardTrend','dashboardTrendContext',
   'dashboardDeltaHA','dashboardDeltaContext','dashboardConnectionStatus',
   'dashboardOperatingSpeed','dashboardOperatingBoost','dashboardOperatingVacation',
-  'dashboardLiveFreshness','dashboardRecommendations','dashboardFindings',
+  'dashboardLiveFreshness','dashboardHistoricalMeasurementStatus','dashboardHistoricalIndoorTemp',
+  'dashboardHistoricalIndoorRH','dashboardHistoricalIndoorHA','dashboardHistoricalIncomingTemp',
+  'dashboardHistoricalIncomingRH','dashboardHistoricalIncomingHA','dashboardHistoricalDeltaHA',
+  'dashboardRecommendations','dashboardFindings',
   'dashboardAnalysisPeriod','dashboardLimits'
 ];
 
@@ -41,6 +44,13 @@ function makeSummary() {
     history: {
       recordCount: 48, latestAt: Date.UTC(2026, 0, 3, 12),
       ageMs: 3600000, lastSyncAt: Date.UTC(2026, 0, 3, 11)
+    },
+    latestMeasurement: {
+      timestamp: Date.UTC(2026, 0, 3, 12), sourceLabel: 'Origine non documentée',
+      indoorTemperature: 20, indoorRelativeHumidity: 61,
+      incomingTemperature: 10, incomingRelativeHumidity: 50,
+      indoorAbsoluteHumidity: 10.4, incomingAbsoluteHumidity: 4.7,
+      deltaAbsoluteHumidity: 5.7
     },
     coverage: {
       acceptedSampleCount: 40, inputSampleCount: 48,
@@ -91,6 +101,14 @@ test('affiche l’état, la couverture et les trois indicateurs sans recalcul m�
   assert.equal(elements.get('dashboardIndoorHA').textContent, '10,4 g/m³ · 8 relevé(s) · 2026-01-03');
   assert.equal(elements.get('dashboardTrend').textContent, '+0,8 g/m³');
   assert.equal(elements.get('dashboardDeltaHA').textContent, '+2,1 g/m³');
+  assert.equal(elements.get('dashboardHistoricalIndoorTemp').textContent, '20 °C');
+  assert.equal(elements.get('dashboardHistoricalIndoorRH').textContent, '61 %');
+  assert.equal(elements.get('dashboardHistoricalIndoorHA').textContent, '10,4 g/m³');
+  assert.equal(elements.get('dashboardHistoricalIncomingTemp').textContent, '10 °C');
+  assert.equal(elements.get('dashboardHistoricalIncomingRH').textContent, '50 %');
+  assert.equal(elements.get('dashboardHistoricalIncomingHA').textContent, '4,7 g/m³');
+  assert.equal(elements.get('dashboardHistoricalDeltaHA').textContent, '+5,7 g/m³');
+  assert.match(elements.get('dashboardHistoricalMeasurementStatus').textContent, /Origine non documentée/);
   assert.match(elements.get('dashboardDeltaContext').textContent, /air entrant est plus sec/);
 });
 

@@ -58,6 +58,17 @@ function renderHistoryDay(doc, item, formatDate, formatNumber) {
     item.partialCount ? item.partialCount + ' transfert(s) partiel(s)' : ''
   ].filter(Boolean).join(' · ');
   details.append(textElement(doc, 'summary', summary));
+  const latestRecord = item.records.reduce((latest, record) =>
+    !latest || record.t > latest.t ? record : latest, null);
+  const latestReadings = latestRecord ? [
+    Number.isFinite(latestRecord.st) ? 'Salon ' + valueUnit(latestRecord.st, formatNumber, '°C') : '',
+    Number.isFinite(latestRecord.sh) ? 'HR salon ' + valueUnit(latestRecord.sh, formatNumber, '%') : '',
+    Number.isFinite(latestRecord.te) ? 'Air entrant ' + valueUnit(latestRecord.te, formatNumber, '°C') : '',
+    Number.isFinite(latestRecord.he) ? 'HR entrant ' + valueUnit(latestRecord.he, formatNumber, '%') : ''
+  ].filter(Boolean) : [];
+  details.append(textElement(doc, 'p', latestReadings.length
+    ? 'Dernier relevé du jour : ' + latestReadings.join(' · ') + '.'
+    : 'Aucune mesure thermique ou hygrométrique disponible dans les lignes de cette journée.'));
   details.append(textElement(doc, 'p',
     'Période de la journée : ' + formatDate(item.firstAt) + ' → ' + formatDate(item.latestAt) +
     '. Les lignes sans archive source ne sont pas assimilées automatiquement à du Bluetooth.'));

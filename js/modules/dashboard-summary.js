@@ -4,6 +4,7 @@
  */
 import { buildVmiAnalysisContext } from './analysis-context.js';
 import { buildVmiAssistantSummary } from './assistant-summary.js';
+import { psychro } from './psychrometry.js';
 
 const finiteOrNull = value => Number.isFinite(value) ? value : null;
 const validTimestamp = value =>
@@ -46,6 +47,14 @@ export function buildDashboardDecisionSummary(input = {}, now = Date.now()) {
 
   const latestHistoryAt = historyTimestamps.length
     ? historyTimestamps[historyTimestamps.length - 1] : null;
+  const latestMeasurementRow = history
+    .filter(row => validTimestamp(row?.t) &&
+      ['st', 'sh', 'te', 'he'].some(key => Number.isFinite(row?.[key])))
+    .reduce((latest, row) => !latest || row.t > latest.t ? row : latest, null);
+  const latestMeasurementPsychro = latestMeasurementRow ? psychro(latestMeasurementRow) : {};
+  const latestMeasurementSource = latestMeasurementRow?.sourceArchiveId || latestMeasurementRow?.sourceFileName
+    ? 'Import VMI+' + (latestMeasurementRow.sourceFileName ? ' · ' + latestMeasurementRow.sourceFileName : ' · archive source')
+    : 'Origine non documentée';
   const diagnosis = analysisContext.hygrometricDiagnosis || {};
   const quality = analysisContext.dataQuality || {};
   const periods = analysisContext.hygrometricPeriods || {};
@@ -98,6 +107,19 @@ export function buildDashboardDecisionSummary(input = {}, now = Date.now()) {
       ageMs: latestHistoryAt === null ? null : Math.max(0, now - latestHistoryAt),
       lastSyncAt: finiteOrNull(input.metadata?.lastSync),
       source: 'historique-normalise-local'
+    },
+    latestMeasurement: {
+      timestamp: latestMeasurementRow ? latestMeasurementRow.t : null,
+      sourceLabel: latestMeasurementRow ? latestMeasurementSource : 'Aucune mesure historique disponible',
+      indoorTemperature: finiteOrNull(latestMeasurementRow?.st),
+      indoorRelativeHumidity: finiteOrNull(latestMeasurementRow?.sh),
+      incomingTemperature: finiteOrNull(latestMeasurementRow?.te),
+      incomingRelativeHumidity: finiteOrNull(latestMeasurementRow?.he),
+      indoorAbsoluteHumidity: finiteOrNull(latestMeasurementPsychro.haIn),
+      incomingAbsoluteHumidity: finiteOrNull(latestMeasurementPsychro.haOut),
+      deltaAbsoluteHumidity: Number.isFinite(latestMeasurementPsychro.haIn) &&
+        Number.isFinite(latestMeasurementPsychro.haOut)
+        ? latestMeasurementPsychro.haIn - latestMeasurementPsychro.haOut : null
     },
     analysisPeriod: {
       firstAt: analysisTimestamps.length ? analysisTimestamps[0] : null,

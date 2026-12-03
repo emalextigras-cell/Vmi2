@@ -306,6 +306,9 @@ export interface DashboardDecisionSummary {
   statusExplanation:string;
   probableAnomalySupported:false;
   history:{recordCount:number;firstAt:number|null;latestAt:number|null;ageMs:number|null;lastSyncAt:number|null;source:string};
+  latestMeasurement:{timestamp:number|null;sourceLabel:string;indoorTemperature:number|null;
+    indoorRelativeHumidity:number|null;incomingTemperature:number|null;incomingRelativeHumidity:number|null;
+    indoorAbsoluteHumidity:number|null;incomingAbsoluteHumidity:number|null;deltaAbsoluteHumidity:number|null};
   analysisPeriod:{firstAt:number|null;latestAt:number|null;recordCount:number};
   coverage:{level:string;acceptedSampleCount:number;inputSampleCount:number;acceptedSampleShare:number|null;
     observedCoveragePercent:number|null;hygrometricRecordCoveragePercent:number|null};
