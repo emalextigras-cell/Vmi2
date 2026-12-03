@@ -40,7 +40,7 @@ function toBytes(input) {
  * Le rejeu réutilise le décodeur et le contrôle de séquence de production.
  * Il ne simule ni GATT, ni temporisations radio, ni fin de transfert non prouvée.
  *
- * @param {Array<{bytes: Uint8Array|ArrayBuffer|number[]|string}>} frames Notifications dans leur ordre de réception.
+ * @param {Array<{bytes: Uint8Array|ArrayBuffer|number[]|string}|Uint8Array|ArrayBuffer|number[]|string>} frames Notifications dans leur ordre de réception.
  * @returns {{
  *  frames:number, missingHeader:number, unknown:number, invalid:number,
  *  historyFrames:number, invalidHistoryFrames:number, duplicates:number,
@@ -68,7 +68,7 @@ export function replayBluetoothNotifications(frames) {
     pendingTail: '',
     rows: [],
     rowErrors: [],
-    transferComplete: false,
+    transferComplete: /** @type {false} */ (false),
     finalSequence: null,
     expectedNextChunk: null,
     expectedFragments: null,
@@ -82,7 +82,7 @@ export function replayBluetoothNotifications(frames) {
     const candidate = line.trim();
     if (!candidate || !/^\d{1,2}\/\d{1,2}\/\d{4} /.test(candidate)) return;
     const validation = validateBluetoothHistoryRow(candidate);
-    if (validation.valid) {
+    if (validation.valid === true) {
       result.rows.push(candidate);
       result.validRows++;
     } else {
@@ -92,7 +92,8 @@ export function replayBluetoothNotifications(frames) {
   };
 
   for (const entry of frames) {
-    const bytes = toBytes(entry?.bytes ?? entry);
+    const input = entry !== null && typeof entry === 'object' && 'bytes' in entry ? entry.bytes : entry;
+    const bytes = toBytes(/** @type {Uint8Array|ArrayBuffer|number[]|string} */ (input));
     if (bytes.length > MAX_FRAME_BYTES) throw new RangeError('Trame trop longue.');
     const decoded = decodeVmiNotification(bytes);
 
