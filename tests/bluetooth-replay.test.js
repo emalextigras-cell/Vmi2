@@ -71,7 +71,17 @@ test('sépare les notifications inconnues et les notifications sans en-tête', (
   assert.equal(result.missingHeader, 1);
 });
 
-test('refuse les entrées mal formées et les flux hors limite', () => {
+
+test('compte séparément une trame historique dont le XOR est invalide', () => {
+  const corrupt = historyFrame(0, 0, 'metadata\\r\\n');
+  corrupt[115] ^= 0x01;
+  const result = replayBluetoothNotifications([{ bytes: corrupt }]);
+  assert.equal(result.historyFrames, 1);
+  assert.equal(result.invalidHistoryFrames, 1);
+  assert.equal(result.invalid, 0);
+  assert.equal(result.gaps, 1);
+});
+\ntest('refuse les entrées mal formées et les flux hors limite', () => {
   assert.throws(() => replayBluetoothNotifications([{ bytes: 'xyz' }]), /hexadécimale/);
   assert.throws(() => replayBluetoothNotifications(new Array(100001).fill({ bytes: [] })), /Limite/);
 });
