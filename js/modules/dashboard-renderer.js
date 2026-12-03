@@ -79,7 +79,7 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
   setText('dashboardCoverage', coverageParts.join(' · '));
   setText('dashboardConfidence', summary.confidence || 'Robustesse des données indéterminée.');
 
-  const measurement = summary.latestMeasurement || {};
+  const measurement = summary.latestMeasurement;
   setText('dashboardHistoricalMeasurementStatus', measurement.timestamp == null
     ? 'Aucune mesure thermique ou hygrométrique disponible dans l’historique local.'
     : 'Dernier relevé historique : ' + formatDate(measurement.timestamp) + ' · ' +
