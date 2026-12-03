@@ -49,6 +49,7 @@ test('arrête la collecte dès que le plafond de lignes est atteint', () => {
 
   assert.equal(session.classify({ rk: 'a', d: 1 }, start), 'collect');
   assert.equal(session.classify({ rk: 'b', d: 2 }, start), 'collect');
+  assert.equal(session.snapshot().stopReason, 'row-limit');
   assert.equal(session.classify({ rk: 'c', d: 3 }, start), 'stop');
   assert.equal(session.snapshot().stopReason, 'row-limit');
   assert.equal(session.snapshot().complete, false);
