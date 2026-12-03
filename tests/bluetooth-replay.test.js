@@ -87,7 +87,7 @@ test('conserve une notification complète malgré une longueur L2CAP déclarée 
   assert.equal(result.attNotifications, 1);
   assert.equal(result.frames[0].bytes.length, 116);
 });
-\ntest('signale un enregistrement btsnoop tronqué sans inventer de notification', () => {
+test('signale un enregistrement btsnoop tronqué sans inventer de notification', () => {
   const capture = btsnoopCapture([hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'))]);
   const truncated = capture.slice(0, capture.length - 2);
   const result = extractBtsnoopAttNotifications(truncated);
