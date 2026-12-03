@@ -142,7 +142,7 @@ export function replayBluetoothNotifications(frames) {
 
 const BTSNOOP_HEADER = Uint8Array.from([0x62, 0x74, 0x73, 0x6E, 0x6F, 0x6F, 0x70, 0x00]);
 const MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
-const MAX_RECORD_BYTES = 1024 * 1024;
+const MAX_RECORD_BYTES = 1024 * 1024;\nconst BTSNOOP_EPOCH_OFFSET_MICROS = 0x00dcddb30f2f8000n;
 
 /**
  * Extrait les notifications ATT Handle Value Notification (opcode 0x1B)
