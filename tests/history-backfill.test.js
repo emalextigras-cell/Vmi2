@@ -107,3 +107,12 @@ test('refuse une horloge de contrôle invalide', () => {
   const session = createSession();
   assert.throws(() => session.classify({ rk: 'a', d: 1 }, NaN), /Horloge de contrôle/);
 });
+
+
+test('un plafond atteint ne peut jamais être requalifié en fenêtre complète', () => {
+  const session = createSession({ maxRows: 1 });
+  assert.equal(session.classify({ rk: 'only-row', d: 1 }, start), 'collect');
+  assert.equal(session.snapshot().stopReason, 'row-limit');
+  assert.equal(session.finish('completed', { windowCovered: true }), 'row-limit');
+  assert.equal(session.snapshot().complete, false);
+});
