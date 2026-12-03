@@ -16,6 +16,7 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext } from './modules/sync.js';
+import { createHistoryBackfillSession, selectHistoryBackfillWindow } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
@@ -95,8 +96,8 @@ let stateTelemetryWrite=Promise.resolve();
 let selectedDate=null,daysSetting=30;
 /** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
-let logLines=[],dlFrames=0;
-let download={on:false,rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
+let logLines=[],dlFrames=0,pendingBackfillOptions=null;
+let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
 const dbStore=createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
 const { get: dbGet, set: dbSet, setMany: dbSetMany } = dbStore;
@@ -615,10 +616,18 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  if(counterReset)log(`${label} : discontinuité du compteur d détectée (${counterResetDetails.current} après ${counterResetDetails.previousMax}) ; ancien historique exclu des repères. ${referenceCount?`Nouveau recalage établi avec ${referenceCount} repère(s) entrant(s).`:'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'}`);
  else if(referenceCount)log(`${label} : repères date/compteur ${concordantCount}/${referenceCount} concordants (${concordanceRate} %).`);
  if(futureDetails.length)log(`${label} : dates futures après correction (${futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')})`);
+ let selectedKept=kept;
+ let windowExcluded=[];
+ if(options.timestampWindow){
+  const selection=selectHistoryBackfillWindow(kept,options.timestampWindow);
+  selectedKept=selection.inRange;
+  windowExcluded=selection.outsideRange.concat(selection.undated);
+  if(windowExcluded.length)log(`${label} : ${windowExcluded.length} relevé(s) hors de la fenêtre corrigée demandée, non importés.`);
+ }
  const keptSet=new Set(kept);
  const discarded=recs.filter(record=>!keptSet.has(record));
  const { conflictingEligibleRecords: conflictingKept, importableRecords: importable } =
-  partitionEligibleImportRecords(kept,excludedRecords);
+  partitionEligibleImportRecords(selectedKept,excludedRecords);
  if(discarded.length)log(`${label} : lignes écartées par contrôle des dates (${discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')})`);
  if(conflictingKept.length)log(`${label} : ${conflictingKept.length} relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.`);
  const committed=await commitHistorySync({
@@ -638,7 +647,7 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  $('importInfo').textContent=`${label} : ${recs.length} relevés lus${fixed?`, dont ${fixed} dont la date a été corrigée (horloge de la VMI fausse)`:''}${lost?`, ${lost} écartés (date invalide ou postérieure à la synchronisation)`:''}.`;
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:kept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:selectedKept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
@@ -654,18 +663,32 @@ function parseDownloadLine(line){
  if(!validation.valid){download.invalidRows=(download.invalidRows||0)+1;const reason='reason' in validation?validation.reason:'motif non précisé';log('Ligne historique Bluetooth rejetée ('+reason+') · date brute : '+String(line).split(';',1)[0]);return}
  const f=validation.fields,p=parseCell(f[0]);if(!p)return;
  const signature=p.rk+'|'+num(f[11]);
- const decision=classifyHistoryDownloadRow(signature,{
-  baselineSignatures:download.sigs,knownSignatures:download.knownSigs,
-  partialSignatures:download.partialSigs,seenSignatures:download.seenSigs,bootstrap:download.bootstrap
- });
- if(decision==='cut'){download.reachedCut=true;return}
+ let decision;
+ if(download.mode==='backfill'){
+  decision=download.backfillSession.classify({rk:p.rk,d:num(f[11])},Date.now());
+  if(decision==='stop'){
+   download.stopReason=download.backfillSession.snapshot().stopReason;
+   void finishDownload(false,false,false);
+   return;
+  }
+ }else{
+  decision=classifyHistoryDownloadRow(signature,{
+   baselineSignatures:download.sigs,knownSignatures:download.knownSigs,
+   partialSignatures:download.partialSigs,seenSignatures:download.seenSigs,bootstrap:download.bootstrap
+  });
+  if(decision==='cut'){download.reachedCut=true;return}
+ }
  if(decision==='skip')return;
  const rec=recFrom(f);if(rec)download.rows.push(rec);
+ if(download.mode==='backfill'&&download.backfillSession.snapshot().stopReason){
+  download.stopReason=download.backfillSession.snapshot().stopReason;
+  void finishDownload(false,false,false);
+ }
 }
 function armTimer(){armDownloadTimeout(download,finishDownload)}
 async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  if(!download.on)return;
- download.on=false;clearTimeout(download.timeout);
+ download.on=false;clearTimeout(download.timeout);clearTimeout(download.backfillDeadlineTimer);
  const count=download.rows.length;
  const complete=!timeout&&!interrupted&&!download.integrityGap&&!(download.invalidRows>0)&&completeBoundary;
  const syncObservedAt=Date.now();
@@ -695,6 +718,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
    // La VMI peut dater sa dernière ligne de quelques secondes après la fin locale du transfert.
    // La même tolérance est appliquée jusqu'à la fusion, sans modifier les autres imports.
    futureToleranceMs:30_000,
+   timestampWindow:download.backfillWindow||undefined,
    metadataToCommit:nextMeta
   });
   else if(nextMeta){
@@ -707,9 +731,11 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
   const message='Synchronisation non validée : sauvegarde IndexedDB impossible ('+(error?.message||error)+').';
   showError(message);log(message);recordError(message);
  }
- $('dlh').disabled=false;setCommandsDisabled(false);
+ $('dlh').disabled=false;$('backfillHistory').disabled=false;setCommandsDisabled(false);
  const completionMessage=persistenceError
   ? ' · échec de sauvegarde, synchronisation non validée'
+  : download.mode==='backfill'
+   ? ` · tentative bornée arrêtée (${download.integrityGap?'lacune de trames':download.invalidRows>0?'lignes invalides':download.stopReason|| (interrupted?'déconnexion':timeout?'pause du flux':'arrêt')}) ; ${ingestResult?.keptCount||0} relevé(s) dans la fenêtre corrigée, conservés comme partiels ; couverture non certifiée`
   : download.invalidRows>0
    ? ' · lignes rejetées : synchronisation non certifiée, relance nécessaire'
    : download.integrityGap
@@ -730,8 +756,10 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
    ? ` · dates recalées avec ${ingestResult.referenceCount} repères indépendants : vérification conseillée`
    : ' · pas assez de nouveaux repères fiables : dates anciennes laissées non corrigées';
  }
- if(completeBoundary&&connected()){
-  setStatus(complete?'Synchronisation terminée. Déconnexion Bluetooth…':'Erreur de synchronisation : données non certifiées. Déconnexion Bluetooth…',true);
+ if((completeBoundary||download.mode==='backfill')&&connected()){
+  setStatus(download.mode==='backfill'
+   ? 'Tentative de rattrapage arrêtée. Les relevés retenus restent partiels ; couverture non certifiée. Déconnexion Bluetooth…'
+   : complete?'Synchronisation terminée. Déconnexion Bluetooth…':'Erreur de synchronisation : données non certifiées. Déconnexion Bluetooth…',true);
   bluetoothService.disconnectIntentional();
  }else if(connected()&&(persistenceError||interrupted||timeout||!complete)){
   setStatus('Synchronisation incomplète. Vérifie le journal Bluetooth.',true);
@@ -739,7 +767,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
   setStatus('Synchronisation terminée. Connexion conservée.',true);
  }
 }
-async function startDownload(auto=false){
+async function startDownload(auto=false,backfillOptions=null){
  if(!connected()){if(!auto)showError('Connecte-toi d’abord à la VMI.');return}
  if(download.on)return;
  const sessionToken=bluetoothService.getSessionToken();
@@ -749,9 +777,14 @@ async function startDownload(auto=false){
  showError('');dlFrames=0;
  const eligibleHistory=filterRawDateHistory(hist,MIN_VALID);
  const syncContext=createHistoryDownloadContext(eligibleHistory);
- download={on:true,rows:[],buf:'',...syncContext,got:false,lastPacket:Date.now(),timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
- $('dlh').disabled=true;setCommandsDisabled(true);
- $('dlp').textContent=auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
+ const isBackfill=!!backfillOptions;
+ const startedAt=Date.now();
+ download={on:true,mode:isBackfill?'backfill':'incremental',rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,timeout:null,backfillDeadlineTimer:null,
+  backfillSession:isBackfill?createHistoryBackfillSession({records:hist,fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp,maxRows:backfillOptions.maxRows,maxDurationMs:backfillOptions.maxDurationMs,startedAt}):null,
+  backfillWindow:isBackfill?{fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp}:null,
+  historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
+ $('dlh').disabled=true;$('backfillHistory').disabled=true;setCommandsDisabled(true);
+ $('dlp').textContent=isBackfill?'Tentative de rattrapage manuel en cours…':auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
  setStatus('Synchronisation de l’historique VMI en cours…',true);
  // Terminer la requête de lecture déjà en cours avant d'envoyer les registres du flux historique.
  while(bluetoothService.isPolling(sessionToken)&&connected())await sleep(50);
@@ -761,11 +794,55 @@ async function startDownload(auto=false){
   isActive:()=>download.on&&connected()
  });
  if(!sequenceOk){abortDownload();return}
+ if(isBackfill){
+  const remaining=Math.max(0,download.backfillSession.snapshot().deadline-Date.now());
+  download.backfillDeadlineTimer=setTimeout(()=>{
+   if(!download.on)return;
+   download.backfillSession.classify(null,Date.now());
+   download.stopReason=download.backfillSession.snapshot().stopReason||'time-limit';
+   void finishDownload(false,false,false);
+  },remaining);
+ }
  armTimer();
 }
 $('dlh').onclick=()=>startDownload(false);
+$('backfillHistory').onclick=()=>{
+ if(download.on){showError('Une synchronisation est déjà en cours. Attends sa fin avant de lancer un rattrapage.');return}
+ const parseLocalDate=(value,nextDay=false)=>{
+  const match=String(value||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  if(!match)return NaN;
+  const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+  const date=new Date(year,month-1,day+(nextDay?1:0));
+  return date.getTime()-(nextDay?1:0);
+ };
+ const fromTimestamp=parseLocalDate($('backfillFrom').value);
+ const toTimestamp=parseLocalDate($('backfillTo').value,true);
+ const maxRows=Number($('backfillMaxRows').value);
+ const maxDurationMinutes=Number($('backfillMaxMinutes').value);
+ if(!Number.isFinite(fromTimestamp)||!Number.isFinite(toTimestamp)||fromTimestamp>toTimestamp||
+    !Number.isSafeInteger(maxRows)||maxRows<1||!Number.isSafeInteger(maxDurationMinutes)||maxDurationMinutes<1||maxDurationMinutes>1440){
+  showError('Renseigne une fenêtre de dates valide, un plafond entier de relevés et une durée de 1 à 1 440 minutes.');return;
+ }
+ showError('');
+ const options={fromTimestamp,toTimestamp,maxRows,maxDurationMs:maxDurationMinutes*60_000};
+ if(connected()){
+  startDownload(false,options).catch(error=>{const message='Rattrapage impossible : '+(error.message||error);showError(message);log(message)});
+ }else{
+  pendingBackfillOptions={...options,expiresAt:Date.now()+120_000};
+  $('dlp').textContent='Rattrapage demandé : sélectionne la VMI dans la fenêtre Bluetooth. La demande expire dans 2 minutes.';
+  bluetoothService.connectBLE();
+ }
+};
 function autoHistory(){
  if(download.on||!connected())return;
+ if(pendingBackfillOptions){
+  const pending=pendingBackfillOptions;pendingBackfillOptions=null;
+  if(pending.expiresAt>Date.now()){
+   const {expiresAt,...options}=pending;
+   startDownload(false,options).catch(e=>{const message='Rattrapage impossible : '+(e.message||e);log(message);recordError(message)});
+   return;
+  }
+ }
  startDownload(true).catch(e=>{const message='Téléchargement automatique impossible : '+(e.message||e);log(message);recordError(message)});
 }
 
