@@ -80,10 +80,10 @@ const modeOf = values => {
  * @param {VmiRecord[]} history Paramètre history.
  * @param {number} minValid Timestamp minimal accepté.
  * @param {number} maxTimestamp Timestamp maximal accepté, ou Infinity.
- * @param {{allowPre2020RawDates?: boolean,forceCounterReset?:boolean,counterResetReason?:string,counterPreviousDays?:number,futureToleranceMs?:number}} [options] Autorise les dates brutes anciennes pour un flux Bluetooth identifié et une petite tolérance d'horodatage futur.
+ * @param {{allowPre2020RawDates?: boolean,forceCounterReset?:boolean,counterResetReason?:string,counterPreviousDays?:number,futureToleranceMs?:number,skipCounterResetDetection?:boolean}} [options] Autorise les dates brutes anciennes pour un flux Bluetooth identifié et une petite tolérance d'horodatage futur.
  * @returns {{fixed:number, future:number, futureDetails:Array<{record:VmiRecord, correctedTimestamp:number}>, kept:VmiRecord[], counterReset:boolean, counterResetDetails:{previousMax:number,current:number,reason:string}|null, referenceCount:number, concordantCount:number, concordanceRate:number|null, referenceSource:'incoming-only'|'history-and-incoming'|'none'}} Résultat de la correction.
  */
-export function fixClock(records, history = [], minValid = MIN_VALID, maxTimestamp = Infinity, { allowPre2020RawDates = false, forceCounterReset = false, counterResetReason = 'counter-discontinuity', counterPreviousDays, futureToleranceMs = 0 } = {}) {
+export function fixClock(records, history = [], minValid = MIN_VALID, maxTimestamp = Infinity, { allowPre2020RawDates = false, forceCounterReset = false, counterResetReason = 'counter-discontinuity', counterPreviousDays, futureToleranceMs = 0, skipCounterResetDetection = false } = {}) {
   // Les relevés entrants assez récents doivent rester disponibles pendant cette
   // fonction : leur compteur de jours peut permettre de reconstruire leur date.
   // L'historique déjà stocké, lui, reste filtré pour ne servir que de référence fiable.
@@ -107,7 +107,7 @@ export function fixClock(records, history = [], minValid = MIN_VALID, maxTimesta
   // installations qui n'ont pas encore de référence persistée.
   const comparisonDays = Number.isFinite(counterPreviousDays) ? counterPreviousDays : previousMaxDays;
   const rollbackDetected = Number.isFinite(comparisonDays) && Number.isFinite(currentDays) && currentDays < comparisonDays;
-  const counterReset = allowPre2020RawDates && (forceCounterReset || rollbackDetected);
+  const counterReset = allowPre2020RawDates && !skipCounterResetDetection && (forceCounterReset || rollbackDetected);
   const counterResetDetails = counterReset
     ? { previousMax: comparisonDays, current: currentDays, reason: forceCounterReset ? counterResetReason : 'counter-decreased' }
     : null;
