@@ -412,3 +412,26 @@ footer{padding:22px 10px 8px;color:var(--muted);font-size:.75rem;line-height:1.5
 .source-archive-status{min-height:1.2em;margin:8px 0 0;font-size:.76rem;overflow-wrap:anywhere}
 .source-archive-status[data-state="valid"]{color:var(--success,var(--accent))}
 .source-archive-status[data-state="error"]{color:var(--danger,#b42318)}
+
+
+/* Accueil : accès immédiat aux graphiques, détails de mesures repliables. */
+.dashboard-quick-links{
+  display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px;
+}
+.dashboard-quick-links a{
+  display:inline-flex;align-items:center;min-height:36px;padding:7px 12px;
+  border:1px solid var(--line-strong);border-radius:999px;
+  color:var(--accent);background:var(--surface);font-size:.8rem;font-weight:720;
+  text-decoration:none;
+}
+.dashboard-quick-links a:hover{background:var(--accent-soft);border-color:var(--accent)}
+.dashboard-measurement-details{margin-top:10px}
+.dashboard-measurement-details>summary{
+  display:flex;align-items:center;gap:9px;min-height:32px;list-style:none;cursor:pointer;
+}
+.dashboard-measurement-details>summary::-webkit-details-marker{display:none}
+.dashboard-measurement-details>summary::after{
+  content:"⌄";margin-left:auto;color:var(--accent);font-size:1.15rem;line-height:1;
+  transition:transform .16s ease;
+}
+.dashboard-measurement-details[open]>summary::after{transform:rotate(180deg)}
