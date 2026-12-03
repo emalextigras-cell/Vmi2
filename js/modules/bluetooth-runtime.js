@@ -29,6 +29,7 @@ export function createBluetoothNotificationHandler(deps) {
     now = Date.now,
     onDecodedFrame = () => {},
     onStateTelemetry = () => {},
+    onDiagnostic = () => {},
     filterMeasurement = (_key, value) => ({ value, status: 'accepted' }),
     resetMeasurementFilter = () => {}
   } = deps;
@@ -48,12 +49,18 @@ export function createBluetoothNotificationHandler(deps) {
     const value = ev.target.value;
     const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
     const decoded = decodeVmiNotification(bytes);
-    if (!decoded) return;
+    if (!decoded) {
+      onDiagnostic('notification_missing_header', { length: bytes.length });
+      return;
+    }
 
     const timestamp = now();
     const download = getDownload();
 
     if (decoded.kind === 'invalid') {
+      onDiagnostic('frame_invalid_' + decoded.reason, {
+        type: decoded.type, length: decoded.length, reason: decoded.reason
+      });
       const detail = decoded.reason === 'checksum'
         ? 'contrôle XOR invalide'
         : decoded.reason === 'length'
@@ -77,6 +84,7 @@ export function createBluetoothNotificationHandler(deps) {
     if (decoded.kind === 'history') {
       if (!download.on) return;
       if (!decoded.valid) {
+        onDiagnostic('history_invalid_fragment', { length: decoded.length, reason: decoded.reason });
         const stream = download.historyStream;
         const previousLineComplete = stream.expectedFragments !== null &&
           stream.expectedChunk === stream.expectedFragments * 10;
@@ -108,6 +116,7 @@ export function createBluetoothNotificationHandler(deps) {
       });
       if (integrity.duplicate) return;
       if (integrity.gap) {
+        onDiagnostic('history_gap', { sequence: decoded.sequence, chunkIndex: decoded.chunkIndex });
         download.integrityGap = true;
         if (integrity.resetBuffer) {
           flushCompletedHistoryBuffer(download, previousLineComplete);
@@ -153,6 +162,9 @@ export function createBluetoothNotificationHandler(deps) {
       return;
     }
 
+    if (decoded.kind === 'unknown') {
+      onDiagnostic('notification_unknown_type', { type: decoded.type, length: decoded.length });
+    }
     log('< ' + hex(bytes));
     const cur = getCur();
     const lastSeen = getLastSeen();
