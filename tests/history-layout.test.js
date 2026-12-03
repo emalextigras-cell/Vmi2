@@ -8,9 +8,9 @@ test('la chronologie est la vue principale et les graphiques deviennent secondai
   const chronology = html.indexOf('id="historyChronology"');
   const charts = html.indexOf('id="historyCharts"');
   assert.ok(chronology > -1 && charts > chronology);
-  assert.match(html.slice(charts, html.indexOf('</details>', charts)), /id="chartRH"/);
+  assert.match(html.slice(charts, html.indexOf('</section>', charts)), /id="chartRH"/);
   assert.match(html, /<details id="historyCharts" class="history-charts" open>/);
-  assert.match(html.slice(charts, html.indexOf('</details>', charts)), /id="telemetryTransitionTable"/);
+  assert.match(html.slice(charts, html.indexOf('</section>', charts)), /id="telemetryTransitionTable"/);
   assert.match(app, /buildHistoryChronology\(/);
   assert.match(app, /renderHistoryChronologyView\(chronology/);
 });
