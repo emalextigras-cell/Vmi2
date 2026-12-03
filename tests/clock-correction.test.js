@@ -337,3 +337,37 @@ test('fixClock utilise la référence persistée après remise à zéro au lieu 
   assert.equal(result.fixed, 1);
   assert.equal(new Date(incoming[1].t).getFullYear(), 2026);
 });
+
+
+test('fixClock conserve les repères d’horloge existants pendant un rattrapage historique', () => {
+  const history = [
+    { t: new Date(2026, 10, 10, 10, 0).getTime(), d: 186, fixed: true },
+    { t: new Date(2026, 10, 11, 10, 0).getTime(), d: 187, fixed: true }
+  ];
+  const morning = {
+    t: new Date(2018, 4, 9, 7, 0, 50).getTime(),
+    rk: '09/05/2018 07:00:50',
+    d: 186
+  };
+  const evening = {
+    t: new Date(2018, 4, 9, 20, 39, 5).getTime(),
+    rk: '09/05/2018 20:39:05',
+    d: 186
+  };
+
+  const result = fixClock([morning, evening], history, MIN_VALID, Date.UTC(2026, 11, 3), {
+    allowPre2020RawDates: true,
+    counterPreviousDays: 209,
+    skipCounterResetDetection: true
+  });
+
+  assert.equal(result.counterReset, false);
+  assert.equal(result.referenceSource, 'history-and-incoming');
+  assert.equal(result.fixed, 2);
+  assert.equal(result.kept.length, 2);
+  assert.equal(new Date(morning.t).getFullYear(), 2026);
+  assert.equal(new Date(morning.t).getMonth(), 10);
+  assert.equal(new Date(morning.t).getDate(), 10);
+  assert.equal(new Date(morning.t).getHours(), 7);
+  assert.equal(new Date(evening.t).getDate(), 10);
+});
