@@ -56,12 +56,9 @@ export function createHistoryBackfillSession(options) {
   }
 
   const knownComplete = new Set();
-  const knownPartial = new Set();
   for (const record of Array.isArray(records) ? records : []) {
     const signature = signatureOf(record);
-    if (!signature) continue;
-    if (record.syncPartial === true) knownPartial.add(signature);
-    else knownComplete.add(signature);
+    if (signature && record.syncPartial !== true) knownComplete.add(signature);
   }
 
   const seen = new Set();
