@@ -355,7 +355,9 @@ test('compte les trames inconnues et les erreurs de longueur, troncature et XOR'
     const h = makeNotificationHandler({ decodeVmiNotification: () => decoded });
     h.handler({ target: { value: new DataView(new Uint8Array([0xA5, 0xB6, 0x01]).buffer) } });
     assert.equal(h.diagnostics[0]?.category, category);
-    assert.deepEqual(Object.keys(h.diagnostics[0]?.metadata || {}).sort(), ['length', 'reason', 'type']);
+    assert.deepEqual(Object.keys(h.diagnostics[0]?.metadata || {}).sort(),
+      decoded.kind === 'invalid' ? ['length', 'reason', 'type'] : ['length', 'type']);
+    if (decoded.kind === 'invalid') assert.equal(h.diagnostics[0].metadata.reason, decoded.reason);
   }
 });
 
