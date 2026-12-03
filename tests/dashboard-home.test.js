@@ -49,8 +49,8 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   assert.match(app, /buildDashboardDecisionSummary/);
   assert.match(app, /renderDashboardDecisionSummary/);
   assert.match(app, /updateDashboardLiveMeasurements\(p\)/);
-  assert.match(home, /Dernières mesures historiques/);
-  assert.match(home, /Dernières mesures Bluetooth reçues/);
+  assert.match(home, /Dernier relevé enregistré/);
+  assert.match(home, /Mesures Bluetooth en direct/);
   assert.match(worker, /\.\/js\/modules\/dashboard-summary\.js/);
   assert.match(worker, /\.\/js\/modules\/dashboard-renderer\.js/);
 });
