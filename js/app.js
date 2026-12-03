@@ -1207,24 +1207,24 @@ function buildDiagnostic(){
   L.push(`  valeurs manquantes : salon T ${miss('st')}, ext. VMI+ T ${miss('tExt')}, salon HR ${miss('sh')}, sonde 1 T ${miss('t1')}, air entrant T ${miss('te')}, air entrant HR ${miss('he')}, régime ${miss('rpm')}`);
   for(const [key,label] of [['st','Salon'],['t1','Sonde résistances'],['te','Air entrant']]){
    const extreme=valid.filter(r=>typeof r[key]==='number'&&Number.isFinite(r[key])&&r[key]>40);
-   L.push(`  Température >40°C – ${label} : ${extreme.length}${extreme.length?' · '+extreme.slice(0,8).map(r=>fmtLocal(r.t)+' = '+r[key]+'°C').join(' ; '):''}`);
+   L.push(`  Température >40°C – ${label} : ${extreme.length} relevé(s)`);
   }
   for(const [tk,hk,label] of [['st','sh','Salon'],['t1','h1','Sonde résistances'],['te','he','Air entrant']]){
    const extreme=valid.map(r=>{const t=r[tk],h=r[hk];return {r,v:typeof t==='number'&&typeof h==='number'&&Number.isFinite(t)&&Number.isFinite(h)?absoluteHumidity(t,h):null}}).filter(x=>Number.isFinite(x.v)&&x.v>35);
-   L.push(`  Humidité absolue calculée >35 g/m³ – ${label} : ${extreme.length}${extreme.length?' · '+extreme.slice(0,8).map(x=>fmtLocal(x.r.t)+' = '+x.v.toFixed(1)).join(' ; '):''}`);
+   L.push(`  Humidité absolue calculée >35 g/m³ – ${label} : ${extreme.length} relevé(s)`);
   }
   L.push(`  relevés avec compteur de jours : ${valid.filter(r=>Number.isFinite(r.d)).length} · avec date brute : ${valid.filter(r=>r.rk).length}`);
  }
   L.push(`Synchro : dernière ${meta.lastSync?fmtLocal(meta.lastSync):'jamais'} · mesures reçues : salon ${ago(lastSeen.salon)}, sondes ${ago(lastSeen.probes)}, état ${ago(lastSeen.state)}`);
- L.push(`Renouvellement Bluetooth : ${stateTelemetry.length} transitions enregistrées${stateTelemetry.length?' · dernière : '+fmtLocal(stateTelemetry.at(-1).t)+' · '+stateTelemetry.at(-1).airChangesPerHour.toFixed(3)+' vol/h · code vitesse brut '+stateTelemetry.at(-1).rawSpeed:''}`);
+ L.push(`Renouvellement Bluetooth : ${stateTelemetry.length} transition(s) enregistrée(s) ; valeurs de capteurs omises du diagnostic copié`);
  L.push(`Affichage : jour ${selectedDate||'aucun'}, période ${daysSetting?daysSetting+' j':'tout'}`);
  L.push('Graphiques : '+['chartRH','chartHA','chartTemp','chartRPM'].map(id=>`${id} ${(($(id).innerHTML.match(/<path/g))||[]).length} courbe(s)`).join(' · '));
  L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · mode ${download.mode||'non renseigné'} · compteur annoncé ${download.announcedTotalRows??'non annoncé'} · trames valides reçues ${dlFrames} · lignes décodées ${download.rows?.length??0} · intégrité ${download.integrityGap?'incomplète':'sans lacune détectée'} · fin ${download.stopReason||'non renseignée'} · durée ${download.startedAt?Math.round(((download.finishedAt||Date.now())-download.startedAt)/1000)+' s':'non disponible'} · ${$('dlp').textContent||'—'}`);
  L.push(formatBleDiagnosticSnapshot(bleDiagnosticTracker.snapshot()));
  L.push('Commandes : '+($('cmdResult').textContent||'—'));
  L.push('Erreurs : '+(errors.length?'\n  '+errors.join('\n  '):'aucune'));
- L.push('Journal (25 dernières lignes) :');
- logLines.slice(-25).forEach(x=>L.push('  '+x));
+ L.push('Journal (25 dernières lignes non hexadécimales) :');
+ logLines.slice(-25).filter(line=>!/(?:^|\\s)[<>]\\s*(?:[0-9A-F]{2}\\s+){2,}[0-9A-F]{2}$/i.test(line)).forEach(x=>L.push('  '+x));
  return L.join('\n');
 }
 $('diagBtn').onclick=()=>{$('diagOut').textContent=buildDiagnostic()};
