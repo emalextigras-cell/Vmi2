@@ -7,7 +7,7 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   const start = html.indexOf('id="accueil"');
-  const end = html.indexOf('</section>', start);
+  const end = html.indexOf('<section class="card diagnostic-page"', start);
   const home = html.slice(start, end);
 
   for (const id of [
