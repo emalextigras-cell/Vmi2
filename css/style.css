@@ -461,3 +461,6 @@ footer{padding:22px 10px 8px;color:var(--muted);font-size:.75rem;line-height:1.5
   .dashboard-measurements .metric b{font-size:1.18rem}
   .dashboard-status-compact{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.history-chronology-panel{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius)}
+.history-chronology-panel>summary{color:var(--accent);font-weight:700;cursor:pointer}
+.history-chronology-panel[open]>summary{margin-bottom:10px}
