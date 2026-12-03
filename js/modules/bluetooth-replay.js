@@ -174,7 +174,7 @@ const BTSNOOP_EPOCH_OFFSET_MICROS = 0x00dcddb30f2f8000n;
  * @returns {{
  *  frames:Array<{bytes:Uint8Array,recordIndex:number,timestampMicros:number,attributeHandle:number}>,
  *  recordCount:number,aclPackets:number,aclContinuations:number,attNotifications:number,ignoredPackets:number,
- *  malformedAcl:number,l2capLengthMismatch:number,captureTruncated:boolean
+ *  malformedAcl:number,incompleteL2cap:number,orphanAclContinuations:number,l2capLengthMismatch:number,captureTruncated:boolean
  * }}
  */
 export function extractBtsnoopAttNotifications(input) {
@@ -200,13 +200,54 @@ export function extractBtsnoopAttNotifications(input) {
     recordCount: 0,
     aclPackets: 0,
     aclContinuations: 0,
+    orphanAclContinuations: 0,
     attNotifications: 0,
     ignoredPackets: 0,
     malformedAcl: 0,
+    incompleteL2cap: 0,
     l2capLengthMismatch: 0,
     captureTruncated: false
   };
+  const pending = new Map();
   let offset = 16;
+
+  const emitL2cap = (l2cap, recordIndex, timestamp, connectionHandle) => {
+    if (l2cap.length < 4) {
+      result.malformedAcl++;
+      return;
+    }
+    const l2capLength = l2cap[0] | (l2cap[1] << 8);
+    const expectedLength = l2capLength + 4;
+    if (l2cap.length < expectedLength) {
+      pending.set(connectionHandle, { l2cap: Uint8Array.from(l2cap), recordIndex, timestamp });
+      return;
+    }
+    if (l2cap.length !== expectedLength) result.l2capLengthMismatch++;
+    const pdu = l2cap.subarray(0, expectedLength);
+    const channel = pdu[2] | (pdu[3] << 8);
+    if (channel !== 0x0004) {
+      result.ignoredPackets++;
+      return;
+    }
+    const att = pdu.subarray(4);
+    if (att.length < 3) {
+      result.malformedAcl++;
+      return;
+    }
+    if (att[0] !== 0x1B) {
+      result.ignoredPackets++;
+      return;
+    }
+    const attributeHandle = att[1] | (att[2] << 8);
+    const notification = att.slice(3);
+    const timestampMicros = Number(timestamp - BTSNOOP_EPOCH_OFFSET_MICROS);
+    if (!Number.isSafeInteger(timestampMicros)) {
+      result.malformedAcl++;
+      return;
+    }
+    frames.push({ bytes: notification, recordIndex, timestampMicros, attributeHandle });
+    result.attNotifications++;
+  };
 
   while (offset < bytes.length) {
     if (offset + 24 > bytes.length) {
@@ -240,52 +281,49 @@ export function extractBtsnoopAttNotifications(input) {
       continue;
     }
     result.aclPackets++;
-    if (packet.length < 12) {
+    if (packet.length < 5) {
       result.malformedAcl++;
       continue;
     }
 
     const handleFlags = packet[1] | (packet[2] << 8);
+    const connectionHandle = handleFlags & 0x0FFF;
     const packetBoundary = (handleFlags >> 12) & 0x03;
-    if (packetBoundary === 1) {
-      result.aclContinuations++;
-      continue;
-    }
-
     const aclLength = packet[3] | (packet[4] << 8);
     if (aclLength !== packet.length - 5) {
       result.malformedAcl++;
+      pending.delete(connectionHandle);
       continue;
     }
-    const l2capLength = packet[5] | (packet[6] << 8);
-    const channel = packet[7] | (packet[8] << 8);
-    if (channel !== 0x0004 || packet[9] !== 0x1B) {
-      result.ignoredPackets++;
-      continue;
-    }
-    if (l2capLength !== packet.length - 9) result.l2capLengthMismatch++;
 
-    const attEnd = Math.min(packet.length, 9 + l2capLength);
-    if (attEnd < 12) {
-      result.malformedAcl++;
+    if (packetBoundary === 1) {
+      result.aclContinuations++;
+      const current = pending.get(connectionHandle);
+      if (!current) {
+        result.orphanAclContinuations++;
+        continue;
+      }
+      const combined = new Uint8Array(current.l2cap.length + packet.length - 5);
+      combined.set(current.l2cap);
+      combined.set(packet.subarray(5), current.l2cap.length);
+      pending.delete(connectionHandle);
+      emitL2cap(combined, current.recordIndex, current.timestamp, connectionHandle);
       continue;
     }
-    const attributeHandle = packet[10] | (packet[11] << 8);
-    const notification = packet.slice(12, attEnd);
-    const timestampMicros = Number(timestamp - BTSNOOP_EPOCH_OFFSET_MICROS);
-    if (!Number.isSafeInteger(timestampMicros)) {
+
+    if (packet.length < 9) {
       result.malformedAcl++;
+      pending.delete(connectionHandle);
       continue;
     }
-    frames.push({
-      bytes: notification,
-      recordIndex,
-      timestampMicros,
-      attributeHandle
-    });
-    result.attNotifications++;
+    if (pending.has(connectionHandle)) {
+      result.incompleteL2cap++;
+      pending.delete(connectionHandle);
+    }
+    emitL2cap(packet.subarray(5), recordIndex, timestamp, connectionHandle);
   }
 
+  result.incompleteL2cap += pending.size;
   return result;
 }
 
