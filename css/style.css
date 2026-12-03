@@ -277,7 +277,9 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .coverage-card details{grid-column:1/-1;margin-top:7px;padding-top:9px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
 .coverage-card details summary{color:var(--accent);font-weight:700}
 .technical-diagnostic{border-left:4px solid var(--accent)}
-.technical-diagnostic-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;cursor:pointer}
+.technical-diagnostic-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.technical-diagnostic-summary::before{content:"+";display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border:1px solid var(--line);border-radius:50%;color:var(--accent);font-size:1rem;font-weight:500}
+#technicalDiagnostic[open]>.technical-diagnostic-summary::before{content:"−"}
 .technical-diagnostic-summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
 .technical-diagnostic-copy{display:grid;gap:4px;min-width:0}
 .technical-diagnostic-title{display:block;color:var(--ink);font-size:1.05rem;font-weight:750}
