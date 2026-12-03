@@ -14,7 +14,7 @@ console.log(result.replay);
 
 L'extracteur parcourt les enregistrements btsnoop, sélectionne les paquets ACL contenant une notification ATT Handle Value Notification (`0x1B`) sur le canal ATT (`0x0004)), puis transmet leurs valeurs au rejeu. Il retourne aussi les index d'enregistrement, les horodatages Unix en microsecondes et les handles d'attribut.
 
-Le parseur ne reconstitue pas encore les paquets ACL fragmentés sur plusieurs enregistrements ; ces cas sont comptés comme malformés lorsque leur structure ne permet pas une extraction autonome. Il expose les écarts entre longueur L2CAP déclarée et octets disponibles, sans les masquer.
+Le parseur réassemble les fragments ACL de continuation associés au même handle de connexion avant d'extraire une notification ATT. Les continuations orphelines et les L2CAP incomplets en fin de capture sont comptabilisés séparément. Les écarts de longueur L2CAP restent exposés.
 
 ## Format d'entrée du rejeu ATT
 
@@ -48,7 +48,7 @@ Les lignes reconstituées sont retournées en mémoire dans `rows`. Lorsqu'un fr
 - Le rejeu suit l'ordre fourni ; il ne simule pas les délais radio, GATT, les déconnexions ou les retransmissions du contrôleur.
 - L'épuisement du tableau d'entrée **ne prouve pas** que le transfert VMI est terminé. `transferComplete` reste donc toujours `false`.
 - Une capture démarrant au milieu d'un flux peut être signalée comme lacunaire au premier index observé ; il faut conserver le début du transfert pour certifier la continuité.
-- Le parseur btsnoop prend en charge les notifications ATT complètes contenues dans un paquet ACL autonome ; le réassemblage ACL multi-paquets reste à réaliser. Ne pas présenter cette première version comme un analyseur universel de toutes les captures Bluetooth.
+- Le parseur prend en charge le réassemblage ACL simple des L2CAP PDU à partir des fragments de continuation ordonnés d'un même handle. Il ne couvre pas tous les cas de captures Bluetooth possibles (multiples canaux concurrents complexes, perte/réordonnancement de paquets, ou autres transports HCI). Ne pas le présenter comme un analyseur universel.
 - Les fixtures de tests sont synthétiques : aucune donnée de température, d'humidité ou d'historique privé issue des captures utilisateur n'est publiée dans le dépôt.
 
 ## Vérification
