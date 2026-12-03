@@ -135,7 +135,9 @@ export function selectHistoryBackfillWindow(records, window) {
   const outsideRange = [];
   const undated = [];
   for (const record of records) {
-    const timestamp = record && typeof record === 'object' ? record.t : undefined;
+    const timestamp = record && typeof record === 'object'
+      ? /** @type {{t?:unknown}} */ (record).t
+      : undefined;
     if (!isFiniteTimestamp(timestamp)) {
       undated.push(record);
     } else if (timestamp >= fromTimestamp && timestamp <= toTimestamp) {
