@@ -348,8 +348,8 @@ test('applique les filtres live réels aux mesures salon en conservant les valeu
   });
 
   notify();
-  assert.equal(h.cur.sal_t, null);
-  assert.equal(h.cur.sal_h, null);
+  assert.equal(h.cur.sal_t, 20);
+  assert.equal(h.cur.sal_h, 50);
 
   decoded = { kind: 'room', temperature: 20.5, humidity: 50.5 };
   notify();
