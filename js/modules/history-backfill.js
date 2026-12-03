@@ -11,7 +11,7 @@
  * @typedef {'row-limit'|'time-limit'|'completed'|'disconnected'|'integrity-gap'|'invalid-row'|'cancelled'} BackfillStopReason
  */
 
-/** @param {unknown} value */
+/** @param {unknown} value @returns {value is number} */
 function isFiniteTimestamp(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
