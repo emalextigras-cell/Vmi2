@@ -732,7 +732,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
   const message='Synchronisation non validée : sauvegarde IndexedDB impossible ('+(error?.message||error)+').';
   showError(message);log(message);recordError(message);
  }
- $('dlh').disabled=false;$('backfillHistory').disabled=false;setCommandsDisabled(false);
+ $('dlh').disabled=false;(/** @type {HTMLButtonElement} */ ($('backfillHistory'))).disabled=false;setCommandsDisabled(false);
  const completionMessage=persistenceError
   ? ' · échec de sauvegarde, synchronisation non validée'
   : download.mode==='backfill'
@@ -784,7 +784,7 @@ async function startDownload(auto=false,backfillOptions=null){
   backfillSession:isBackfill?createHistoryBackfillSession({records:hist,fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp,maxRows:backfillOptions.maxRows,maxDurationMs:backfillOptions.maxDurationMs,startedAt}):null,
   backfillWindow:isBackfill?{fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp}:null,
   historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
- $('dlh').disabled=true;$('backfillHistory').disabled=true;setCommandsDisabled(true);
+ $('dlh').disabled=true;(/** @type {HTMLButtonElement} */ ($('backfillHistory'))).disabled=true;setCommandsDisabled(true);
  $('dlp').textContent=isBackfill?'Tentative de rattrapage manuel en cours…':auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
  setStatus('Synchronisation de l’historique VMI en cours…',true);
  // Terminer la requête de lecture déjà en cours avant d'envoyer les registres du flux historique.
@@ -816,10 +816,10 @@ $('backfillHistory').onclick=()=>{
   const date=new Date(year,month-1,day+(nextDay?1:0));
   return date.getTime()-(nextDay?1:0);
  };
- const fromTimestamp=parseLocalDate($('backfillFrom').value);
- const toTimestamp=parseLocalDate($('backfillTo').value,true);
- const maxRows=Number($('backfillMaxRows').value);
- const maxDurationMinutes=Number($('backfillMaxMinutes').value);
+ const fromTimestamp=parseLocalDate((/** @type {HTMLInputElement} */ ($('backfillFrom'))).value);
+ const toTimestamp=parseLocalDate((/** @type {HTMLInputElement} */ ($('backfillTo'))).value,true);
+ const maxRows=Number((/** @type {HTMLInputElement} */ ($('backfillMaxRows'))).value);
+ const maxDurationMinutes=Number((/** @type {HTMLInputElement} */ ($('backfillMaxMinutes'))).value);
  if(!Number.isFinite(fromTimestamp)||!Number.isFinite(toTimestamp)||fromTimestamp>toTimestamp||
     !Number.isSafeInteger(maxRows)||maxRows<1||!Number.isSafeInteger(maxDurationMinutes)||maxDurationMinutes<1||maxDurationMinutes>1440){
   showError('Renseigne une fenêtre de dates valide, un plafond entier de relevés et une durée de 1 à 1 440 minutes.');return;
