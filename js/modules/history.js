@@ -47,15 +47,6 @@ export function deduplicateByRelevantValues(rows, fingerprint) {
 
 
 
-/**
- * La date brute rk fait foi pour les nouveaux relevés : les anciens relevés
- * déjà validés par une correction d'horloge restent conservés.
- */
-/** Vérifie l'éligibilité temporelle d'un relevé sans modifier sa date.
- * @param {Partial<VmiRecord> & {rk?: string}} record Relevé à vérifier.
- * @param {number} [minValid] Timestamp minimal accepté pour les dates corrigées.
- * @returns {boolean} true si le relevé peut être conservé.
- */
 function normalizeInstallDateKey(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
@@ -96,6 +87,15 @@ export function markFactoryTestRecords(records, installDate) {
     : record);
 }
 
+/**
+ * La date brute rk fait foi pour les nouveaux relevés : les anciens relevés
+ * déjà validés par une correction d'horloge restent conservés.
+ */
+/** Vérifie l'éligibilité temporelle d'un relevé sans modifier sa date.
+ * @param {Partial<VmiRecord> & {rk?: string}} record Relevé à vérifier.
+ * @param {number} [minValid] Timestamp minimal accepté pour les dates corrigées.
+ * @returns {boolean} true si le relevé peut être conservé.
+ */
 export function isRawDateEligible(record, minValid = MIN_VALID) {
   if (record?.factoryTest === true) return false;
   if (!record || !Number.isFinite(record.t) || !Number.isFinite(new Date(record.t).getTime())) return false;
