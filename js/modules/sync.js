@@ -52,11 +52,9 @@ export function createHistoryDownloadContext(records) {
 
 /**
  * Classe une ligne reçue pendant une synchronisation d'historique.
- * En bootstrap, aucune ligne locale ne coupe le flux. Les lignes partielles
- * connues sont recollectées ; les lignes complètes connues sont ignorées.
- * Les lignes partielles déjà connues sont collectées à nouveau pour pouvoir être
- * confirmées par un transfert complet. Les lignes complètes connues restent ignorées
- * et une borne complète arrête le téléchargement.
+ * Les lignes partielles connues sont recollectées ; les lignes complètes connues
+ * sont ignorées. En bootstrap, aucune ligne locale ne coupe le flux ; hors bootstrap,
+ * une borne complète arrête le téléchargement.
  * @param {string} signature Signature stable rk|d.
  * @param {{
  *  baselineSignatures: Set<string>,
