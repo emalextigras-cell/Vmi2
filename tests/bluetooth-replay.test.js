@@ -52,7 +52,8 @@ function hciAttNotification(value, attributeHandle = 0x0013) {
   packet.set(l2cap, 5);
   return packet;
 }
-\nconst row = '03/12/2026 10:00:00;35;337;1;4;0;28;25;09,3;1;6.4.2;1';
+
+const row = '03/12/2026 10:00:00;35;337;1;4;0;28;25;09,3;1;6.4.2;1';
 const fragments = [row.slice(0, 13), row.slice(13, 26), row.slice(26, 39), row.slice(39, 52), row.slice(52)];
 const metadata = () => Array.from({ length: 25 }, (_, sequence) => ({
   bytes: historyFrame(sequence, 0, 'metadata\r\n')
