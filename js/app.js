@@ -643,7 +643,7 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
    pour interrompre le flux de la VMI (elle ne sait pas s'arrêter seule). */
-const sigOf=r=>r.rk+'|'+r.d;
+
 function parseDownloadLine(line){
  if(!download.on||download.reachedCut)return;
  if(!download.dataStarted){
