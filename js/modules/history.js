@@ -71,12 +71,23 @@ function rawCalendarDateKey(value) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** Détermine si la date brute d'un relevé précède la date d'installation. */
+/** Détermine si la date de référence d'un relevé précède la date d'installation.
+ * Les relevés corrigés utilisent leur horodatage reconstruit ; les autres utilisent
+ * la date brute VMI+ afin de ne pas confondre une horloge VMI fausse avec une date réelle.
+ */
 export function isFactoryTestRecord(record, installDate) {
   if (record?.factoryTest === true) return true;
   const installDay = normalizeInstallDateKey(installDate);
-  const rawDay = rawCalendarDateKey(record?.rk);
-  return Boolean(installDay && rawDay && rawDay < installDay);
+  if (!installDay) return false;
+  let referenceDay;
+  if (record?.fixed === true && Number.isFinite(record.t) && Number.isFinite(new Date(record.t).getTime())) {
+    const date = new Date(record.t);
+    const year = date.getFullYear(), month = date.getMonth() + 1, day = date.getDate();
+    referenceDay = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  } else {
+    referenceDay = rawCalendarDateKey(record?.rk);
+  }
+  return Boolean(referenceDay && referenceDay < installDay);
 }
 
 /** Marque les essais d'usine sans modifier les objets d'origine ni leur horodatage. */

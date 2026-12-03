@@ -30,6 +30,16 @@ test('mergeBackupData conserve une ligne brute ancienne en archive sans la rendr
   assert.equal(result.addedHistory,1);
 });
 
+test('les essais d’usine sont conservés dans les sauvegardes et restaurations sans devenir exploitables', () => {
+  const factory = { t:MIN_VALID+1000, rk:'18/05/2026 12:00:00', factoryTest:true, sh:70 };
+  const operational = { t:MIN_VALID+2000, rk:'20/05/2026 12:00:00', sh:55 };
+  const snapshot = createBackupSnapshot({hist:[factory,operational],live:[],meta:{vmiInstallDate:'2026-05-19'}});
+  assert.deepEqual(snapshot.hist,[factory,operational]);
+  const restored = mergeBackupData({backup:snapshot,minValid:MIN_VALID});
+  assert.ok(restored.hist.some(record=>record.factoryTest===true));
+  assert.ok(restored.hist.some(record=>record.rk===operational.rk));
+});
+
 test('mergeBackupData ignore les relevés historiques futurs', () => {
   const now = new Date(2026, 10, 17, 12).getTime();
   const future = { t: now + 60_000, sh: 90 };

@@ -24,15 +24,20 @@ test('marque les dates brutes strictement antérieures à l’installation sans 
   const source = [
     { t: Date.UTC(2026, 4, 18, 23), rk: '18/05/2026 23:00:00', fixed: true, d: 200 },
     { t: Date.UTC(2026, 4, 19, 0), rk: '19/05/2026 00:00:00', d: 201 },
-    { t: Date.UTC(2018, 4, 10), rk: '10/05/2018 12:00:00', d: 10 }
+    { t: Date.UTC(2018, 4, 10), rk: '10/05/2018 12:00:00', d: 10 },
+    { t: Date.UTC(2026, 10, 24, 8), rk: '16/05/2018 21:21:56', fixed: true, d: 193 },
+    { t: Date.UTC(2026, 4, 18, 8), rk: '16/05/2018 21:21:56', fixed: true, d: 193 }
   ];
   const marked = markFactoryTestRecords(source, installDate);
   assert.equal(marked[0].factoryTest, true);
   assert.equal(marked[1].factoryTest, undefined);
   assert.equal(marked[2].factoryTest, true);
+  assert.equal(marked[3].factoryTest, undefined, 'la date reconstruite après installation fait foi');
+  assert.equal(marked[4].factoryTest, true, 'un relevé reconstruit avant installation reste un essai d’usine');
   assert.equal(source[0].factoryTest, undefined);
   assert.equal(isFactoryTestRecord({ rk: '18/05/2026 23:00:00' }, installDate), true);
   assert.equal(isFactoryTestRecord({ rk: '19/05/2026 00:00:00' }, installDate), false);
+  assert.equal(isFactoryTestRecord({ rk: '16/05/2018 21:21:56', fixed: true, t: Date.UTC(2026, 10, 24) }, installDate), false);
 });
 
 test('exclut les essais d’usine des sélections et repères tout en les conservant dans l’historique', () => {
