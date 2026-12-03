@@ -142,7 +142,7 @@ test('compte séparément une trame historique dont le XOR est invalide', () => 
   assert.equal(result.invalid, 0);
   assert.equal(result.gaps, 1);
 });
-\ntest('refuse les entrées mal formées et les flux hors limite', () => {
+test('refuse les entrées mal formées et les flux hors limite', () => {
   assert.throws(() => replayBluetoothNotifications([{ bytes: 'xyz' }]), /hexadécimale/);
   assert.throws(() => replayBluetoothNotifications(new Array(100001).fill({ bytes: [] })), /Limite/);
 });
