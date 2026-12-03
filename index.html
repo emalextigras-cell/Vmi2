@@ -17,7 +17,7 @@
   <h1>VMI Purevent</h1>
   <p class="sub">Comprendre simplement le fonctionnement de ta VMI</p>
  </div>
- <div class="row"><span class="pill" id="ver">v22</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
+ <div class="row"><span class="pill" id="ver">v23</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
 
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
@@ -37,6 +37,30 @@
   <article class="metric"><span>Évolution intérieure récente</span><b id="dashboardTrend">–</b><small id="dashboardTrendContext">Deux journées suffisamment documentées ne sont pas disponibles.</small></article>
   <article class="metric"><span>Humidité de l’air entrant par rapport à l’intérieur</span><b id="dashboardDeltaHA">–</b><small id="dashboardDeltaContext">Données insuffisantes pour comparer les deux flux.</small></article>
  </div>
+
+ <h3 class="dashboard-section-title">Dernières mesures historiques</h3>
+ <p id="dashboardHistoricalMeasurementStatus" class="note">En attente du dernier relevé historique.</p>
+ <div class="grid cols3 dashboard-measurements">
+  <article class="metric"><span>Salon · température</span><b id="dashboardHistoricalIndoorTemp">–</b></article>
+  <article class="metric"><span>Salon · humidité relative</span><b id="dashboardHistoricalIndoorRH">–</b></article>
+  <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardHistoricalIndoorHA">–</b></article>
+  <article class="metric"><span>Air entrant · température</span><b id="dashboardHistoricalIncomingTemp">–</b></article>
+  <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardHistoricalIncomingRH">–</b></article>
+  <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardHistoricalIncomingHA">–</b></article>
+  <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardHistoricalDeltaHA">–</b></article>
+ </div>
+ <h3 class="dashboard-section-title">Dernières mesures Bluetooth reçues</h3>
+ <p id="dashboardLiveMeasurementStatus" class="note">Aucune réception Bluetooth enregistrée pour cette session.</p>
+ <div class="grid cols3 dashboard-measurements">
+  <article class="metric"><span>Salon · température</span><b id="dashboardLiveIndoorTemp">–</b></article>
+  <article class="metric"><span>Salon · humidité relative</span><b id="dashboardLiveIndoorRH">–</b></article>
+  <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardLiveIndoorHA">–</b></article>
+  <article class="metric"><span>Air entrant · température</span><b id="dashboardLiveIncomingTemp">–</b></article>
+  <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardLiveIncomingRH">–</b></article>
+  <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardLiveIncomingHA">–</b></article>
+  <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardLiveDeltaHA">–</b></article>
+ </div>
+
  <h3 class="dashboard-section-title">État VMI observé</h3>
  <div class="dashboard-status">
   <div><b>Connexion et fraîcheur</b><p id="dashboardConnectionStatus">État Bluetooth inconnu.</p><p id="dashboardLiveFreshness" class="note">Aucune réception Bluetooth enregistrée.</p></div>
@@ -303,7 +327,7 @@
  </div>
  <h3>Chronologie</h3>
  <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
- <details id="historyCharts" class="history-charts">
+ <details id="historyCharts" class="history-charts" open>
   <summary>Explorer les graphiques et la télémétrie</summary>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
  <h3>Humidité absolue exportée par VMI+ (valeurs brutes, unité différente du calcul g/m³ à confirmer)</h3><div id="chartVmiAbs" class="chart"></div>
@@ -378,7 +402,7 @@
   <pre id="diagOut"></pre>
  </details>
 </details>
-<footer>VMI Purevent · version 22 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
+<footer>VMI Purevent · version 23 · L’heure de la VMI est synchronisée à la connexion et avant chaque téléchargement, comme le fait VMI+ ; les commandes de réglage ne sont envoyées qu’après une action manuelle. Les calculs sont indicatifs et dépendent de la fiabilité des capteurs.</footer>
 </main>
 
 <script type="module" src="js/modules/navigation.js"></script>
