@@ -33,3 +33,10 @@ test('les captures live et la télémétrie restent stockées séparément de l�
   assert.match(app, /from '\.\/modules\/history-chronology\.js'/);
   assert.match(app, /from '\.\/modules\/history-chronology-renderer\.js'/);
 });
+
+test('la chronologie est placée dans un volet repliable fermé par défaut', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<details id="historyChronologyPanel" class="history-chronology-panel">\\s*<summary>Chronologie<\\/summary>/);
+  assert.match(html, /<details id="historyChronologyPanel"[\\s\\S]*id="historySourceFilter"[\\s\\S]*id="historyChronology"[\\s\\S]*<\\/details>/);
+  assert.doesNotMatch(html, /<details id="historyChronologyPanel" class="history-chronology-panel" open>/);
+});
