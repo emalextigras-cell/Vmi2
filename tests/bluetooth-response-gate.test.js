@@ -38,6 +38,18 @@ test('un timeout invalide la corrélation pour toute la session', async () => {
   await assert.rejects(gate.waitFor('state', 100), /reconnexion requise/);
 });
 
+test('signale un timeout avec le type de réponse et le délai attendus', async () => {
+  const events = [];
+  const gate = createBleResponseGate({
+    onDiagnostic: (category, metadata) => events.push({ category, metadata })
+  });
+  await assert.rejects(gate.waitFor('probes', 5), /reconnexion requise/);
+  assert.deepEqual(events, [{
+    category: 'response_timeout',
+    metadata: { expectedKind: 'probes', timeoutMs: 5 }
+  }]);
+});
+
 test('une réponse tardive ne peut pas valider une attente après timeout', async () => {
   const gate = createBleResponseGate();
   await assert.rejects(gate.waitFor('state', 5), /reconnexion requise/);

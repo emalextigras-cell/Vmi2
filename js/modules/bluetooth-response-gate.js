@@ -16,9 +16,11 @@ export const BLE_RESPONSE_KIND_BY_REGISTER = Object.freeze({
  * Après timeout/annulation, la session est empoisonnée : une notification tardive
  * ne peut plus satisfaire une nouvelle attente sur cette même connexion.
  */
+/** @param {{setTimeoutFn?:Function,clearTimeoutFn?:Function,onDiagnostic?:(category:string,metadata?:Object)=>void}} options */
 export function createBleResponseGate({
   setTimeoutFn = setTimeout,
-  clearTimeoutFn = clearTimeout
+  clearTimeoutFn = clearTimeout,
+  onDiagnostic = () => {}
 } = {}) {
   let pending = null;
   let invalidated = false;
@@ -65,6 +67,7 @@ export function createBleResponseGate({
         const error = new Error(
           `Délai dépassé : aucune réponse VMI de type ${expectedKind} en ${timeoutMs} ms. reconnexion requise pour éviter une réponse tardive ambiguë.`
         );
+        onDiagnostic('response_timeout', { expectedKind, timeoutMs });
         invalidate(error);
       }, timeoutMs);
       pending = entry;

@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BLE_DIAGNOSTIC_CATEGORIES,
+  createBleDiagnosticTracker,
+  formatBleDiagnosticSnapshot
+} from '../js/modules/bluetooth-diagnostics.js';
+
+test('compte les catégories connues et remet à zéro chaque nouvelle session', () => {
+  let now = 1000;
+  const tracker = createBleDiagnosticTracker({ now: () => now });
+  tracker.record('notification_missing_header', { length: 4 });
+  now = 2500;
+  tracker.record('response_timeout', { expectedKind: 'state', timeoutMs: 5000 });
+
+  let snapshot = tracker.snapshot();
+  assert.equal(snapshot.totalEvents, 2);
+  assert.equal(snapshot.durationMs, 1500);
+  assert.equal(snapshot.counters.notification_missing_header, 1);
+  assert.equal(snapshot.counters.response_timeout, 1);
+  assert.equal(snapshot.events[1].offsetMs, 1500);
+
+  now = 9000;
+  tracker.reset();
+  snapshot = tracker.snapshot();
+  assert.equal(snapshot.totalEvents, 0);
+  assert.equal(snapshot.durationMs, 0);
+  assert.equal(snapshot.events.length, 0);
+  assert.ok(Object.values(snapshot.counters).every(value => value === 0));
+});
+
+test('ignore les catégories inconnues et borne le journal circulaire', () => {
+  let now = 0;
+  const tracker = createBleDiagnosticTracker({ now: () => now++, maxEvents: 2 });
+  assert.equal(tracker.record('not-a-category'), false);
+  tracker.record('history_gap', { sequence: 10, chunkIndex: 20 });
+  tracker.record('history_gap', { sequence: 11, chunkIndex: 30 });
+  tracker.record('history_gap', { sequence: 12, chunkIndex: 40 });
+  const snapshot = tracker.snapshot();
+
+  assert.equal(snapshot.counters.history_gap, 3);
+  assert.equal(snapshot.totalEvents, 3);
+  assert.equal(snapshot.events.length, 2);
+  assert.deepEqual(snapshot.events.map(event => event.sequence), [11, 12]);
+});
+
+test('garde le dernier événement de chaque catégorie même après rotation du journal', () => {
+  const tracker = createBleDiagnosticTracker({ maxEvents: 1 });
+  tracker.record('response_timeout', { expectedKind: 'state', timeoutMs: 5000 });
+  tracker.record('history_gap', { sequence: 12, chunkIndex: 30 });
+  const snapshot = tracker.snapshot();
+
+  assert.equal(snapshot.events.length, 1);
+  assert.equal(snapshot.lastByCategory.response_timeout.expectedKind, 'state');
+  assert.equal(snapshot.lastByCategory.history_gap.sequence, 12);
+});
+
+test('ne conserve ni octets bruts, ni payload, ni mesures, ni identifiant de périphérique', () => {
+  const tracker = createBleDiagnosticTracker();
+  tracker.record('notification_missing_header', {
+    length: 178,
+    bytes: [0x41, 0x42],
+    payload: 'date;temperature;humidity',
+    temperature: 21.5,
+    humidity: 55,
+    deviceId: 'private-device-id',
+    reason: 'checksum'
+  });
+  const serialized = JSON.stringify(tracker.snapshot());
+  assert.match(serialized, /178/);
+  assert.doesNotMatch(serialized, /bytes|payload|temperature|humidity|private-device-id|41,66/);
+  assert.equal(Object.keys(BLE_DIAGNOSTIC_CATEGORIES).length, Object.keys(tracker.snapshot().counters).length);
+});
+
+test('formate un résumé lisible sans exposer de payload', () => {
+  const tracker = createBleDiagnosticTracker({ now: () => 1000 });
+  tracker.record('frame_invalid_checksum', { type: 0x30, length: 116, reason: 'checksum' });
+  const output = formatBleDiagnosticSnapshot(tracker.snapshot());
+  assert.match(output, /XOR invalides : 1/);
+  assert.match(output, /type 0x30/);
+  assert.match(output, /116 octets/);
+  assert.doesNotMatch(output, /payload|A5 B6/);
+});

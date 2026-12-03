@@ -1,3 +1,5 @@
+import { formatBleDiagnosticSnapshot } from './bluetooth-diagnostics.js';
+
 /**
  * Présentation du diagnostic technique Purevent à partir de l'état BLE connu.
  * Aucune valeur n'est déduite lorsqu'un champ manque ; la fraîcheur est indépendante
@@ -23,7 +25,7 @@ const VALUE_DEFINITIONS = [
 
 /**
  * Produit un instantané d'affichage sans mutation des mesures.
- * @param {{cur?:Object,lastSeen?:Object,connected?:boolean,now?:number,maxAgeMs?:number}} input
+ * @param {{cur?:Object,lastSeen?:Object,connected?:boolean,now?:number,maxAgeMs?:number,bleDiagnostics?:Object}} input
  * @returns {{rawFrame:string,status:string,statusLabel:string,freshness:string,items:Array<{key:string,label:string,value:string,status:string,ageLabel:string}>}}
  */
 export function buildTechnicalDiagnosticSnapshot({
@@ -68,7 +70,7 @@ export function buildTechnicalDiagnosticSnapshot({
 /**
  * Rend le diagnostic sans interpréter les valeurs ni injecter de HTML dynamique.
  * @param {HTMLElement|null} container
- * @param {{cur?:Object,lastSeen?:Object,connected?:boolean,now?:number,maxAgeMs?:number}} input
+ * @param {{cur?:Object,lastSeen?:Object,connected?:boolean,now?:number,maxAgeMs?:number,bleDiagnostics?:Object}} input
  */
 export function renderTechnicalDiagnostic(container, input = {}) {
   if (!container) return;
@@ -78,9 +80,11 @@ export function renderTechnicalDiagnostic(container, input = {}) {
   const freshness = container.querySelector('#technicalDiagnosticFreshness');
   const values = container.querySelector('#technicalDiagnosticValues');
   const rawFrame = container.querySelector('#technicalDiagnosticRawFrame');
+  const bleDiagnostics = container.querySelector('#technicalDiagnosticBle');
   container.dataset.freshness = snapshot.status;
   if (status) status.textContent = snapshot.statusLabel;
   if (rawFrame) rawFrame.textContent = snapshot.rawFrame || 'Aucune trame d’état brute disponible.';
+  if (bleDiagnostics) bleDiagnostics.textContent = formatBleDiagnosticSnapshot(input.bleDiagnostics || {});
   if (freshness) freshness.textContent = snapshot.freshness;
   if (!values) return;
   values.replaceChildren();

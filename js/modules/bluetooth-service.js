@@ -21,7 +21,7 @@ import { createReconnectHandler } from './bluetooth-runtime.js';
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
  *  getLastStateAt: Function, isDownloadActive: Function, isCommandPending: Function,
- *  onAutoHistory: Function, now?: Function,
+ *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, now?: Function,
  *  setTimeoutFn?: Function, clearTimeoutFn?: Function,
  *  setIntervalFn?: Function, clearIntervalFn?: Function
  * }} deps
@@ -53,7 +53,9 @@ export function createBluetoothService(deps) {
   let pollingToken = null;
   let autoHistoryDone = false;
 
-  const responseGate = createBleResponseGate();
+  const responseGate = createBleResponseGate({
+    onDiagnostic: (category, metadata) => deps.onDiagnostic?.(category, metadata)
+  });
   const connected = () => !!(
     characteristicCommand && device && device.gatt && device.gatt.connected
   );
@@ -253,6 +255,7 @@ export function createBluetoothService(deps) {
       await command.startNotifications();
     } catch (error) {
       if (!sessionIsCurrent(token, targetDevice)) return false;
+      deps.onDiagnostic?.('gatt_notifications_error', { errorName: error?.name || 'Error' });
       deps.log('Notifications canal commande non disponibles : ' + error.message);
     }
     if (!sessionIsCurrent(token, targetDevice)) return false;
@@ -275,6 +278,7 @@ export function createBluetoothService(deps) {
 
   async function connectDevice(targetDevice, intent = connectionIntent) {
     if (!targetDevice || !targetDevice.gatt) throw new Error('Appareil Bluetooth invalide.');
+    deps.onSessionStart?.();
     generation++;
     const token = generation;
     const isCurrent = () => sessionIsCurrent(token, targetDevice) && intent === connectionIntent;
@@ -315,11 +319,13 @@ export function createBluetoothService(deps) {
       return true;
     } catch (error) {
       if (!sessionIsCurrent(token, targetDevice)) return false;
+      deps.onDiagnostic?.('gatt_connect_error', { errorName: error?.name || 'Error' });
       cleanupConnection();
       if (targetDevice.gatt && targetDevice.gatt.connected) {
         try {
           targetDevice.gatt.disconnect();
         } catch (disconnectError) {
+          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
           deps.log('Échec de fermeture de la liaison GATT après erreur de connexion : ' +
             (disconnectError.message || disconnectError));
         }
@@ -331,6 +337,9 @@ export function createBluetoothService(deps) {
 
   function onDisconnect() {
     const wasIntentional = intentionalDisconnect;
+    if (!wasIntentional && !manualDisconnect) {
+      deps.onDiagnostic?.('gatt_disconnect_unexpected', {});
+    }
     intentionalDisconnect = false;
     cleanupConnection();
     if (wasIntentional) {
@@ -422,7 +431,15 @@ export function createBluetoothService(deps) {
   function disconnect() {
     manualDisconnect = true;
     cleanupConnection();
-    if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
+    if (device && device.gatt && device.gatt.connected) {
+      try {
+        device.gatt.disconnect();
+      } catch (error) {
+        deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+        deps.log('Échec de déconnexion GATT : ' + (error?.message || error));
+        throw error;
+      }
+    }
     deps.setStatus('Déconnexion demandée.');
   }
 
@@ -449,8 +466,15 @@ export function createBluetoothService(deps) {
   function disconnectIntentional() {
     if (!device || !device.gatt || !device.gatt.connected) return false;
     intentionalDisconnect = true;
-    device.gatt.disconnect();
-    return true;
+    try {
+      device.gatt.disconnect();
+      return true;
+    } catch (error) {
+      intentionalDisconnect = false;
+      deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+      deps.log('Échec de déconnexion GATT après synchronisation : ' + (error?.message || error));
+      throw error;
+    }
   }
 
   return {
