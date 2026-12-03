@@ -83,6 +83,7 @@ export function createHistoryBackfillSession(options) {
       if (!signature || seen.has(signature) || knownComplete.has(signature)) return 'skip';
       seen.add(signature);
       reservedRows++;
+      if (reservedRows >= maxRows) stopReason = 'row-limit';
       return 'collect';
     },
 
