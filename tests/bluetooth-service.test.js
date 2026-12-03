@@ -63,6 +63,30 @@ function makeService({ server, disconnectError = null } = {}) {
   };
 }
 
+test('compte une déconnexion GATT inattendue', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server });
+
+  await h.service.connectBLE();
+  assert.equal(h.device.gatt.connected, true);
+  h.device.gatt.connected = false;
+  h.listeners.get('gattserverdisconnected')?.();
+
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_unexpected'));
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+});
+
 test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () => {
   const failure = new Error('service indisponible');
   const h = makeService({
