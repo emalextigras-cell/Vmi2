@@ -128,6 +128,18 @@ test('détecte un doublon strict sans le compter comme progression', () => {
   assert.equal(result.gaps, 0);
 });
 
+
+test('préserve une ligne complète avant le reset causé par le fragment 0 manquant suivant', () => {
+  const frames = metadata();
+  fragments.forEach((payload, index) => {
+    frames.push({ bytes: historyFrame(25, index * 10, payload) });
+  });
+  frames.push({ bytes: historyFrame(26, 10, 'suite') });
+  const result = replayBluetoothNotifications(frames);
+  assert.equal(result.gaps, 1);
+  assert.equal(result.validRows, 1);
+  assert.deepEqual(result.rows, [row]);
+});
 test('signale une lacune de fragments et ne reconstitue pas de ligne', () => {
   const frames = metadata();
   frames.push(
