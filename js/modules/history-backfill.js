@@ -87,9 +87,12 @@ export function createHistoryBackfillSession(options) {
     },
 
     /** Termine explicitement la session sans assimiler une interruption à un succès. */
-    finish(reason) {
+    finish(reason, evidence = {}) {
       const allowed = ['completed', 'disconnected', 'integrity-gap', 'invalid-row', 'cancelled'];
       if (!allowed.includes(reason)) throw new TypeError('Motif de fin de rattrapage non reconnu.');
+      if (reason === 'completed' && evidence.windowCovered !== true) {
+        throw new TypeError('La fenêtre demandée doit être explicitement confirmée comme couverte.');
+      }
       if (!stopReason) stopReason = reason;
       return stopReason;
     },
