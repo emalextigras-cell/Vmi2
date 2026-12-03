@@ -413,6 +413,7 @@ const handleNotification = createPureventNotificationHandler({
  $,
  filterMeasurement:(key,raw)=>liveMeasurementFilters.filter(key,raw),
  resetMeasurementFilter:key=>liveMeasurementFilters.reset(key),
+ onDiagnostic:(category,metadata)=>{bleDiagnosticTracker.record(category,metadata);refreshTechnicalDiagnostic();},
  notifyResponse:(kind,decoded)=>bluetoothService?.notifyResponse(kind,decoded)
 });
 function onNotification(ev){
@@ -420,8 +421,8 @@ function onNotification(ev){
 }
 bluetoothService=createBluetoothService({
  sleep,
- onSessionStart:()=>bleDiagnosticTracker.reset(),
- onDiagnostic:(category,metadata)=>bleDiagnosticTracker.record(category,metadata),
+ onSessionStart:()=>{bleDiagnosticTracker.reset();refreshTechnicalDiagnostic();},
+ onDiagnostic:(category,metadata)=>{bleDiagnosticTracker.record(category,metadata);refreshTechnicalDiagnostic();},
  setStatus,
  log,
  showError,
