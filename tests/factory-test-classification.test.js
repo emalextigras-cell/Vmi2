@@ -59,6 +59,24 @@ test('fixClock ignore un essai d’usine comme relevé entrant et comme repère'
   assert.equal(result.referenceCount, 0);
 });
 
+test('un historique Bluetooth à horloge 2018 est corrigé avant le classement usine', () => {
+  const referenceDate = new Date(2026, 10, 18, 11, 0, 0).getTime();
+  const syncFinishedAt = new Date(2026, 10, 19, 11, 12, 48).getTime();
+  const history = [{ t:referenceDate, d:194, rk:'18/11/2026 11:00:00' }];
+  const rawRows = [
+    { t:new Date(2018, 4, 18, 13, 47, 41).getTime(), rk:'18/05/2018 13:47:41', d:195 },
+    { t:new Date(2018, 4, 18, 12, 48, 29).getTime(), rk:'18/05/2018 12:48:29', d:195 },
+    { t:new Date(2018, 4, 18, 11, 48, 29).getTime(), rk:'18/05/2018 11:48:29', d:195 },
+    { t:new Date(2018, 4, 18, 10, 48, 29).getTime(), rk:'18/05/2018 10:48:29', d:195 },
+    { t:new Date(2018, 4, 18, 9, 48, 28).getTime(), rk:'18/05/2018 09:48:28', d:195 }
+  ];
+  const corrected = fixClock(rawRows, history, MIN_VALID, syncFinishedAt, { allowPre2020RawDates:true });
+  assert.equal(corrected.fixed, 2);
+  assert.ok(corrected.kept.every(record => record.fixed === true));
+  const classified = markFactoryTestRecords(corrected.kept, installDate);
+  assert.ok(classified.every(record => record.factoryTest !== true));
+  assert.ok(classified.every(record => new Date(record.t).getFullYear() === 2026));
+});
 test('sans date d’installation, le classement d’usine n’est pas appliqué', () => {
   const record = { t: Date.UTC(2026, 4, 18, 12), rk: '18/05/2026 12:00:00' };
   assert.strictEqual(markFactoryTestRecords([record], null)[0], record);
