@@ -79,6 +79,14 @@ test('extrait les notifications ATT d’un conteneur btsnoop HCI/H4', () => {
 });
 
 
+
+test('ignore les fragments ACL de continuation sans les prendre pour une trame ATT autonome', () => {
+  const packet = hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'));
+  packet[2] = 0x10;
+  const result = extractBtsnoopAttNotifications(btsnoopCapture([packet]));
+  assert.equal(result.aclContinuations, 1);
+  assert.equal(result.attNotifications, 0);
+});
 test('conserve une notification complète malgré une longueur L2CAP déclarée supérieure', () => {
   const packet = hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'));
   packet[5] += 4;
