@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findNewestCounterRecord, classifyHistoryDownloadRow } from '../js/modules/sync.js';
+import {
+  findNewestCounterRecord,
+  classifyHistoryDownloadRow,
+  createHistoryDownloadContext
+} from '../js/modules/sync.js';
+import { mergeImportedHistory } from '../js/modules/history.js';
+import { markHistoryRows } from '../js/modules/bluetooth-history-stream.js';
 
 test('retient le compteur de la dernière ligne reçue, pas le premier compteur', () => {
   const records = [{ d: 180 }, { d: 181 }, { d: 182 }];
@@ -24,33 +30,91 @@ test('retourne null pour un historique vide ou mal formé', () => {
   assert.equal(findNewestCounterRecord(null), null);
 });
 
+test('le bootstrap recollecte une ligne partielle connue une seule fois', () => {
+  const partialA = '01/05/2018 23:34:40|178';
+  const partialB = '01/05/2018 22:34:40|178';
+  const unknown = '01/05/2018 21:34:40|178';
+  const options = {
+    baselineSignatures: new Set(),
+    knownSignatures: new Set([partialA, partialB]),
+    partialSignatures: new Set([partialA, partialB]),
+    seenSignatures: new Set(),
+    bootstrap: true
+  };
 
-test('le bootstrap saute les lignes partielles connues et collecte les lignes historiques encore inconnues', () => {
-  const baselineSignatures = new Set();
-  const knownSignatures = new Set([
-    '01/05/2018 23:34:40|178',
-    '01/05/2018 22:34:40|178'
-  ]);
-  const seenSignatures = new Set();
-  const options = { baselineSignatures, knownSignatures, seenSignatures, bootstrap: true };
-
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 23:34:40|178', options), 'skip');
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 21:34:40|178', options), 'collect');
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 22:34:40|178', options), 'skip');
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 21:34:40|178', options), 'skip');
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 20:34:39|178', options), 'collect');
+  assert.equal(classifyHistoryDownloadRow(partialA, options), 'collect');
+  assert.equal(classifyHistoryDownloadRow(partialA, options), 'skip');
+  assert.equal(classifyHistoryDownloadRow(partialB, options), 'collect');
+  assert.equal(classifyHistoryDownloadRow(unknown, options), 'collect');
+  assert.equal(classifyHistoryDownloadRow(unknown, options), 'skip');
 });
 
-test('une borne complète coupe le flux après avoir ignoré les lignes partielles déjà connues', () => {
+test('une borne complète coupe toujours après la recollecte des partielles connues', () => {
+  const partial = '01/05/2018 23:34:40|178';
   const baseline = '12/04/2018 07:24:02|159';
   const options = {
     baselineSignatures: new Set([baseline]),
-    knownSignatures: new Set(['01/05/2018 23:34:40|178', baseline]),
+    knownSignatures: new Set([partial, baseline]),
+    partialSignatures: new Set([partial]),
     seenSignatures: new Set(),
     bootstrap: false
   };
 
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 23:34:40|178', options), 'skip');
-  assert.equal(classifyHistoryDownloadRow('01/05/2018 22:34:40|178', options), 'collect');
+  assert.equal(classifyHistoryDownloadRow(partial, options), 'collect');
+  assert.equal(classifyHistoryDownloadRow(partial, options), 'skip');
   assert.equal(classifyHistoryDownloadRow(baseline, options), 'cut');
 });
+
+test('une synchronisation suivante confirme une ligne partielle sans doublon ni perte de champs', () => {
+  const timestamp = Date.UTC(2026, 0, 1, 12);
+  const signature = '01/01/2026 12:00:00|10';
+  let history = [];
+
+  // Premier transfert interrompu : la ligne reçue est conservée mais marquée partielle.
+  const firstContext = createHistoryDownloadContext(history);
+  assert.equal(firstContext.bootstrap, true);
+  assert.equal(classifyHistoryDownloadRow(signature, {
+    baselineSignatures: firstContext.sigs,
+    knownSignatures: firstContext.knownSigs,
+    partialSignatures: firstContext.partialSigs,
+    seenSignatures: firstContext.seenSigs,
+    bootstrap: firstContext.bootstrap
+  }), 'collect');
+  history = mergeImportedHistory(history, markHistoryRows([{
+    t: timestamp, rk: '01/01/2026 12:00:00', d: 10, sh: 47, st: 18.4
+  }], false), timestamp + 1000);
+
+  assert.equal(history.length, 1);
+  assert.equal(history[0].syncPartial, true);
+
+  // Deuxième transfert complet : la même signature doit être recollectée puis confirmée.
+  const secondContext = createHistoryDownloadContext(history);
+  assert.equal(secondContext.bootstrap, true);
+  assert.equal(secondContext.partialSigs.has(signature), true);
+  assert.equal(secondContext.sigs.has(signature), false);
+  assert.equal(classifyHistoryDownloadRow(signature, {
+    baselineSignatures: secondContext.sigs,
+    knownSignatures: secondContext.knownSigs,
+    partialSignatures: secondContext.partialSigs,
+    seenSignatures: secondContext.seenSigs,
+    bootstrap: secondContext.bootstrap
+  }), 'collect');
+  assert.equal(classifyHistoryDownloadRow(signature, {
+    baselineSignatures: secondContext.sigs,
+    knownSignatures: secondContext.knownSigs,
+    partialSignatures: secondContext.partialSigs,
+    seenSignatures: secondContext.seenSigs,
+    bootstrap: secondContext.bootstrap
+  }), 'skip');
+
+  history = mergeImportedHistory(history, markHistoryRows([{
+    t: timestamp, rk: '01/01/2026 12:00:00', d: 10, sh: 49, te: 15.2
+  }], true), timestamp + 2000);
+
+  assert.equal(history.length, 1);
+  assert.equal(history[0].syncPartial, false);
+  assert.equal(history[0].sh, 49);
+  assert.equal(history[0].st, 18.4);
+  assert.equal(history[0].te, 15.2);
+});
+
