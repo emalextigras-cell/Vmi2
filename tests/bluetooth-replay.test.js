@@ -103,13 +103,12 @@ test('ignore les fragments ACL de continuation sans les prendre pour une trame A
   assert.equal(result.aclContinuations, 1);
   assert.equal(result.attNotifications, 0);
 });
-test('conserve une notification complète malgré une longueur L2CAP déclarée supérieure', () => {
-  const packet = hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'));
-  packet[5] += 4;
-  const result = extractBtsnoopAttNotifications(btsnoopCapture([packet]));
-  assert.equal(result.l2capLengthMismatch, 1);
-  assert.equal(result.attNotifications, 1);
-  assert.equal(result.frames[0].bytes.length, 116);
+test('ne valide pas un L2CAP incomplet lorsque les octets de continuation manquent', () => {
+  const [first] = hciAttNotificationFragments(historyFrame(0, 0, 'metadata\\r\\n'));
+  const result = extractBtsnoopAttNotifications(btsnoopCapture([first]));
+  assert.equal(result.attNotifications, 0);
+  assert.equal(result.incompleteL2cap, 1);
+  assert.equal(result.aclContinuations, 0);
 });
 test('réassemble une notification ATT répartie sur un paquet ACL initial et une continuation', () => {
   const notification = historyFrame(25, 0, 'metadata\\r\\n');
