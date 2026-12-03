@@ -54,3 +54,9 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   assert.match(worker, /\.\/js\/modules\/dashboard-summary\.js/);
   assert.match(worker, /\.\/js\/modules\/dashboard-renderer\.js/);
 });
+
+test('le renouvellement transmis par Bluetooth est accessible dans un volet repliable', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<details class="telemetry-renewal">\s*<summary>Renouvellement transmis par Bluetooth \(vol\/h\)<\/summary>/);
+  assert.match(html, /<details class="telemetry-renewal">[\s\S]*id="telemetrySummary"[\s\S]*id="telemetryRenewalChart"[\s\S]*<\/details>/);
+});
