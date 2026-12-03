@@ -45,7 +45,9 @@ function toBytes(input) {
  *  frames:number, missingHeader:number, unknown:number, invalid:number,
  *  historyFrames:number, invalidHistoryFrames:number, duplicates:number,
  *  gaps:number, validRows:number, invalidRows:number, pendingTail:string,
- *  rows:string[], rowErrors:Array<{line:string,reason:string}>, transferComplete:false,\n *  finalSequence:number|null, expectedNextChunk:number|null, expectedFragments:number|null,\n *  finalSequenceComplete:boolean|null
+ *  rows:string[], rowErrors:Array<{line:string,reason:string}>, transferComplete:false,
+ *  finalSequence:number|null, expectedNextChunk:number|null, expectedFragments:number|null,
+ *  finalSequenceComplete:boolean|null
  * }}
  */
 export function replayBluetoothNotifications(frames) {
@@ -66,7 +68,11 @@ export function replayBluetoothNotifications(frames) {
     pendingTail: '',
     rows: [],
     rowErrors: [],
-    transferComplete: false
+    transferComplete: false,
+    finalSequence: null,
+    expectedNextChunk: null,
+    expectedFragments: null,
+    finalSequenceComplete: null
   };
   const stream = createHistoryStreamState();
   const decoder = new TextDecoder('latin1');
@@ -136,6 +142,11 @@ export function replayBluetoothNotifications(frames) {
   }
 
   result.pendingTail = buffer;
+  result.finalSequence = stream.sequence;
+  result.expectedNextChunk = stream.sequence === null ? null : stream.expectedChunk;
+  result.expectedFragments = stream.expectedFragments;
+  result.finalSequenceComplete = stream.sequence === null || stream.expectedFragments === null
+    ? null : stream.expectedChunk === stream.expectedFragments * 10;
   return result;
 }
 
@@ -243,14 +254,15 @@ export function extractBtsnoopAttNotifications(input) {
     }
     const attributeHandle = packet[10] | (packet[11] << 8);
     const notification = packet.slice(12, attEnd);
-    if (!Number.isSafeInteger(Number(timestamp))) {
+    const timestampMicros = Number(timestamp - BTSNOOP_EPOCH_OFFSET_MICROS);
+    if (!Number.isSafeInteger(timestampMicros)) {
       result.malformedAcl++;
       continue;
     }
     frames.push({
       bytes: notification,
       recordIndex,
-      timestampMicros: Number(timestamp),
+      timestampMicros,
       attributeHandle
     });
     result.attNotifications++;
