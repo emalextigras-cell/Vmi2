@@ -721,6 +721,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
   }:undefined;
   if(count)ingestResult=await ingest(markHistoryRows(download.rows,complete),'Téléchargement',syncObservedAt,{
    allowPre2020RawDates:true,
+   skipCounterResetDetection:download.mode==='backfill',
    forceCounterReset:counterAssessment?.discontinuity===true,
    counterResetReason:counterAssessment?.reason,
    counterPreviousDays:counterAssessment?.previousDays ?? (/** @type {{d?:number}|undefined} */ (meta.counterBaseline))?.d,
