@@ -257,8 +257,8 @@ export function parseVmiInstallDate(rows, spreadsheet = null) {
       year = value.getFullYear(); month = value.getMonth() + 1; day = value.getDate();
     } else if (typeof value === 'string') {
       const text = value.trim();
-      const french = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:[ T].*)?$/.exec(text);
-      const iso = /^(\\d{4})-(\\d{2})-(\\d{2})(?:T.*)?$/.exec(text);
+      const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T].*)?$/.exec(text);
+      const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(text);
       if (french) [, day, month, year] = french.map(Number);
       else if (iso) [, year, month, day] = iso.map(Number);
       else continue;

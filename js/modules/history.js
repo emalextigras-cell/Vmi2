@@ -60,8 +60,8 @@ function normalizeInstallDateKey(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
   let year, month, day;
-  const iso = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text);
-  const french = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(text);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
   if (iso) [, year, month, day] = iso.map(Number);
   else if (french) [, day, month, year] = french.map(Number);
   else return null;
@@ -72,7 +72,7 @@ function normalizeInstallDateKey(value) {
 
 function rawCalendarDateKey(value) {
   if (typeof value !== 'string') return null;
-  const match = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:\\s|$)/.exec(value.trim());
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/.exec(value.trim());
   if (!match) return null;
   const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
