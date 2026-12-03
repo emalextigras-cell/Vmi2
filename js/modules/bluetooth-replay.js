@@ -45,7 +45,7 @@ function toBytes(input) {
  *  frames:number, missingHeader:number, unknown:number, invalid:number,
  *  historyFrames:number, invalidHistoryFrames:number, duplicates:number,
  *  gaps:number, validRows:number, invalidRows:number, pendingTail:string,
- *  rows:string[], rowErrors:Array<{line:string,reason:string}>, transferComplete:false
+ *  rows:string[], rowErrors:Array<{line:string,reason:string}>, transferComplete:false,\n *  finalSequence:number|null, expectedNextChunk:number|null, expectedFragments:number|null,\n *  finalSequenceComplete:boolean|null
  * }}
  */
 export function replayBluetoothNotifications(frames) {
@@ -137,4 +137,140 @@ export function replayBluetoothNotifications(frames) {
 
   result.pendingTail = buffer;
   return result;
+}
+
+
+const BTSNOOP_HEADER = Uint8Array.from([0x62, 0x74, 0x73, 0x6E, 0x6F, 0x6F, 0x70, 0x00]);
+const MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
+const MAX_RECORD_BYTES = 1024 * 1024;
+
+/**
+ * Extrait les notifications ATT Handle Value Notification (opcode 0x1B)
+ * d'un conteneur btsnoop HCI UART/H4 (version 1, datalink 1002).
+ *
+ * @param {Uint8Array|ArrayBuffer} input Fichier btsnoop complet en mémoire.
+ * @returns {{
+ *  frames:Array<{bytes:Uint8Array,recordIndex:number,timestampMicros:number,attributeHandle:number}>,
+ *  recordCount:number,aclPackets:number,attNotifications:number,ignoredPackets:number,
+ *  malformedAcl:number,l2capLengthMismatch:number,captureTruncated:boolean
+ * }}
+ */
+export function extractBtsnoopAttNotifications(input) {
+  const bytes = input instanceof Uint8Array
+    ? input
+    : input instanceof ArrayBuffer ? new Uint8Array(input) : null;
+  if (!bytes) throw new TypeError('Le fichier btsnoop doit être fourni sous forme binaire.');
+  if (bytes.length > MAX_CAPTURE_BYTES) throw new RangeError('Fichier btsnoop trop volumineux.');
+  if (bytes.length < 16 || !BTSNOOP_HEADER.every((value, index) => bytes[index] === value)) {
+    throw new TypeError('Signature btsnoop absente ou en-tête tronqué.');
+  }
+
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const version = header.getUint32(8, false);
+  const datalink = header.getUint32(12, false);
+  if (version !== 1 || datalink !== 1002) {
+    throw new TypeError('Format btsnoop non pris en charge : attendu version 1 / HCI UART-H4 (1002).');
+  }
+
+  const frames = [];
+  const result = {
+    frames,
+    recordCount: 0,
+    aclPackets: 0,
+    attNotifications: 0,
+    ignoredPackets: 0,
+    malformedAcl: 0,
+    l2capLengthMismatch: 0,
+    captureTruncated: false
+  };
+  let offset = 16;
+
+  while (offset < bytes.length) {
+    if (offset + 24 > bytes.length) {
+      result.captureTruncated = true;
+      break;
+    }
+    const originalLength = header.getUint32(offset, false);
+    const includedLength = header.getUint32(offset + 4, false);
+    const timestamp = header.getBigUint64(offset + 16, false);
+    offset += 24;
+    if (includedLength > MAX_RECORD_BYTES || originalLength < includedLength) {
+      result.malformedAcl++;
+      if (offset + includedLength > bytes.length) {
+        result.captureTruncated = true;
+        break;
+      }
+      offset += includedLength;
+      result.recordCount++;
+      continue;
+    }
+    if (offset + includedLength > bytes.length) {
+      result.captureTruncated = true;
+      break;
+    }
+
+    const packet = bytes.subarray(offset, offset + includedLength);
+    offset += includedLength;
+    const recordIndex = result.recordCount++;
+    if (packet.length < 1 || packet[0] !== 0x02) {
+      result.ignoredPackets++;
+      continue;
+    }
+    result.aclPackets++;
+    if (packet.length < 12) {
+      result.malformedAcl++;
+      continue;
+    }
+
+    const aclLength = packet[3] | (packet[4] << 8);
+    if (aclLength !== packet.length - 5) {
+      result.malformedAcl++;
+      continue;
+    }
+    const l2capLength = packet[5] | (packet[6] << 8);
+    const channel = packet[7] | (packet[8] << 8);
+    if (channel !== 0x0004 || packet[9] !== 0x1B) {
+      result.ignoredPackets++;
+      continue;
+    }
+    if (l2capLength !== packet.length - 9) result.l2capLengthMismatch++;
+
+    const attEnd = Math.min(packet.length, 9 + l2capLength);
+    if (attEnd < 12) {
+      result.malformedAcl++;
+      continue;
+    }
+    const attributeHandle = packet[10] | (packet[11] << 8);
+    const notification = packet.slice(12, attEnd);
+    if (!Number.isSafeInteger(Number(timestamp))) {
+      result.malformedAcl++;
+      continue;
+    }
+    frames.push({
+      bytes: notification,
+      recordIndex,
+      timestampMicros: Number(timestamp),
+      attributeHandle
+    });
+    result.attNotifications++;
+  }
+
+  return result;
+}
+
+/**
+ * Analyse une capture btsnoop et rejoue ses notifications ATT dans leur ordre.
+ * L'extraction est limitée aux notifications ATT complètes non fragmentées au
+ * niveau ACL ; les paquets ACL fragmentés sont comptés comme malformés si leur
+ * structure ne permet pas de retrouver une notification autonome.
+ *
+ * @param {Uint8Array|ArrayBuffer} input Fichier btsnoop complet en mémoire.
+ * @returns {ReturnType<typeof extractBtsnoopAttNotifications> & {replay: ReturnType<typeof replayBluetoothNotifications>}}
+ */
+export function replayBtsnoopHciCapture(input) {
+  const extracted = extractBtsnoopAttNotifications(input);
+  return {
+    ...extracted,
+    replay: replayBluetoothNotifications(extracted.frames)
+  };
 }
