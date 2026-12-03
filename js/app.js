@@ -44,6 +44,7 @@ import { selectAnalysisRange } from './modules/analysis-selection.js';
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
+import { createBleDiagnosticTracker, formatBleDiagnosticSnapshot } from './modules/bluetooth-diagnostics.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
 import { historyToCsv } from './modules/history-csv.js';
@@ -98,6 +99,7 @@ let selectedDate=null,daysSetting=30;
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0,pendingBackfillOptions=null;
 let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
+const bleDiagnosticTracker=createBleDiagnosticTracker();
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
 const dbStore=createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
 const { get: dbGet, set: dbSet, setMany: dbSetMany } = dbStore;
@@ -418,6 +420,8 @@ function onNotification(ev){
 }
 bluetoothService=createBluetoothService({
  sleep,
+ onSessionStart:()=>bleDiagnosticTracker.reset(),
+ onDiagnostic:(category,metadata)=>bleDiagnosticTracker.record(category,metadata),
  setStatus,
  log,
  showError,
@@ -456,7 +460,8 @@ bluetoothService=createBluetoothService({
 
 function refreshTechnicalDiagnostic(){
  renderTechnicalDiagnostic($('technicalDiagnostic'),{
-  cur,lastSeen,connected:connected(),now:Date.now(),maxAgeMs:35000
+  cur,lastSeen,connected:connected(),now:Date.now(),maxAgeMs:35000,
+  bleDiagnostics:bleDiagnosticTracker.snapshot()
  });
 }
 function updateDashboardLiveMeasurements(result){
@@ -689,6 +694,8 @@ function parseDownloadLine(line){
 function armTimer(){armDownloadTimeout(download,finishDownload)}
 async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  if(!download.on)return;
+ download.stopReason=download.stopReason||(completeBoundary&&!timeout&&!interrupted&&!download.integrityGap?'complete':timeout?'timeout':interrupted?'interrupted':download.integrityGap?'integrity-gap':'incomplete');
+ download.finishedAt=Date.now();
  download.on=false;clearTimeout(download.timeout);clearTimeout(download.backfillDeadlineTimer);
  const count=download.rows.length;
  const complete=!timeout&&!interrupted&&!download.integrityGap&&!(download.invalidRows>0)&&completeBoundary;
@@ -780,7 +787,7 @@ async function startDownload(auto=false,backfillOptions=null){
  const syncContext=createHistoryDownloadContext(eligibleHistory);
  const isBackfill=!!backfillOptions;
  const startedAt=Date.now();
- download={on:true,mode:isBackfill?'backfill':'incremental',rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,timeout:null,backfillDeadlineTimer:null,
+ download={on:true,mode:isBackfill?'backfill':'incremental',startedAt,finishedAt:null,stopReason:null,rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,timeout:null,backfillDeadlineTimer:null,
   backfillSession:isBackfill?createHistoryBackfillSession({records:hist,fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp,maxRows:backfillOptions.maxRows,maxDurationMs:backfillOptions.maxDurationMs,startedAt}):null,
   backfillWindow:isBackfill?{fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp}:null,
   historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
@@ -1211,7 +1218,8 @@ function buildDiagnostic(){
  L.push(`Renouvellement Bluetooth : ${stateTelemetry.length} transitions enregistrées${stateTelemetry.length?' · dernière : '+fmtLocal(stateTelemetry.at(-1).t)+' · '+stateTelemetry.at(-1).airChangesPerHour.toFixed(3)+' vol/h · code vitesse brut '+stateTelemetry.at(-1).rawSpeed:''}`);
  L.push(`Affichage : jour ${selectedDate||'aucun'}, période ${daysSetting?daysSetting+' j':'tout'}`);
  L.push('Graphiques : '+['chartRH','chartHA','chartTemp','chartRPM'].map(id=>`${id} ${(($(id).innerHTML.match(/<path/g))||[]).length} courbe(s)`).join(' · '));
- L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · ${$('dlp').textContent||'—'}`);
+ L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · mode ${download.mode||'non renseigné'} · compteur annoncé ${download.announcedTotalRows??'non annoncé'} · trames valides reçues ${dlFrames} · lignes décodées ${download.rows?.length??0} · intégrité ${download.integrityGap?'incomplète':'sans lacune détectée'} · fin ${download.stopReason||'non renseignée'} · durée ${download.startedAt?Math.round(((download.finishedAt||Date.now())-download.startedAt)/1000)+' s':'non disponible'} · ${$('dlp').textContent||'—'}`);
+ L.push(formatBleDiagnosticSnapshot(bleDiagnosticTracker.snapshot()));
  L.push('Commandes : '+($('cmdResult').textContent||'—'));
  L.push('Erreurs : '+(errors.length?'\n  '+errors.join('\n  '):'aucune'));
  L.push('Journal (25 dernières lignes) :');
