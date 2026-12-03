@@ -25,7 +25,7 @@ function toBytes(input) {
     return Uint8Array.from(input);
   }
   if (typeof input === 'string') {
-    const hex = input.replace(/[\\s:,-]/g, '');
+    const hex = input.replace(/[\s:,-]/g, '');
     if (!hex || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) {
       throw new TypeError('La trame hexadécimale est vide ou mal formée.');
     }
@@ -74,7 +74,7 @@ export function replayBluetoothNotifications(frames) {
 
   const consumeLine = line => {
     const candidate = line.trim();
-    if (!candidate || !/^\\d{1,2}\\/\\d{1,2}\\/\\d{4} /.test(candidate)) return;
+    if (!candidate || !/^\d{1,2}\/\d{1,2}\/\d{4} /.test(candidate)) return;
     const validation = validateBluetoothHistoryRow(candidate);
     if (validation.valid) {
       result.rows.push(candidate);
@@ -116,7 +116,7 @@ export function replayBluetoothNotifications(frames) {
     const integrity = acceptHistoryFragment(stream, {
       sequence: decoded.sequence,
       chunkIndex: decoded.chunkIndex,
-      expectedFragments: /^\\s*\\d{1,2}\\/\\d{1,2}\\/\\d{4} \\d{1,2}:\\d{2}:\\d{2};/.test(payload) ? 5 : undefined,
+      expectedFragments: /^\s*\d{1,2}\/\d{1,2}\/\d{4} \d{1,2}:\d{2}:\d{2};/.test(payload) ? 5 : undefined,
       payload
     });
     if (integrity.duplicate) {
@@ -130,7 +130,7 @@ export function replayBluetoothNotifications(frames) {
     }
 
     buffer += payload;
-    const lines = buffer.split(/\\r\\n|\\n|\\r(?!$)/);
+    const lines = buffer.split(/\r\n|\n|\r(?!$)/);
     buffer = lines.pop() ?? '';
     lines.forEach(consumeLine);
   }
