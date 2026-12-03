@@ -87,6 +87,26 @@ test('compte une déconnexion GATT inattendue', async () => {
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
 });
 
+test('compte un échec de déconnexion GATT demandé manuellement', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, disconnectError: new Error('déconnexion refusée') });
+
+  await h.service.connectBLE();
+  assert.throws(() => h.service.disconnect(), /déconnexion refusée/);
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
+});
+
 test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () => {
   const failure = new Error('service indisponible');
   const h = makeService({
