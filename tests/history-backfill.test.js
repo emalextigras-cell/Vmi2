@@ -76,7 +76,8 @@ test('une interruption ne peut pas être déclarée comme un rattrapage complet'
 test('seule une fin explicitement confirmée est marquée complète', () => {
   const session = createSession();
 
-  assert.equal(session.finish('completed'), 'completed');
+  assert.throws(() => session.finish('completed'), /fenêtre demandée/);
+  assert.equal(session.finish('completed', { windowCovered: true }), 'completed');
   assert.equal(session.snapshot().complete, true);
 });
 
