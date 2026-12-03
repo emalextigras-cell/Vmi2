@@ -23,9 +23,10 @@
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
 <section class="card dashboard-intro" id="accueil" aria-labelledby="dashboardTitle">
  <div class="dashboard-heading">
-  <div><h2 id="dashboardTitle">Centre de pilotage</h2><p class="sub">Les analyses reposent sur l’historique ; l’état Bluetooth en direct est présenté séparément.</p></div>
+  <div><h2 id="dashboardTitle">Centre de pilotage</h2><p class="sub">L’historique alimente les analyses ; les mesures Bluetooth en direct restent clairement identifiées.</p></div>
  </div>
  <p id="dashboardConclusion" class="dashboard-conclusion">Préparation de la synthèse décisionnelle…</p>
+ <nav class="dashboard-quick-links" aria-label="Accès rapide depuis l’accueil"><a href="#historique">Graphiques et historique</a><a href="#analyses">Analyses détaillées</a></nav>
  <div class="dashboard-status">
   <div><b>État du diagnostic</b><p id="dashboardAnalysisStatus" class="advice">Préparation du diagnostic…</p></div>
   <div><b>Historique local</b><p id="dashboardDataStatus">Chargement de l’historique…</p><p id="dashboardHistoryFreshness" class="note">Synchronisation non renseignée.</p></div>
@@ -40,7 +41,9 @@
 
  <h3 class="dashboard-section-title">Dernières mesures historiques</h3>
  <p id="dashboardHistoricalMeasurementStatus" class="note">En attente du dernier relevé historique.</p>
- <div class="grid cols3 dashboard-measurements">
+ <details class="assistant-details dashboard-details dashboard-measurement-details">
+  <summary>Afficher les 7 dernières valeurs enregistrées</summary>
+  <div class="grid cols3 dashboard-measurements">
   <article class="metric"><span>Salon · température</span><b id="dashboardHistoricalIndoorTemp">–</b></article>
   <article class="metric"><span>Salon · humidité relative</span><b id="dashboardHistoricalIndoorRH">–</b></article>
   <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardHistoricalIndoorHA">–</b></article>
@@ -48,10 +51,13 @@
   <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardHistoricalIncomingRH">–</b></article>
   <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardHistoricalIncomingHA">–</b></article>
   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardHistoricalDeltaHA">–</b></article>
- </div>
+  </div>
+ </details>
  <h3 class="dashboard-section-title">Dernières mesures Bluetooth reçues</h3>
  <p id="dashboardLiveMeasurementStatus" class="note">Aucune réception Bluetooth enregistrée pour cette session.</p>
- <div class="grid cols3 dashboard-measurements">
+ <details class="assistant-details dashboard-details dashboard-measurement-details">
+  <summary>Afficher les 7 dernières valeurs Bluetooth</summary>
+  <div class="grid cols3 dashboard-measurements">
   <article class="metric"><span>Salon · température</span><b id="dashboardLiveIndoorTemp">–</b></article>
   <article class="metric"><span>Salon · humidité relative</span><b id="dashboardLiveIndoorRH">–</b></article>
   <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardLiveIndoorHA">–</b></article>
@@ -59,7 +65,8 @@
   <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardLiveIncomingRH">–</b></article>
   <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardLiveIncomingHA">–</b></article>
   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardLiveDeltaHA">–</b></article>
- </div>
+  </div>
+ </details>
 
  <h3 class="dashboard-section-title">État VMI observé</h3>
  <div class="dashboard-status">
