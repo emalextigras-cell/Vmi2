@@ -113,6 +113,7 @@ export function replayBluetoothNotifications(frames) {
     result.historyFrames++;
     if (!decoded.valid) {
       result.invalidHistoryFrames++;
+      result.gaps++;
       markHistoryStreamInvalid(stream);
       buffer = '';
       continue;
