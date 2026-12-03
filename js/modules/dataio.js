@@ -234,6 +234,43 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
   return Object.keys(record).some(key => !['t','rk','vit','boost','hol'].includes(key) && record[key] != null) ? record : null;
 }
 
+/**
+ * Extrait la date d'installation depuis la ligne de métadonnées VMI+.
+ * Formats acceptés : JJ/MM/AAAA, AAAA-MM-JJ et date Excel si SheetJS est disponible.
+ * @param {unknown[][]} rows Lignes complètes du fichier importé.
+ * @param {SpreadsheetDateParser|null} [spreadsheet] Parseur Excel facultatif.
+ * @returns {string|null} Date ISO YYYY-MM-DD, ou null si absente/invalide.
+ */
+export function parseVmiInstallDate(rows, spreadsheet = null) {
+  if (!Array.isArray(rows)) return null;
+  for (const row of rows.slice(0, 20)) {
+    if (!Array.isArray(row)) continue;
+    const index = row.findIndex(value => normalizeHeader(value) === 'install');
+    if (index < 0 || index + 1 >= row.length) continue;
+    const value = row[index + 1];
+    let year, month, day;
+    if (typeof value === 'number' && value > 0 && spreadsheet?.SSF?.parse_date_code) {
+      const parsed = spreadsheet.SSF.parse_date_code(value);
+      if (!parsed) continue;
+      ({ y: year, m: month, d: day } = parsed);
+    } else if (value instanceof Date && Number.isFinite(value.getTime())) {
+      year = value.getFullYear(); month = value.getMonth() + 1; day = value.getDate();
+    } else if (typeof value === 'string') {
+      const text = value.trim();
+      const french = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:[ T].*)?$/.exec(text);
+      const iso = /^(\\d{4})-(\\d{2})-(\\d{2})(?:T.*)?$/.exec(text);
+      if (french) [, day, month, year] = french.map(Number);
+      else if (iso) [, year, month, day] = iso.map(Number);
+      else continue;
+    } else continue;
+    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) continue;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) continue;
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  return null;
+}
+
 /** Analyse les lignes qui suivent l'en-tête d'un fichier VMI+.
  * @param {unknown[][]} rows Lignes de données.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.

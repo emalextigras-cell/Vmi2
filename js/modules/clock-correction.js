@@ -84,6 +84,8 @@ const modeOf = values => {
  * @returns {{fixed:number, future:number, futureDetails:Array<{record:VmiRecord, correctedTimestamp:number}>, kept:VmiRecord[], counterReset:boolean, counterResetDetails:{previousMax:number,current:number,reason:string}|null, referenceCount:number, concordantCount:number, concordanceRate:number|null, referenceSource:'incoming-only'|'history-and-incoming'|'none'}} Résultat de la correction.
  */
 export function fixClock(records, history = [], minValid = MIN_VALID, maxTimestamp = Infinity, { allowPre2020RawDates = false, forceCounterReset = false, counterResetReason = 'counter-discontinuity', counterPreviousDays, futureToleranceMs = 0, skipCounterResetDetection = false } = {}) {
+  // Les essais d'usine ne peuvent être ni recalés ni utilisés comme repères.
+  records = (Array.isArray(records) ? records : []).filter(record => record?.factoryTest !== true);
   // Les relevés entrants assez récents doivent rester disponibles pendant cette
   // fonction : leur compteur de jours peut permettre de reconstruire leur date.
   // L'historique déjà stocké, lui, reste filtré pour ne servir que de référence fiable.

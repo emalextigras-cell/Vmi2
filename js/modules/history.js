@@ -56,7 +56,48 @@ export function deduplicateByRelevantValues(rows, fingerprint) {
  * @param {number} [minValid] Timestamp minimal accepté pour les dates corrigées.
  * @returns {boolean} true si le relevé peut être conservé.
  */
+function normalizeInstallDateKey(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  let year, month, day;
+  const iso = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text);
+  const french = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(text);
+  if (iso) [, year, month, day] = iso.map(Number);
+  else if (french) [, day, month, year] = french.map(Number);
+  else return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function rawCalendarDateKey(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:\\s|$)/.exec(value.trim());
+  if (!match) return null;
+  const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Détermine si la date brute d'un relevé précède la date d'installation. */
+export function isFactoryTestRecord(record, installDate) {
+  if (record?.factoryTest === true) return true;
+  const installDay = normalizeInstallDateKey(installDate);
+  const rawDay = rawCalendarDateKey(record?.rk);
+  return Boolean(installDay && rawDay && rawDay < installDay);
+}
+
+/** Marque les essais d'usine sans modifier les objets d'origine ni leur horodatage. */
+export function markFactoryTestRecords(records, installDate) {
+  if (!Array.isArray(records)) return [];
+  return records.map(record => isFactoryTestRecord(record, installDate) && record?.factoryTest !== true
+    ? { ...record, factoryTest: true }
+    : record);
+}
+
 export function isRawDateEligible(record, minValid = MIN_VALID) {
+  if (record?.factoryTest === true) return false;
   if (!record || !Number.isFinite(record.t) || !Number.isFinite(new Date(record.t).getTime())) return false;
   if (record.fixed === true) return record.t >= minValid;
   if (typeof record.rk === 'string' && record.rk.trim()) {

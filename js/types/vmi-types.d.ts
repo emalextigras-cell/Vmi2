@@ -46,6 +46,8 @@ export interface VmiRecord {
   seasonRaw?: number;
   rk?: string;
   fixed?: boolean;
+  /** Relevé antérieur à la date d'installation : conservé mais exclu des analyses opérationnelles. */
+  factoryTest?: boolean;
   syncPartial?: boolean;
   id?: string | number;
   /** Provenance d'un import source VMI+ (archive SHA-256, nom et ligne physique). */
