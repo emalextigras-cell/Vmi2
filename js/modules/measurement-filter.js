@@ -38,6 +38,13 @@ function createSingleFilter(limits, maxInvalidReadings = 3) {
       }
 
       invalidReadings = 0;
+      // Au démarrage d'une session, afficher immédiatement la première mesure plausible.
+      // La confirmation successive reste réservée aux sauts par rapport à une valeur stable.
+      if (value === null) {
+        value = measurement;
+        candidate = null;
+        return { value, status: 'accepted' };
+      }
       const closeToStable = value !== null && Math.abs(measurement - value) <= limits.maxJump;
       const confirmsCandidate = candidate !== null &&
         Math.abs(measurement - candidate) <= limits.maxJump;

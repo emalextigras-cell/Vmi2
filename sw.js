@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v23-cache-21';
+const CACHE_NAME = 'vmi-test-v24-cache-22';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',

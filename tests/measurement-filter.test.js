@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLiveMeasurementFilters } from '../js/modules/measurement-filter.js';
 
-test('attend une seconde mesure cohérente au démarrage du flux', () => {
+test('accepte immédiatement la première mesure valide au démarrage du flux', () => {
   const filters = createLiveMeasurementFilters();
-  assert.deepEqual(filters.filter('sal_t', 20), { value: null, status: 'pending' });
+  assert.deepEqual(filters.filter('sal_t', 20), { value: 20, status: 'accepted' });
   assert.deepEqual(filters.filter('sal_t', 20.5), { value: 20.5, status: 'accepted' });
 });
 
@@ -56,9 +56,9 @@ test('un emplacement de sonde vide et une reconnexion peuvent réinitialiser les
   filters.filter('s1_t', 12);
   filters.filter('s1_t', 12);
   filters.reset('s1_t');
-  assert.deepEqual(filters.filter('s1_t', 30), { value: null, status: 'pending' });
+  assert.deepEqual(filters.filter('s1_t', 30), { value: 30, status: 'accepted' });
   filters.resetAll();
-  assert.deepEqual(filters.filter('s1_t', 30), { value: null, status: 'pending' });
+  assert.deepEqual(filters.filter('s1_t', 30), { value: 30, status: 'accepted' });
 });
 
 test('refuse une configuration invalide du nombre de rejets', () => {
@@ -80,11 +80,11 @@ test('les six filtres acceptent exactement leurs bornes inclusives', () => {
 
   for (const [key, [min, max]] of Object.entries(limits)) {
     const filters = createLiveMeasurementFilters();
-    assert.deepEqual(filters.filter(key, min), { value: null, status: 'pending' });
+    assert.deepEqual(filters.filter(key, min), { value: min, status: 'accepted' });
     assert.deepEqual(filters.filter(key, min), { value: min, status: 'accepted' });
 
     filters.reset(key);
-    assert.deepEqual(filters.filter(key, max), { value: null, status: 'pending' });
+    assert.deepEqual(filters.filter(key, max), { value: max, status: 'accepted' });
     assert.deepEqual(filters.filter(key, max), { value: max, status: 'accepted' });
   }
 });
