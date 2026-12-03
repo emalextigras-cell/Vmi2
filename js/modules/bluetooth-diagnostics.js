@@ -62,6 +62,7 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
   let totalEvents = 0;
   let counters = createCounters();
   let events = [];
+  let lastByCategory = {};
 
   function createCounters() {
     return Object.fromEntries(Object.keys(BLE_DIAGNOSTIC_CATEGORIES).map(category => [category, 0]));
@@ -72,17 +73,20 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
     totalEvents = 0;
     counters = createCounters();
     events = [];
+    lastByCategory = {};
   }
 
   function record(category, metadata = {}) {
     if (!Object.hasOwn(BLE_DIAGNOSTIC_CATEGORIES, category)) return false;
     counters[category] = Math.min(MAX_COUNTER, counters[category] + 1);
     totalEvents = Math.min(MAX_COUNTER, totalEvents + 1);
-    events.push({
+    const event = {
       offsetMs: Math.max(0, now() - startedAt),
       category,
       ...sanitizeMetadata(metadata)
-    });
+    };
+    lastByCategory[category] = event;
+    events.push(event);
     if (events.length > eventLimit) events.splice(0, events.length - eventLimit);
     return true;
   }
@@ -94,6 +98,7 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
       durationMs: Math.max(0, currentTime - startedAt),
       totalEvents,
       counters: { ...counters },
+      lastByCategory: Object.fromEntries(Object.entries(lastByCategory).map(([category, event]) => [category, { ...event }])),
       events: events.map(event => ({ ...event }))
     };
   }
@@ -109,9 +114,10 @@ export function formatBleDiagnosticSnapshot(snapshot = {}) {
   for (const [category, label] of Object.entries(BLE_DIAGNOSTIC_CATEGORIES)) {
     lines.push(`  ${label} : ${Number.isSafeInteger(counters[category]) ? counters[category] : 0}`);
   }
-  const events = Array.isArray(snapshot.events) ? snapshot.events : [];
-  lines.push(`  Derniers événements conservés : ${events.length}`);
-  for (const event of events.slice(-10)) {
+  const latest = snapshot.lastByCategory && typeof snapshot.lastByCategory === 'object'
+    ? Object.values(snapshot.lastByCategory) : [];
+  lines.push(`  Dernier événement par catégorie : ${latest.length}`);
+  for (const event of latest) {
     const details = [
       event.type === undefined ? null : `type 0x${event.type.toString(16).padStart(2, '0')}`,
       event.length === undefined ? null : `${event.length} octets`,
