@@ -20,16 +20,20 @@ function historyFrame(sequence, chunkIndex, payload) {
 
 const row = '03/12/2026 10:00:00;35;337;1;4;0;28;25;09,3;1;6.4.2;1';
 const fragments = [row.slice(0, 13), row.slice(13, 26), row.slice(26, 39), row.slice(39, 52), row.slice(52)];
+const metadata = () => Array.from({ length: 25 }, (_, sequence) => ({
+  bytes: historyFrame(sequence, 0, 'metadata')
+}));
 
 test('rejoue cinq fragments historiques et reconstitue une ligne valide', () => {
-  const frames = fragments.map((payload, index) => ({
-    bytes: historyFrame(25, index * 10, payload)
-  }));
-  frames.push({ bytes: historyFrame(26, 0, '\\r\\n') });
+  const frames = metadata();
+  fragments.forEach((payload, index) => {
+    frames.push({ bytes: historyFrame(25, index * 10, payload) });
+  });
+  frames.push({ bytes: historyFrame(26, 0, '\r\n') });
 
   const result = replayBluetoothNotifications(frames);
-  assert.equal(result.frames, 6);
-  assert.equal(result.historyFrames, 6);
+  assert.equal(result.frames, 31);
+  assert.equal(result.historyFrames, 31);
   assert.equal(result.gaps, 0);
   assert.equal(result.validRows, 1);
   assert.deepEqual(result.rows, [row]);
@@ -37,22 +41,22 @@ test('rejoue cinq fragments historiques et reconstitue une ligne valide', () => 
 });
 
 test('détecte un doublon strict sans le compter comme progression', () => {
+  const frames = metadata();
   const first = historyFrame(25, 0, fragments[0]);
-  const result = replayBluetoothNotifications([
-    { bytes: first },
-    { bytes: first },
-    { bytes: historyFrame(25, 10, fragments[1]) }
-  ]);
+  frames.push({ bytes: first }, { bytes: first }, { bytes: historyFrame(25, 10, fragments[1]) });
+  const result = replayBluetoothNotifications(frames);
   assert.equal(result.duplicates, 1);
   assert.equal(result.gaps, 0);
 });
 
 test('signale une lacune de fragments et ne reconstitue pas de ligne', () => {
-  const result = replayBluetoothNotifications([
+  const frames = metadata();
+  frames.push(
     { bytes: historyFrame(25, 0, fragments[0]) },
     { bytes: historyFrame(25, 20, fragments[2]) },
     { bytes: historyFrame(25, 30, fragments[3]) }
-  ]);
+  );
+  const result = replayBluetoothNotifications(frames);
   assert.equal(result.gaps, 1);
   assert.equal(result.validRows, 0);
 });
