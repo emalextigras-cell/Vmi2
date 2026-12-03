@@ -448,6 +448,7 @@ bluetoothService=createBluetoothService({
   showError('');
  },
  onManualConnectSettled:isConnected=>{
+  if(!isConnected)pendingBackfillOptions=null;
   $('conn').disabled=isConnected;
   refreshLiveCaptureControls();
  }
@@ -735,7 +736,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  const completionMessage=persistenceError
   ? ' · échec de sauvegarde, synchronisation non validée'
   : download.mode==='backfill'
-   ? ` · tentative bornée arrêtée (${download.integrityGap?'lacune de trames':download.invalidRows>0?'lignes invalides':download.stopReason|| (interrupted?'déconnexion':timeout?'pause du flux':'arrêt')}) ; ${ingestResult?.keptCount||0} relevé(s) dans la fenêtre corrigée, conservés comme partiels ; couverture non certifiée`
+   ? ` · tentative bornée arrêtée (${download.integrityGap?'lacune de trames':download.invalidRows>0?'lignes invalides':download.stopReason|| (interrupted?'déconnexion':timeout?'pause du flux':'arrêt')}) ; ${ingestResult?.keptCount||0} relevé(s) dans la fenêtre corrigée ; les nouveaux relevés restent partiels, les complets existants sont préservés ; couverture non certifiée`
   : download.invalidRows>0
    ? ' · lignes rejetées : synchronisation non certifiée, relance nécessaire'
    : download.integrityGap
@@ -758,7 +759,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  }
  if((completeBoundary||download.mode==='backfill')&&connected()){
   setStatus(download.mode==='backfill'
-   ? 'Tentative de rattrapage arrêtée. Les relevés retenus restent partiels ; couverture non certifiée. Déconnexion Bluetooth…'
+   ? 'Tentative de rattrapage arrêtée. Les nouveaux relevés restent partiels ; les relevés complets existants sont préservés. Couverture non certifiée. Déconnexion Bluetooth…'
    : complete?'Synchronisation terminée. Déconnexion Bluetooth…':'Erreur de synchronisation : données non certifiées. Déconnexion Bluetooth…',true);
   bluetoothService.disconnectIntentional();
  }else if(connected()&&(persistenceError||interrupted||timeout||!complete)){
