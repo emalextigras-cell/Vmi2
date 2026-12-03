@@ -115,17 +115,27 @@
 
 <section class="card connection-center" id="reglages" aria-labelledby="connectionTitle">
  <h2 id="connectionTitle">Connexion</h2>
- <p class="note">Ferme l’application VMI+ avant la connexion : la VMI n’accepte qu’une seule connexion à la fois.</p>
- <div class="row">
-  <button id="conn">Se connecter</button><button id="disc" class="outline" disabled>Déconnecter</button>
-  <span class="pill" id="bleState" data-state="disconnected">Déconnecté</span>
- </div>
- <div id="st" class="status">En attente d’une connexion Bluetooth.</div>
- <p id="connectionLastChange" class="note">Dernier changement d’état : non renseigné.</p>
- <div id="err" class="error"></div>
- <h3>Synchronisation de l’historique</h3>
- <p class="note">La synchronisation historique démarre automatiquement après la connexion. Avant chaque transfert, l’application met aussi l’heure de la VMI à jour (comportement existant). Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement. Les actions ci-dessous permettent une synchronisation manuelle ou une mise à l’heure à la demande.</p>
- <div class="row"><button class="outline" id="clk">Synchroniser l'heure VMI</button><button class="outline" id="dlh">Récupérer l'historique VMI</button><span id="dlp" class="note"></span></div>
+ <section class="connection-panel" id="connectionBluetooth" aria-labelledby="connectionBluetoothTitle">
+  <div class="connection-panel-heading">
+   <div>
+    <h3 id="connectionBluetoothTitle">Connexion Bluetooth</h3>
+    <p class="note">Ferme l’application VMI+ avant la connexion : la VMI n’accepte qu’une seule connexion à la fois.</p>
+   </div>
+   <span class="pill" id="bleState" data-state="disconnected">Déconnecté</span>
+  </div>
+  <div class="row connection-actions">
+   <button id="conn">Se connecter à la VMI</button><button id="disc" class="outline" disabled>Déconnecter</button>
+  </div>
+  <div id="st" class="status" role="status" aria-live="polite">En attente d’une connexion Bluetooth.</div>
+  <p id="connectionLastChange" class="note">Dernier changement d’état : non renseigné.</p>
+  <div id="err" class="error" role="alert" aria-live="assertive"></div>
+ </section>
+ <section class="connection-panel" id="connectionHistory" aria-labelledby="connectionHistoryTitle">
+  <h3 id="connectionHistoryTitle">Synchronisation de l’historique</h3>
+  <p class="note">La synchronisation historique démarre automatiquement après la connexion. Avant chaque transfert, l’application met aussi l’heure de la VMI à jour (comportement existant). Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement. Les boutons ci-dessous permettent une synchronisation manuelle ou une mise à l’heure à la demande.</p>
+  <div class="row connection-actions"><button class="outline" id="clk">Synchroniser l'heure VMI</button><button class="outline" id="dlh">Récupérer l'historique VMI</button></div>
+  <p id="dlp" class="note" role="status" aria-live="polite"></p>
+ </section>
 
 <details class="card compact"><summary>Mesures en direct</summary>
  <div class="grid cols3">
