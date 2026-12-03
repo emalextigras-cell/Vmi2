@@ -52,8 +52,8 @@ export function createHistoryDownloadContext(records) {
 
 /**
  * Classe une ligne reçue pendant une synchronisation d'historique.
- * En bootstrap, les lignes déjà persistées (partielles ou non) sont ignorées,
- * mais elles ne coupent jamais le flux : seules les lignes inconnues sont ajoutées.
+ * En bootstrap, aucune ligne locale ne coupe le flux. Les lignes partielles
+ * connues sont recollectées ; les lignes complètes connues sont ignorées.
  * Les lignes partielles déjà connues sont collectées à nouveau pour pouvoir être
  * confirmées par un transfert complet. Les lignes complètes connues restent ignorées
  * et une borne complète arrête le téléchargement.
