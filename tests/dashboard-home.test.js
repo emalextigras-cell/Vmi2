@@ -37,10 +37,14 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
     assert.ok(home.includes('id="' + id + '"'), 'Identifiant d’accueil présent : ' + id);
   }
   assert.equal((home.match(/class="metric"/g) || []).length, 17, 'Les 3 indicateurs et les 14 mesures détaillées sont conservés');
-  assert.match(home, /<details class="assistant-details dashboard-details dashboard-measurement-details">[\s\S]*?Afficher les 7 dernières valeurs enregistrées/);
-  assert.match(home, /<details class="assistant-details dashboard-details dashboard-measurement-details">[\s\S]*?Afficher les 7 dernières valeurs Bluetooth/);
-  assert.match(home, /href="#historique">Graphiques et historique/);
+  assert.match(home, /<section class="dashboard-measurement-panel dashboard-live-panel"/);
+  assert.match(home, /<section class="dashboard-measurement-panel dashboard-history-panel"/);
+  assert.doesNotMatch(home, /dashboard-measurement-details|Afficher les 7 dernières valeurs/);
+  assert.match(home, /href="#historyCharts">Voir les graphiques/);
+  assert.match(home, /href="#reglages">Connexion Bluetooth/);
   assert.match(home, /href="#analyses">Analyses détaillées/);
+  assert.match(home, /<details class="assistant-details dashboard-details dashboard-secondary-details">/);
+  assert.match(html, /<details id="historyCharts" class="history-charts" open>/);
   assert.doesNotMatch(home, /data-r=|data-v=|data-advanced=/, 'Aucune commande VMI sur l’accueil');
   assert.match(app, /buildDashboardDecisionSummary/);
   assert.match(app, /renderDashboardDecisionSummary/);
