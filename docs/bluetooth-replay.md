@@ -1,6 +1,6 @@
 # Rejeu hors connexion des notifications Bluetooth
 
-Le module `js/modules/bluetooth-replay.js` expose `replayBluetoothNotifications(frames)`. Il réutilise le décodeur Purevent de production, le contrôle d'ordre des fragments et le validateur des lignes d'historique.
+Le module `js/modules/bluetooth-replay.js` expose `replayBtsnoopHciCapture(buffer)` pour lire un conteneur btsnoop HCI UART/H4 (version 1, datalink 1002), ainsi que `replayBluetoothNotifications(frames)` pour rejouer directement des valeurs ATT. Il réutilise le décodeur Purevent de production, le contrôle d'ordre des fragments et le validateur des lignes d'historique.
 
 ## Format d'entrée
 
@@ -33,9 +33,9 @@ Les lignes reconstituées sont retournées en mémoire dans `rows`. Le module ne
 - Le rejeu suit l'ordre fourni ; il ne simule pas les délais radio, GATT, les déconnexions ou les retransmissions du contrôleur.
 - L'épuisement du tableau d'entrée **ne prouve pas** que le transfert VMI est terminé. `transferComplete` reste donc toujours `false`.
 - Une capture démarrant au milieu d'un flux peut être signalée comme lacunaire au premier index observé ; il faut conserver le début du transfert pour certifier la continuité.
-- Le parseur de conteneur HCI/btsnoop et l'extraction ATT depuis un fichier de capture restent une étape distincte à réaliser. Ne pas présenter cette première version comme un lecteur direct de `btsnoop_hci.log`.
+- Le parseur btsnoop prend en charge les notifications ATT complètes contenues dans un paquet ACL autonome ; la réassemblage ACL multi-paquets reste à réaliser. Ne pas présenter cette première version comme un analyseur universel de toutes les captures Bluetooth.
 - Les fixtures de tests sont synthétiques : aucune donnée de température, d'humidité ou d'historique privé issue des captures utilisateur n'est publiée dans le dépôt.
 
 ## Vérification
 
-`npm test` exécute les tests de rejeu avec des trames synthétiques couvrant une ligne historique complète, un doublon, une lacune, un type inconnu et une entrée mal formée. Ces tests logiciels ne remplacent pas un rejeu du fichier HCI réel ni un essai sur VMI physique.
+`npm test` exécute les tests de rejeu avec des conteneurs btsnoop et trames synthétiques couvrant l'extraction ATT, une ligne historique complète, un doublon, une lacune, un type inconnu, un XOR invalide, une capture tronquée et une entrée mal formée. Ces tests logiciels ne remplacent pas encore la validation du fichier HCI utilisateur ni un essai sur VMI physique.
