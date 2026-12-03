@@ -113,6 +113,9 @@ export function replayBluetoothNotifications(frames) {
 
     result.historyFrames++;
     if (!decoded.valid) {
+      const previousLineComplete = stream.expectedFragments !== null &&
+        stream.expectedChunk === stream.expectedFragments * 10;
+      if (previousLineComplete && buffer) consumeLine(buffer);
       result.invalidHistoryFrames++;
       result.gaps++;
       markHistoryStreamInvalid(stream);
@@ -120,6 +123,8 @@ export function replayBluetoothNotifications(frames) {
       continue;
     }
 
+    const previousLineComplete = stream.expectedFragments !== null &&
+      stream.expectedChunk === stream.expectedFragments * 10;
     const payload = decoder.decode(decoded.payload);
     const integrity = acceptHistoryFragment(stream, {
       sequence: decoded.sequence,
@@ -131,11 +136,14 @@ export function replayBluetoothNotifications(frames) {
       result.duplicates++;
       continue;
     }
-    if (integrity.gap) result.gaps++;
-    if (!integrity.accepted) {
-      if (integrity.resetBuffer) buffer = '';
-      continue;
+    if (integrity.gap) {
+      result.gaps++;
+      if (integrity.resetBuffer) {
+        if (previousLineComplete && buffer) consumeLine(buffer);
+        buffer = '';
+      }
     }
+    if (!integrity.accepted) continue;
 
     buffer += payload;
     const lines = buffer.split(/\r\n|\n|\r(?!$)/);
