@@ -14,7 +14,8 @@ test('les quatre chapitres principaux des analyses sont repliés par défaut', a
   for (const [id, title] of chapters) {
     const match = html.match(new RegExp('<details\\b(?=[^>]*\\bid="' + id + '")[^>]*>([\\s\\S]*?)</details>'));
     assert.ok(match, 'chapitre repliable manquant : ' + id);
-    assert.doesNotMatch(match[0].slice(0, match[0].indexOf('>')), /\\bopen(?:\\s|=|>)/i, id + ' doit être fermé au chargement');
-    assert.match(match[1], new RegExp(title.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')));
+    const openingTag = match[0].slice(0, match[0].indexOf('>'));
+    assert.doesNotMatch(openingTag, /\\sopen(?:\\s|=|$)/i, id + ' doit être fermé au chargement');
+    assert.ok(match[1].includes(title), 'titre manquant : ' + title);
   }
 });
