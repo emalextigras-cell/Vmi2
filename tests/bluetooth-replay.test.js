@@ -53,6 +53,22 @@ function hciAttNotification(value, attributeHandle = 0x0013) {
   return packet;
 }
 
+function hciAttNotificationFragments(value, attributeHandle = 0x0013) {
+  const complete = hciAttNotification(value, attributeHandle);
+  const first = complete.slice(0, -4);
+  const continuation = new Uint8Array(9);
+  const connectionHandle = (complete[1] | (complete[2] << 8)) & 0x0FFF;
+  continuation[0] = 0x02;
+  continuation[1] = connectionHandle & 0xFF;
+  continuation[2] = ((connectionHandle >> 8) & 0x0F) | 0x10;
+  continuation[3] = 4;
+  continuation[4] = 0;
+  continuation.set(complete.slice(-4), 5);
+  first[3] = (first.length - 5) & 0xFF;
+  first[4] = (first.length - 5) >> 8;
+  return [first, continuation];
+}
+
 const row = '03/12/2026 10:00:00;35;337;1;4;0;28;25;09,3;1;6.4.2;1';
 const fragments = [row.slice(0, 20), row.slice(20, 30), row.slice(30, 40), row.slice(40, 50), row.slice(50)];
 const metadata = () => Array.from({ length: 25 }, (_, sequence) => ({
@@ -95,6 +111,26 @@ test('conserve une notification complète malgré une longueur L2CAP déclarée 
   assert.equal(result.attNotifications, 1);
   assert.equal(result.frames[0].bytes.length, 116);
 });
+test('réassemble une notification ATT répartie sur un paquet ACL initial et une continuation', () => {
+  const notification = historyFrame(25, 0, 'metadata\\r\\n');
+  const [first, continuation] = hciAttNotificationFragments(notification);
+  const result = extractBtsnoopAttNotifications(btsnoopCapture([first, continuation]));
+  assert.equal(result.aclContinuations, 1);
+  assert.equal(result.orphanAclContinuations, 0);
+  assert.equal(result.incompleteL2cap, 0);
+  assert.equal(result.l2capLengthMismatch, 0);
+  assert.equal(result.attNotifications, 1);
+  assert.deepEqual([...result.frames[0].bytes], [...notification]);
+});
+
+test('ne transforme pas un premier fragment ACL incomplet en notification autonome', () => {
+  const notification = historyFrame(25, 0, 'metadata\\r\\n');
+  const [first] = hciAttNotificationFragments(notification);
+  const result = extractBtsnoopAttNotifications(btsnoopCapture([first]));
+  assert.equal(result.attNotifications, 0);
+  assert.equal(result.incompleteL2cap, 1);
+});
+
 test('signale un enregistrement btsnoop tronqué sans inventer de notification', () => {
   const capture = btsnoopCapture([hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'))]);
   const truncated = capture.slice(0, capture.length - 2);
