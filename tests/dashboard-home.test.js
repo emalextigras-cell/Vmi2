@@ -36,7 +36,11 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   ]) {
     assert.ok(home.includes('id="' + id + '"'), 'Identifiant d’accueil présent : ' + id);
   }
-  assert.equal((home.match(/class="metric"/g) || []).length, 17, 'Les indicateurs, mesures historiques et mesures Bluetooth sont visibles');
+  assert.equal((home.match(/class="metric"/g) || []).length, 17, 'Les 3 indicateurs et les 14 mesures détaillées sont conservés');
+  assert.match(home, /<details class="assistant-details dashboard-details dashboard-measurement-details">[\s\S]*?Afficher les 7 dernières valeurs enregistrées/);
+  assert.match(home, /<details class="assistant-details dashboard-details dashboard-measurement-details">[\s\S]*?Afficher les 7 dernières valeurs Bluetooth/);
+  assert.match(home, /href="#historique">Graphiques et historique/);
+  assert.match(home, /href="#analyses">Analyses détaillées/);
   assert.doesNotMatch(home, /data-r=|data-v=|data-advanced=/, 'Aucune commande VMI sur l’accueil');
   assert.match(app, /buildDashboardDecisionSummary/);
   assert.match(app, /renderDashboardDecisionSummary/);
