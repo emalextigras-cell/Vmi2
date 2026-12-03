@@ -141,5 +141,5 @@ test('l’ingestion retire les conflits admissibles avant commitHistorySync', as
   assert.match(ingest, /partitionEligibleImportRecords\(selectedKept,excludedRecords\)/);
   assert.match(ingest, /const factoryTestRecords=taggedRecords\.filter/);
   assert.match(ingest, /importedRecords:\[\.\.\.importable,\.\.\.factoryTestRecords\]/);
-  assert.match(ingest, /markFactoryTestRecords\(hist,meta\.vmiInstallDate\)/);
+  assert.match(app, /hist=markFactoryTestRecords\(hist,meta\.vmiInstallDate\)/);
 });
