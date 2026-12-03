@@ -44,6 +44,17 @@ test('ignore les catégories inconnues et borne le journal circulaire', () => {
   assert.deepEqual(snapshot.events.map(event => event.sequence), [11, 12]);
 });
 
+test('garde le dernier événement de chaque catégorie même après rotation du journal', () => {
+  const tracker = createBleDiagnosticTracker({ maxEvents: 1 });
+  tracker.record('response_timeout', { expectedKind: 'state', timeoutMs: 5000 });
+  tracker.record('history_gap', { sequence: 12, chunkIndex: 30 });
+  const snapshot = tracker.snapshot();
+
+  assert.equal(snapshot.events.length, 1);
+  assert.equal(snapshot.lastByCategory.response_timeout.expectedKind, 'state');
+  assert.equal(snapshot.lastByCategory.history_gap.sequence, 12);
+});
+
 test('ne conserve ni octets bruts, ni payload, ni mesures, ni identifiant de périphérique', () => {
   const tracker = createBleDiagnosticTracker();
   tracker.record('notification_missing_header', {
