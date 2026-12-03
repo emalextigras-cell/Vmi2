@@ -51,8 +51,8 @@ export function createHistoryBackfillSession(options) {
   if (!Number.isSafeInteger(maxDurationMs) || maxDurationMs < 1) {
     throw new TypeError('La durée maximale doit être un entier strictement positif en millisecondes.');
   }
-  if (!isFiniteTimestamp(startedAt)) {
-    throw new TypeError('L’instant de démarrage de la session est invalide.');
+  if (!isFiniteTimestamp(startedAt) || !Number.isFinite(startedAt + maxDurationMs)) {
+    throw new TypeError('L’instant de démarrage ou la deadline de la session est invalide.');
   }
 
   const knownComplete = new Set();
