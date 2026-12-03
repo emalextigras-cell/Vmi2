@@ -620,30 +620,36 @@ $('clk').onclick=()=>setClock(false);
 async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  const installDate=options.installDate||meta.vmiInstallDate||null;
  hist=markFactoryTestRecords(hist,installDate);
- const taggedRecords=markFactoryTestRecords(recs,installDate);
- const factoryTestRecords=taggedRecords.filter(record=>record?.factoryTest===true);
- const operationalRecords=taggedRecords.filter(record=>record?.factoryTest!==true);
+ // Les téléchargements Bluetooth peuvent contenir une horloge VMI ancienne :
+ // il faut d'abord reconstruire leur date avec le compteur d, puis classifier.
+ const bluetoothHistoryDownload=options.allowPre2020RawDates===true;
+ const incomingRecords=bluetoothHistoryDownload?recs:markFactoryTestRecords(recs,installDate);
+ const factoryTestRecordsBeforeClock=bluetoothHistoryDownload?[]:incomingRecords.filter(record=>record?.factoryTest===true);
+ const operationalRecords=bluetoothHistoryDownload?incomingRecords:incomingRecords.filter(record=>record?.factoryTest!==true);
  const future=operationalRecords.filter(record=>Number.isFinite(record.t)&&record.t>maxTimestamp);
- if(future.length)log(`${label} : dates futures reçues (${future.map(record=>record.rk+' · +'+Math.round((record.t-maxTimestamp)/1000)+' s').join(' ; ')})`);
+ if(future.length)log(label+' : dates futures reçues ('+future.map(record=>record.rk+' · +'+Math.round((record.t-maxTimestamp)/1000)+' s').join(' ; ')+')');
  const excludedRecords=new Set(Array.isArray(options.excludedRecords)?options.excludedRecords:[]);
  const {fixed,kept,futureDetails,counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate}=fixClock(operationalRecords,filterRawDateHistory(hist,MIN_VALID,maxTimestamp),MIN_VALID,maxTimestamp,options);
- if(counterReset)log(`${label} : discontinuité du compteur d détectée (${counterResetDetails.current} après ${counterResetDetails.previousMax}) ; ancien historique exclu des repères. ${referenceCount?`Nouveau recalage établi avec ${referenceCount} repère(s) entrant(s).`:'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'}`);
- else if(referenceCount)log(`${label} : repères date/compteur ${concordantCount}/${referenceCount} concordants (${concordanceRate} %).`);
- if(futureDetails.length)log(`${label} : dates futures après correction (${futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')})`);
- let selectedKept=kept;
+ if(counterReset)log(label+' : discontinuité du compteur d détectée ('+counterResetDetails.current+' après '+counterResetDetails.previousMax+') ; ancien historique exclu des repères. '+(referenceCount?'Nouveau recalage établi avec '+referenceCount+' repère(s) entrant(s).':'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'));
+ else if(referenceCount)log(label+' : repères date/compteur '+concordantCount+'/'+referenceCount+' concordants ('+concordanceRate+' %).');
+ if(futureDetails.length)log(label+' : dates futures après correction ('+futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')+')');
+ const taggedKept=markFactoryTestRecords(kept,installDate);
+ let selectedKept=taggedKept;
  let windowExcluded=[];
  if(options.timestampWindow){
-  const selection=selectHistoryBackfillWindow(kept,options.timestampWindow);
+  const selection=selectHistoryBackfillWindow(taggedKept,options.timestampWindow);
   selectedKept=selection.inRange;
   windowExcluded=selection.outsideRange.concat(selection.undated);
-  if(windowExcluded.length)log(`${label} : ${windowExcluded.length} relevé(s) hors de la fenêtre corrigée demandée, non importés.`);
+  if(windowExcluded.length)log(label+' : '+windowExcluded.length+' relevé(s) hors de la fenêtre corrigée demandée, non importés.');
  }
  const keptSet=new Set(kept);
  const discarded=operationalRecords.filter(record=>!keptSet.has(record));
+ const factoryTestRecords=[...factoryTestRecordsBeforeClock,...selectedKept.filter(record=>record?.factoryTest===true)];
+ const operationalKept=selectedKept.filter(record=>record?.factoryTest!==true);
  const { conflictingEligibleRecords: conflictingKept, importableRecords: importable } =
-  partitionEligibleImportRecords(selectedKept,excludedRecords);
- if(discarded.length)log(`${label} : lignes écartées par contrôle des dates (${discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')})`);
- if(conflictingKept.length)log(`${label} : ${conflictingKept.length} relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.`);
+  partitionEligibleImportRecords(operationalKept,excludedRecords);
+ if(discarded.length)log(label+' : lignes écartées par contrôle des dates ('+discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')+')');
+ if(conflictingKept.length)log(label+' : '+conflictingKept.length+' relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.');
  const metadataToCommit=options.metadataToCommit??(options.installDate&&options.installDate!==meta.vmiInstallDate?{...meta,vmiInstallDate:options.installDate}:undefined);
  const committed=await commitHistorySync({
   currentRecords:hist,
@@ -656,13 +662,13 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  });
  hist=committed.history;
  if(metadataToCommit!==undefined)meta=metadataToCommit;
- if(committed.removed)log(`Historique limité à ${HIST_MAX} relevés (les plus anciens supprimés).`);
+ if(committed.removed)log('Historique limité à '+HIST_MAX+' relevés (les plus anciens supprimés).');
  // Conserver le jour choisi : une synchronisation en arrière-plan ne doit pas réinitialiser les graphiques.
  const lost=discarded.length;
- $('importInfo').textContent=`${label} : ${recs.length} relevés lus${factoryTestRecords.length?`, dont ${factoryTestRecords.length} essai(s) d’usine conservé(s) hors analyses`:''}${fixed?`, dont ${fixed} dont la date a été corrigée (horloge de la VMI fausse)`:''}${lost?`, ${lost} écartés (date invalide ou postérieure à la synchronisation)`:''}.`;
+ $('importInfo').textContent=label+' : '+recs.length+' relevés lus'+(factoryTestRecords.length?', dont '+factoryTestRecords.length+' essai(s) d’usine conservé(s) hors analyses':'')+(fixed?', dont '+fixed+' dont la date a été corrigée (horloge de la VMI fausse)':'')+(lost?', '+lost+' écartés (date invalide ou postérieure à la synchronisation)':'')+'.';
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:selectedKept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:operationalKept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion

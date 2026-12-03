@@ -139,7 +139,10 @@ test('l’ingestion retire les conflits admissibles avant commitHistorySync', as
   const ingest = app.slice(start, end);
   assert.match(ingest, /let selectedKept=kept/);
   assert.match(ingest, /partitionEligibleImportRecords\(selectedKept,excludedRecords\)/);
-  assert.match(ingest, /const factoryTestRecords=taggedRecords\.filter/);
+  assert.match(ingest, /const bluetoothHistoryDownload=options\.allowPre2020RawDates===true/);
+  assert.match(ingest, /const incomingRecords=bluetoothHistoryDownload\?recs:markFactoryTestRecords/);
+  assert.match(ingest, /const taggedKept=markFactoryTestRecords\(kept,installDate\)/);
+  assert.match(ingest, /const factoryTestRecords=\[\.\.\.factoryTestRecordsBeforeClock,\.\.\.selectedKept\.filter/);
   assert.match(ingest, /importedRecords:\[\.\.\.importable,\.\.\.factoryTestRecords\]/);
   assert.match(app, /hist=markFactoryTestRecords\(hist,meta\.vmiInstallDate\)/);
 });
