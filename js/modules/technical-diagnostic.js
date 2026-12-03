@@ -70,7 +70,7 @@ export function buildTechnicalDiagnosticSnapshot({
 /**
  * Rend le diagnostic sans interpréter les valeurs ni injecter de HTML dynamique.
  * @param {HTMLElement|null} container
- * @param {{cur?:Object,lastSeen?:Object,connected?:boolean,now?:number,maxAgeMs?:number}} input
+ * @param {{cur?:Object,lastSeen?:Object,connected?:boolean,now?:number,maxAgeMs?:number,bleDiagnostics?:Object}} input
  */
 export function renderTechnicalDiagnostic(container, input = {}) {
   if (!container) return;
