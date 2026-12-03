@@ -41,7 +41,7 @@ Le résumé distingue :
 - lignes valides, lignes rejetées et fragment final encore en attente ;
 - séquence finale, fragment attendu et complétude de la dernière séquence.
 
-Les lignes reconstituées sont retournées en mémoire dans `rows`. Le module ne les enregistre pas dans IndexedDB, ne modifie pas les sauvegardes et n'envoie aucune commande BLE.
+Les lignes reconstituées sont retournées en mémoire dans `rows`. Lorsqu'un fragment manque après une séquence déjà complète, le rejeu préserve cette ligne complète avant de réinitialiser le buffer, comme le runtime Bluetooth. Le module ne les enregistre pas dans IndexedDB, ne modifie pas les sauvegardes et n'envoie aucune commande BLE.
 
 ## Limites importantes
 
