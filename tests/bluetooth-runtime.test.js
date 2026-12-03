@@ -215,6 +215,116 @@ test('notification historique invalide marque le flux incomplet', () => {
   assert.match(h.logs.join(' '), /transfert marqué incomplet/);
 });
 
+test('préserve une ligne complète avant une trame historique invalide', () => {
+  const row = '10/11/2026 16:43:13;' + 'x'.repeat(340);
+
+  for (const sequence of [113, 148, 252]) {
+    let current = null;
+    const parsed = [];
+    const h = makeNotificationHandler({
+      decodeVmiNotification: () => current,
+      acceptHistoryFragment,
+      markHistoryStreamInvalid,
+      parseDownloadLine: line => parsed.push(line)
+    });
+    h.download.on = true;
+    h.download.historyStream = createHistoryStreamState();
+
+    const chunks = [
+      row.slice(0, 85), row.slice(85, 170), row.slice(170, 255),
+      row.slice(255, 340), row.slice(340)
+    ];
+    for (let index = 0; index < chunks.length; index++) {
+      current = {
+        kind: 'history', valid: true,
+        payload: new TextEncoder().encode(index === 0 ? row.slice(0, 85) : chunks[index]),
+        sequence, chunkIndex: index * 10
+      };
+      h.handler({ target: { value: new DataView(new Uint8Array([1]).buffer) } });
+    }
+
+    assert.equal(h.download.historyStream.expectedChunk, 50);
+    assert.equal(h.download.buf, row);
+    current = { kind: 'history', valid: false, reason: 'checksum' };
+    h.handler({ target: { value: new DataView(new Uint8Array([1]).buffer) } });
+
+    assert.deepEqual(parsed, [row], `la ligne complète de la séquence ${sequence} doit être conservée`);
+    assert.equal(h.download.buf, '');
+    assert.equal(h.download.integrityGap, true);
+    assert.equal(h.download.on, true, 'un transfert avec erreur reste incomplet');
+  }
+});
+
+test('préserve la ligne précédente complète si le fragment 0 suivant manque', () => {
+  const row = '09/05/2018 07:00:50;' + 'y'.repeat(340);
+  let current = null;
+  const parsed = [];
+  const h = makeNotificationHandler({
+    decodeVmiNotification: () => current,
+    acceptHistoryFragment,
+    parseDownloadLine: line => parsed.push(line)
+  });
+  h.download.on = true;
+  h.download.historyStream = createHistoryStreamState();
+
+  const chunks = [
+    row.slice(0, 85), row.slice(85, 170), row.slice(170, 255),
+    row.slice(255, 340), row.slice(340)
+  ];
+  for (let index = 0; index < chunks.length; index++) {
+    current = {
+      kind: 'history', valid: true,
+      payload: new TextEncoder().encode(chunks[index]),
+      sequence: 148, chunkIndex: index * 10
+    };
+    h.handler({ target: { value: new DataView(new Uint8Array([1]).buffer) } });
+  }
+
+  current = {
+    kind: 'history', valid: true, payload: new TextEncoder().encode('suite'),
+    sequence: 149, chunkIndex: 10
+  };
+  h.handler({ target: { value: new DataView(new Uint8Array([1]).buffer) } });
+
+  assert.deepEqual(parsed, [row]);
+  assert.equal(h.download.buf, '');
+  assert.equal(h.download.integrityGap, true);
+  assert.equal(h.download.on, true);
+});
+
+test('ne conserve pas une ligne réellement incomplète lors de la remise à zéro', () => {
+  const row = '07/11/2026 10:00:16;' + 'z'.repeat(340);
+  let current = null;
+  const parsed = [];
+  const h = makeNotificationHandler({
+    decodeVmiNotification: () => current,
+    acceptHistoryFragment,
+    parseDownloadLine: line => parsed.push(line)
+  });
+  h.download.on = true;
+  h.download.historyStream = createHistoryStreamState();
+
+  const chunks = [row.slice(0, 85), row.slice(85, 170), row.slice(170, 255), row.slice(255, 340)];
+  for (let index = 0; index < chunks.length; index++) {
+    current = {
+      kind: 'history', valid: true,
+      payload: new TextEncoder().encode(chunks[index]),
+      sequence: 252, chunkIndex: index * 10
+    };
+    h.handler({ target: { value: new DataView(new Uint8Array([1]).buffer) } });
+  }
+
+  current = {
+    kind: 'history', valid: true, payload: new TextEncoder().encode('suite'),
+    sequence: 253, chunkIndex: 10
+  };
+  h.handler({ target: { value: new DataView(new Uint8Array([1]).buffer) } });
+
+  assert.deepEqual(parsed, [], 'une ligne qui n’a reçu que quatre fragments doit rester rejetée');
+  assert.equal(h.download.buf, '');
+  assert.equal(h.download.integrityGap, true);
+});
+
 test('reconnexion ignorée après une déconnexion manuelle', async () => {
   let connectCalls = 0;
   const reconnect = createReconnectHandler({
