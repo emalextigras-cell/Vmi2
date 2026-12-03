@@ -8,7 +8,7 @@ const service = await readFile(new URL('../js/modules/bluetooth-service.js', imp
 
 test('la fin de synchronisation marque la déconnexion comme volontaire avant disconnect()', () => {
   const finish = source.slice(source.indexOf('function finishDownload('), source.indexOf('async function startDownload('));
-  assert.match(finish, /if\(completeBoundary&&connected\(\)\)\s*\{[\s\S]*?bluetoothService\.disconnectIntentional\(\);/);
+  assert.match(finish, /if\(\(completeBoundary\|\|download\.mode==='backfill'\)&&connected\(\)\)\s*\{[\s\S]*?bluetoothService\.disconnectIntentional\(\);/);
 });
 
 test('onDisconnect absorbe une déconnexion volontaire sans programmer de reconnexion', () => {
