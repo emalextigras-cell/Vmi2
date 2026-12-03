@@ -46,6 +46,18 @@ test('synthétise les analyses existantes sans inventer de consommation mesurée
     assert.ok(result.sections.some(item => item.id === id), 'section manquante : ' + id);
   }
 
+  const conciseSections = [
+    ['hygrometry', 'Hygrométrie'],
+    ['time', 'Temporalité'],
+    ['speeds', 'Comparaison des vitesses'],
+    ['energy', 'Énergie estimée']
+  ];
+  for (const [id, title] of conciseSections) {
+    const item = result.sections.find(section => section.id === id);
+    assert.equal(item.title, title);
+    assert.ok(item.summary.length < 250, 'paragraphe trop long : ' + title);
+  }
+
   const energy = result.sections.find(item => item.id === 'energy');
   assert.ok(energy.details.some(line => /kWh estimés/.test(line)));
   assert.ok(energy.details.some(line => /Cette énergie est estimée depuis le débit et la courbe constructeur/.test(line)));

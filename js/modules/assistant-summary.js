@@ -152,11 +152,11 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
     hygroDetails.push('La tendance entre deux journées n’est pas calculable avec les effectifs actuels.');
   }
   sections.push(section(
-    'hygrometry', 'Humidité et évolution intérieure',
+    'hygrometry', 'Hygrométrie',
     diagnosis.status === 'analysis-available' ? 'available' : 'limited',
     diagnosis.observations.length
       ? diagnosis.observations.map(item => item.title).join(' · ')
-      : 'Aucun constat hygrométrique suffisamment étayé.',
+      : 'Pas de constat fiable avec les mesures disponibles.',
     hygroDetails
   ));
 
@@ -175,9 +175,9 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
       ).join(' ; ') + '.'
     : 'Aucune variation rapide dépassant les seuils de surveillance n’a été détectée.');
   sections.push(section(
-    'time', 'Variations selon l’heure et changements rapides',
+    'time', 'Temporalité',
     hourly.buckets.some(bucket => bucket.medianRH != null) ? 'available' : 'limited',
-    'L’historique est réparti en quatre tranches de six heures ; les résultats ne sont affichés que lorsque le minimum de relevés est atteint.',
+    'Les relevés sont regroupés par tranches de 6 h ; les tendances ne sont affichées qu’avec assez de mesures.',
     hourlyDetails
   ));
 
@@ -218,13 +218,13 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
     : 'Aucune comparaison horaire entre vitesses ne satisfait les critères de dates communes et d’effectifs.');
   speedDetails.push('Ces comparaisons sont descriptives : elles ne désignent pas une vitesse optimale et ne neutralisent pas toutes les différences de météo, d’occupation ou d’apports d’humidité.');
   sections.push(section(
-    'speeds', 'Vitesses manuelles 1, 2 et 3',
+    'speeds', 'Comparaison des vitesses',
     readyPairs.length || speeds.comparableGroups ? 'available' : 'limited',
     speeds.status === 'no-speed-data'
-      ? 'Aucune annotation de vitesse manuelle 1/2/3 n’est disponible.'
+      ? 'Aucune vitesse manuelle annotée dans l’historique.'
       : speeds.status === 'insufficient'
-        ? 'Les effectifs sont encore insuffisants pour comparer les vitesses.'
-        : 'Comparaison descriptive disponible pour ' + speeds.groups.filter(group => group.n >= minSamples).map(group => 'niveau ' + group.v).join(', ') + '.',
+        ? 'Pas assez de relevés pour comparer les vitesses.'
+        : 'Niveaux comparables : ' + speeds.groups.filter(group => group.n >= minSamples).map(group => group.v).join(', ') + '.',
     speedDetails
   ));
 
@@ -367,10 +367,10 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
       weekly.minDaysPerWindow + ' journées suffisamment documentées.');
   }
   sections.push(section(
-    'energy', 'Énergie estimée du ventilateur',
+    'energy', 'Énergie estimée',
     fan.status === 'estimated' ? 'available' : 'limited',
     fan.status === 'estimated'
-      ? 'Estimation de la consommation du ventilateur PUREVENT à partir du débit historique et de la courbe constructeur.'
+      ? 'Estimation du ventilateur calculée à partir du débit et de la courbe constructeur.'
       : readiness.message,
     energyDetails
   ));
