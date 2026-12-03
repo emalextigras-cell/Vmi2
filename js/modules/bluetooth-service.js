@@ -431,7 +431,15 @@ export function createBluetoothService(deps) {
   function disconnect() {
     manualDisconnect = true;
     cleanupConnection();
-    if (device && device.gatt && device.gatt.connected) device.gatt.disconnect();
+    if (device && device.gatt && device.gatt.connected) {
+      try {
+        device.gatt.disconnect();
+      } catch (error) {
+        deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+        deps.log('Échec de déconnexion GATT : ' + (error?.message || error));
+        throw error;
+      }
+    }
     deps.setStatus('Déconnexion demandée.');
   }
 
@@ -458,8 +466,15 @@ export function createBluetoothService(deps) {
   function disconnectIntentional() {
     if (!device || !device.gatt || !device.gatt.connected) return false;
     intentionalDisconnect = true;
-    device.gatt.disconnect();
-    return true;
+    try {
+      device.gatt.disconnect();
+      return true;
+    } catch (error) {
+      intentionalDisconnect = false;
+      deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+      deps.log('Échec de déconnexion GATT après synchronisation : ' + (error?.message || error));
+      throw error;
+    }
   }
 
   return {
