@@ -79,6 +79,22 @@ export function renderDashboardDecisionSummary(summary, { documentRef = globalTh
   setText('dashboardCoverage', coverageParts.join(' · '));
   setText('dashboardConfidence', summary.confidence || 'Robustesse des données indéterminée.');
 
+  const measurement = summary.latestMeasurement || {};
+  setText('dashboardHistoricalMeasurementStatus', measurement.timestamp == null
+    ? 'Aucune mesure thermique ou hygrométrique disponible dans l’historique local.'
+    : 'Dernier relevé historique : ' + formatDate(measurement.timestamp) + ' · ' +
+      (measurement.sourceLabel || 'provenance non documentée') +
+      '. Les valeurs absentes restent indiquées comme indisponibles.');
+  const measurementValue = (value, unit, digits = 1) =>
+    Number.isFinite(value) ? number(value, digits) + ' ' + unit : '–';
+  setText('dashboardHistoricalIndoorTemp', measurementValue(measurement.indoorTemperature, '°C'));
+  setText('dashboardHistoricalIndoorRH', measurementValue(measurement.indoorRelativeHumidity, '%'));
+  setText('dashboardHistoricalIndoorHA', measurementValue(measurement.indoorAbsoluteHumidity, 'g/m³', 2));
+  setText('dashboardHistoricalIncomingTemp', measurementValue(measurement.incomingTemperature, '°C'));
+  setText('dashboardHistoricalIncomingRH', measurementValue(measurement.incomingRelativeHumidity, '%'));
+  setText('dashboardHistoricalIncomingHA', measurementValue(measurement.incomingAbsoluteHumidity, 'g/m³', 2));
+  setText('dashboardHistoricalDeltaHA', signed(measurement.deltaAbsoluteHumidity, 'g/m³'));
+
   const indicators = summary.indicators;
   const indoor = indicators.indoorHumidity;
   setText('dashboardIndoorRH', Number.isFinite(indoor.relativeHumidity)
