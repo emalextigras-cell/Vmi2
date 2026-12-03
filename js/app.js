@@ -1,5 +1,5 @@
 import { DAY, pad, localDay, dayStart, shiftDay, fmt, num, formatDuration, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
-import { pruneHistory, mergeImportedHistory, filterRawDateHistory } from './modules/history.js';
+import { pruneHistory, mergeImportedHistory, filterRawDateHistory, markFactoryTestRecords } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from './modules/backup.js';
 import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
@@ -17,7 +17,7 @@ import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-h
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow } from './modules/history-backfill.js';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
@@ -227,6 +227,8 @@ async function init(){
   }
  }
  hist.sort((a,b)=>(Number.isFinite(a?.t)?a.t:Infinity)-(Number.isFinite(b?.t)?b.t:Infinity));
+ // Reclasser l'historique déjà présent à partir de la date d'installation mémorisée.
+ hist=markFactoryTestRecords(hist,meta.vmiInstallDate);
  // Initialiser une seule fois la référence persistante à partir du dernier relevé daté.
  // Elle sera ensuite actualisée uniquement après une synchronisation Bluetooth complète.
  if(!meta.counterBaseline){
@@ -616,45 +618,57 @@ $('clk').onclick=()=>setClock(false);
 
 /* Correction des dates historiques isolée dans clock-correction.js. */
 async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
- const future=recs.filter(record=>Number.isFinite(record.t)&&record.t>maxTimestamp);
- if(future.length)log(`${label} : dates futures reçues (${future.map(record=>record.rk+' · +'+Math.round((record.t-maxTimestamp)/1000)+' s').join(' ; ')})`);
+ const installDate=options.installDate||meta.vmiInstallDate||null;
+ hist=markFactoryTestRecords(hist,installDate);
+ // Les téléchargements Bluetooth peuvent contenir une horloge VMI ancienne :
+ // il faut d'abord reconstruire leur date avec le compteur d, puis classifier.
+ const bluetoothHistoryDownload=options.allowPre2020RawDates===true;
+ const incomingRecords=bluetoothHistoryDownload?recs:markFactoryTestRecords(recs,installDate);
+ const factoryTestRecordsBeforeClock=bluetoothHistoryDownload?[]:incomingRecords.filter(record=>record?.factoryTest===true);
+ const operationalRecords=bluetoothHistoryDownload?incomingRecords:incomingRecords.filter(record=>record?.factoryTest!==true);
+ const future=operationalRecords.filter(record=>Number.isFinite(record.t)&&record.t>maxTimestamp);
+ if(future.length)log(label+' : dates futures reçues ('+future.map(record=>record.rk+' · +'+Math.round((record.t-maxTimestamp)/1000)+' s').join(' ; ')+')');
  const excludedRecords=new Set(Array.isArray(options.excludedRecords)?options.excludedRecords:[]);
- const {fixed,kept,futureDetails,counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate}=fixClock(recs,filterRawDateHistory(hist,MIN_VALID,maxTimestamp),MIN_VALID,maxTimestamp,options);
- if(counterReset)log(`${label} : discontinuité du compteur d détectée (${counterResetDetails.current} après ${counterResetDetails.previousMax}) ; ancien historique exclu des repères. ${referenceCount?`Nouveau recalage établi avec ${referenceCount} repère(s) entrant(s).`:'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'}`);
- else if(referenceCount)log(`${label} : repères date/compteur ${concordantCount}/${referenceCount} concordants (${concordanceRate} %).`);
- if(futureDetails.length)log(`${label} : dates futures après correction (${futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')})`);
- let selectedKept=kept;
+ const {fixed,kept,futureDetails,counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate}=fixClock(operationalRecords,filterRawDateHistory(hist,MIN_VALID,maxTimestamp),MIN_VALID,maxTimestamp,options);
+ if(counterReset)log(label+' : discontinuité du compteur d détectée ('+counterResetDetails.current+' après '+counterResetDetails.previousMax+') ; ancien historique exclu des repères. '+(referenceCount?'Nouveau recalage établi avec '+referenceCount+' repère(s) entrant(s).':'Aucun nouveau repère fiable : les anciennes dates ne sont pas corrigées.'));
+ else if(referenceCount)log(label+' : repères date/compteur '+concordantCount+'/'+referenceCount+' concordants ('+concordanceRate+' %).');
+ if(futureDetails.length)log(label+' : dates futures après correction ('+futureDetails.map(({record,correctedTimestamp})=>record.rk+' · d='+record.d+' · '+new Date(correctedTimestamp).toLocaleString('fr-FR')).join(' ; ')+')');
+ const taggedKept=markFactoryTestRecords(kept,installDate);
+ let selectedKept=taggedKept;
  let windowExcluded=[];
  if(options.timestampWindow){
-  const selection=selectHistoryBackfillWindow(kept,options.timestampWindow);
+  const selection=selectHistoryBackfillWindow(taggedKept,options.timestampWindow);
   selectedKept=selection.inRange;
   windowExcluded=selection.outsideRange.concat(selection.undated);
-  if(windowExcluded.length)log(`${label} : ${windowExcluded.length} relevé(s) hors de la fenêtre corrigée demandée, non importés.`);
+  if(windowExcluded.length)log(label+' : '+windowExcluded.length+' relevé(s) hors de la fenêtre corrigée demandée, non importés.');
  }
  const keptSet=new Set(kept);
- const discarded=recs.filter(record=>!keptSet.has(record));
+ const discarded=operationalRecords.filter(record=>!keptSet.has(record));
+ const factoryTestRecords=[...factoryTestRecordsBeforeClock,...selectedKept.filter(record=>record?.factoryTest===true)];
+ const operationalKept=selectedKept.filter(record=>record?.factoryTest!==true);
  const { conflictingEligibleRecords: conflictingKept, importableRecords: importable } =
-  partitionEligibleImportRecords(selectedKept,excludedRecords);
- if(discarded.length)log(`${label} : lignes écartées par contrôle des dates (${discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')})`);
- if(conflictingKept.length)log(`${label} : ${conflictingKept.length} relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.`);
+  partitionEligibleImportRecords(operationalKept,excludedRecords);
+ if(discarded.length)log(label+' : lignes écartées par contrôle des dates ('+discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')+')');
+ if(conflictingKept.length)log(label+' : '+conflictingKept.length+' relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.');
+ const metadataToCommit=options.metadataToCommit??(options.installDate&&options.installDate!==meta.vmiInstallDate?{...meta,vmiInstallDate:options.installDate}:undefined);
  const committed=await commitHistorySync({
   currentRecords:hist,
-  importedRecords:importable,
+  importedRecords:[...importable,...factoryTestRecords],
   maxTimestamp,
   futureToleranceMs:options.futureToleranceMs,
   maxRecords:HIST_MAX,
-  metadata:options.metadataToCommit,
+  metadata:metadataToCommit,
   persistMany:entries=>persistMany(entries,'Sauvegarde de l’historique')
  });
  hist=committed.history;
- if(options.metadataToCommit!==undefined)meta=options.metadataToCommit;
- if(committed.removed)log(`Historique limité à ${HIST_MAX} relevés (les plus anciens supprimés).`);
-  // Conserver le jour choisi : une synchronisation en arrière-plan ne doit pas réinitialiser les graphiques.
+ if(metadataToCommit!==undefined)meta=metadataToCommit;
+ if(committed.removed)log('Historique limité à '+HIST_MAX+' relevés (les plus anciens supprimés).');
+ // Conserver le jour choisi : une synchronisation en arrière-plan ne doit pas réinitialiser les graphiques.
  const lost=discarded.length;
- $('importInfo').textContent=`${label} : ${recs.length} relevés lus${fixed?`, dont ${fixed} dont la date a été corrigée (horloge de la VMI fausse)`:''}${lost?`, ${lost} écartés (date invalide ou postérieure à la synchronisation)`:''}.`;
+ $('importInfo').textContent=label+' : '+recs.length+' relevés lus'+(factoryTestRecords.length?', dont '+factoryTestRecords.length+' essai(s) d’usine conservé(s) hors analyses':'')+(fixed?', dont '+fixed+' dont la date a été corrigée (horloge de la VMI fausse)':'')+(lost?', '+lost+' écartés (date invalide ou postérieure à la synchronisation)':'')+'.';
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:selectedKept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:operationalKept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
@@ -897,6 +911,8 @@ $('fx').onchange=async e=>{
    const headerIndex=findVmiHeaderRowIndex(rows);
    if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
    const columnMapping=getColumnMapping(rows[headerIndex],rows[headerIndex-1]);
+   const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet);
+   const installDate=parsedInstallDate||meta.vmiInstallDate||null;
    const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping,{sourceRowOffset:headerIndex+2});
    const records=parsed.records.map(record=>({
     ...record,
@@ -904,10 +920,12 @@ $('fx').onchange=async e=>{
     sourceFileName:sourceArchive.fileName
    }));
    const conflictPartition=partitionConflictingImportRecords(records,parsed.conflictingTimestamps);
-   const ingestion=await ingest(records,'Import',Date.now(),{excludedRecords:conflictPartition.conflictingRecords});
-   return {...parsed,records,ingestion,conflictingRecordCount:conflictPartition.conflictingRecords.length};
+   const ingestion=await ingest(records,'Import',Date.now(),{installDate,excludedRecords:conflictPartition.conflictingRecords});
+   return {...parsed,records,ingestion,installDate,installDateDetected:Boolean(parsedInstallDate),conflictingRecordCount:conflictPartition.conflictingRecords.length};
   });
-  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.keptCount} admissible(s) après contrôle des dates, ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
+  const installDateLabel=imported.installDate?new Date(imported.installDate+'T00:00:00').toLocaleDateString('fr-FR'):'non renseignée';
+  const installDateStatus=imported.installDateDetected?'date d’installation détectée dans le fichier':meta.vmiInstallDate?'date d’installation mémorisée réutilisée':'aucune date d’installation disponible';
+  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.factoryTestCount} essai(s) d’usine conservé(s) hors analyses (${installDateStatus} : ${installDateLabel}), ${imported.ingestion.keptCount} relevé(s) opérationnel(s) admissible(s), ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
   $('importInfo').textContent=details;
   log(details);
   void updateBackupSourceEstimate();
@@ -1072,12 +1090,12 @@ async function restoreBackup(obj){
  await stateTelemetryWrite;
  await liveSampleWrite;
  const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentLiveSamples:liveSamples,currentMeta:meta,minValid:MIN_VALID});
- const nextHist=pruneHistory(result.hist,HIST_MAX).records;
+ const nextHist=pruneHistory(markFactoryTestRecords(result.hist,result.meta.vmiInstallDate),HIST_MAX).records;
  const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
  const nextLiveSamples=Array.isArray(result.liveSamples)?result.liveSamples:liveSamples;
  const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
  if((obj.version??1)===3)entries.push(['liveSamples',nextLiveSamples]);
- if(result.meta.lastSync!==meta.lastSync)entries.push(['meta',result.meta]);
+ if(JSON.stringify(result.meta)!==JSON.stringify(meta))entries.push(['meta',result.meta]);
  const hasSourceArchives=(obj.version??1)===2||(obj.version??1)===3&&Array.isArray(obj.sourceArchives);
  const sourceRestore=hasSourceArchives
   ? await prepareSourceArchiveRestoreEntries(obj.sourceArchives,dbStore)

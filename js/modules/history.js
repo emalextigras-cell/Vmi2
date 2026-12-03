@@ -47,6 +47,57 @@ export function deduplicateByRelevantValues(rows, fingerprint) {
 
 
 
+function normalizeInstallDateKey(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  let year, month, day;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  if (iso) [, year, month, day] = iso.map(Number);
+  else if (french) [, day, month, year] = french.map(Number);
+  else return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function rawCalendarDateKey(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/.exec(value.trim());
+  if (!match) return null;
+  const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Détermine si la date de référence d'un relevé précède la date d'installation.
+ * Les relevés corrigés utilisent leur horodatage reconstruit ; les autres utilisent
+ * la date brute VMI+ afin de ne pas confondre une horloge VMI fausse avec une date réelle.
+ */
+export function isFactoryTestRecord(record, installDate) {
+  if (record?.factoryTest === true) return true;
+  const installDay = normalizeInstallDateKey(installDate);
+  if (!installDay) return false;
+  let referenceDay;
+  if (record?.fixed === true && Number.isFinite(record.t) && Number.isFinite(new Date(record.t).getTime())) {
+    const date = new Date(record.t);
+    const year = date.getFullYear(), month = date.getMonth() + 1, day = date.getDate();
+    referenceDay = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  } else {
+    referenceDay = rawCalendarDateKey(record?.rk);
+  }
+  return Boolean(referenceDay && referenceDay < installDay);
+}
+
+/** Marque les essais d'usine sans modifier les objets d'origine ni leur horodatage. */
+export function markFactoryTestRecords(records, installDate) {
+  if (!Array.isArray(records)) return [];
+  return records.map(record => isFactoryTestRecord(record, installDate) && record?.factoryTest !== true
+    ? { ...record, factoryTest: true }
+    : record);
+}
+
 /**
  * La date brute rk fait foi pour les nouveaux relevés : les anciens relevés
  * déjà validés par une correction d'horloge restent conservés.
@@ -57,6 +108,7 @@ export function deduplicateByRelevantValues(rows, fingerprint) {
  * @returns {boolean} true si le relevé peut être conservé.
  */
 export function isRawDateEligible(record, minValid = MIN_VALID) {
+  if (record?.factoryTest === true) return false;
   if (!record || !Number.isFinite(record.t) || !Number.isFinite(new Date(record.t).getTime())) return false;
   if (record.fixed === true) return record.t >= minValid;
   if (typeof record.rk === 'string' && record.rk.trim()) {
