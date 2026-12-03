@@ -21,7 +21,7 @@ import { createReconnectHandler } from './bluetooth-runtime.js';
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
  *  getLastStateAt: Function, isDownloadActive: Function, isCommandPending: Function,
- *  onAutoHistory: Function, now?: Function,
+ *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, now?: Function,
  *  setTimeoutFn?: Function, clearTimeoutFn?: Function,
  *  setIntervalFn?: Function, clearIntervalFn?: Function
  * }} deps
