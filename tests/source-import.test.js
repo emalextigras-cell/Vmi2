@@ -103,7 +103,8 @@ test('le gestionnaire d’import réel archive avant le parseur et l’ingestion
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
   assert.ok(handler.includes('partitionConflictingImportRecords(records,parsed.conflictingTimestamps)'));
-  assert.ok(handler.includes("await ingest(records,'Import',Date.now(),{excludedRecords:conflictPartition.conflictingRecords})"));
+  assert.ok(handler.includes('const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet)'));
+  assert.ok(handler.includes("await ingest(records,'Import',Date.now(),{installDate,excludedRecords:conflictPartition.conflictingRecords})"));
   assert.ok(handler.includes('getColumnMapping(rows[headerIndex],rows[headerIndex-1])'));
   assert.ok(handler.includes('sourceArchiveId:sourceArchive.id'));
   assert.ok(handler.includes('sourceFileName:sourceArchive.fileName'));
@@ -138,5 +139,7 @@ test('l’ingestion retire les conflits admissibles avant commitHistorySync', as
   const ingest = app.slice(start, end);
   assert.match(ingest, /let selectedKept=kept/);
   assert.match(ingest, /partitionEligibleImportRecords\(selectedKept,excludedRecords\)/);
-  assert.match(ingest, /importedRecords:importable/);
+  assert.match(ingest, /const factoryTestRecords=taggedRecords\.filter/);
+  assert.match(ingest, /importedRecords:\[\.\.\.importable,\.\.\.factoryTestRecords\]/);
+  assert.match(ingest, /markFactoryTestRecords\(hist,meta\.vmiInstallDate\)/);
 });
