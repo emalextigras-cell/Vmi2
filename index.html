@@ -356,9 +356,11 @@
  <h3>Températures (°C)</h3><div id="chartTemp" class="chart"></div>
  <h3>Régime ventilateur (tr/min)</h3><div id="chartRPM" class="chart"></div>
  <h3>Débit VMI+ (m³/h)</h3><div id="chartDebit" class="chart"></div>
- <h3>Renouvellement transmis par Bluetooth (vol/h)</h3>
- <div id="telemetrySummary" class="grid cols4 telemetry-summary" aria-live="polite"></div>
- <div id="telemetryRenewalChart" class="chart telemetry-chart"></div>
+ <details class="telemetry-renewal">
+  <summary>Renouvellement transmis par Bluetooth (vol/h)</summary>
+  <div id="telemetrySummary" class="grid cols4 telemetry-summary" aria-live="polite"></div>
+  <div id="telemetryRenewalChart" class="chart telemetry-chart"></div>
+ </details>
  <h3>Débit théorique calculé depuis la trame (m³/h)</h3>
  <div id="telemetryAirflowChart" class="chart telemetry-chart"></div>
  <h3>Modes manuels et vitesses rapportées par l’historique VMI+</h3>
