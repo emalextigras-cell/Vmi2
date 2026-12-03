@@ -165,7 +165,7 @@ const BTSNOOP_EPOCH_OFFSET_MICROS = 0x00dcddb30f2f8000n;
  * @param {Uint8Array|ArrayBuffer} input Fichier btsnoop complet en mémoire.
  * @returns {{
  *  frames:Array<{bytes:Uint8Array,recordIndex:number,timestampMicros:number,attributeHandle:number}>,
- *  recordCount:number,aclPackets:number,attNotifications:number,ignoredPackets:number,
+ *  recordCount:number,aclPackets:number,aclContinuations:number,attNotifications:number,ignoredPackets:number,
  *  malformedAcl:number,l2capLengthMismatch:number,captureTruncated:boolean
  * }}
  */
@@ -191,6 +191,7 @@ export function extractBtsnoopAttNotifications(input) {
     frames,
     recordCount: 0,
     aclPackets: 0,
+    aclContinuations: 0,
     attNotifications: 0,
     ignoredPackets: 0,
     malformedAcl: 0,
@@ -233,6 +234,13 @@ export function extractBtsnoopAttNotifications(input) {
     result.aclPackets++;
     if (packet.length < 12) {
       result.malformedAcl++;
+      continue;
+    }
+
+    const handleFlags = packet[1] | (packet[2] << 8);
+    const packetBoundary = (handleFlags >> 12) & 0x03;
+    if (packetBoundary === 1) {
+      result.aclContinuations++;
       continue;
     }
 
