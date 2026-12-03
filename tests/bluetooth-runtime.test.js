@@ -18,6 +18,7 @@ function makeNotificationHandler(overrides = {}) {
   let frameCount = 0;
   let updates = 0;
   const logs = [];
+  const diagnostics = [];
   const deps = {
     decodeVmiNotification: () => null,
     getDownload: () => download,
@@ -31,6 +32,7 @@ function makeNotificationHandler(overrides = {}) {
     finishDownload: () => { download.on = false; },
     updateLiveMetrics: () => { updates++; },
     log: message => logs.push(message),
+    onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
     hex: () => '01 02',
     $: id => {
       if (!elements.has(id)) elements.set(id, { textContent: '' });
@@ -41,7 +43,7 @@ function makeNotificationHandler(overrides = {}) {
   };
   return {
     handler: createBluetoothNotificationHandler(deps),
-    cur, lastSeen, download, elements, logs,
+    cur, lastSeen, download, elements, logs, diagnostics,
     get updates() { return updates; }
   };
 }
@@ -332,6 +334,56 @@ test('ne conserve pas une ligne réellement incomplète lors de la remise à zé
   assert.deepEqual(parsed, [], 'une ligne qui n’a reçu que quatre fragments doit rester rejetée');
   assert.equal(h.download.buf, '');
   assert.equal(h.download.integrityGap, true);
+});
+
+test('compte une notification sans en-tête sans conserver ses octets', () => {
+  const h = makeNotificationHandler();
+  h.handler({ target: { value: new DataView(new Uint8Array([0x41, 0x42, 0x43]).buffer) } });
+  assert.deepEqual(h.diagnostics, [{
+    category: 'notification_missing_header', metadata: { length: 3 }
+  }]);
+});
+
+test('compte les trames inconnues et les erreurs de longueur, troncature et XOR', () => {
+  const cases = [
+    [{ kind: 'unknown', type: 0x10, length: 12 }, 'notification_unknown_type'],
+    [{ kind: 'invalid', type: 0x01, length: 10, reason: 'length' }, 'frame_invalid_length'],
+    [{ kind: 'invalid', type: 0x01, length: 10, reason: 'truncated' }, 'frame_invalid_truncated'],
+    [{ kind: 'invalid', type: 0x01, length: 10, reason: 'checksum' }, 'frame_invalid_checksum']
+  ];
+  for (const [decoded, category] of cases) {
+    const h = makeNotificationHandler({ decodeVmiNotification: () => decoded });
+    h.handler({ target: { value: new DataView(new Uint8Array([0xA5, 0xB6, 0x01]).buffer) } });
+    assert.equal(h.diagnostics[0]?.category, category);
+    assert.deepEqual(Object.keys(h.diagnostics[0]?.metadata || {}).sort(), ['length', 'type']);
+  }
+});
+
+test('compte un fragment historique invalide sans journaliser le payload', () => {
+  const h = makeNotificationHandler({
+    decodeVmiNotification: () => ({ kind: 'history', valid: false, length: 116, reason: 'checksum' })
+  });
+  h.download.on = true;
+  h.handler({ target: { value: new DataView(new Uint8Array([0xA5, 0xB6]).buffer) } });
+  assert.deepEqual(h.diagnostics[0], {
+    category: 'history_invalid_fragment',
+    metadata: { length: 116, reason: 'checksum' }
+  });
+});
+
+test('compte une lacune historique avec les seuls index déjà décodés', () => {
+  const h = makeNotificationHandler({
+    decodeVmiNotification: () => ({
+      kind: 'history', valid: true, payload: new TextEncoder().encode('fragment'),
+      sequence: 42, chunkIndex: 20
+    }),
+    acceptHistoryFragment: () => ({ accepted: false, gap: true, resetBuffer: false })
+  });
+  h.download.on = true;
+  h.handler({ target: { value: new DataView(new Uint8Array([0xA5, 0xB6]).buffer) } });
+  assert.deepEqual(h.diagnostics[0], {
+    category: 'history_gap', metadata: { sequence: 42, chunkIndex: 20 }
+  });
 });
 
 test('reconnexion ignorée après une déconnexion manuelle', async () => {
