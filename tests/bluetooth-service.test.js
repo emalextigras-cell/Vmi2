@@ -7,6 +7,7 @@ function makeService({ server, disconnectError = null } = {}) {
   const statuses = [];
   const errors = [];
   const logs = [];
+  const diagnostics = [];
   let cleanupCalls = 0;
   let disconnectCalls = 0;
   let disconnectedWhileListenerAttached = false;
@@ -48,13 +49,14 @@ function makeService({ server, disconnectError = null } = {}) {
     isDownloadActive: () => false,
     isCommandPending: () => false,
     onAutoHistory: () => {},
+    onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
     setTimeoutFn: () => 1,
     clearTimeoutFn: () => {},
     setIntervalFn: () => 2,
     clearIntervalFn: () => {}
   });
   return {
-    service, device, listeners, statuses, errors, logs,
+    service, device, listeners, statuses, errors, logs, diagnostics,
     get cleanupCalls() { return cleanupCalls; },
     get disconnectCalls() { return disconnectCalls; },
     get disconnectedWhileListenerAttached() { return disconnectedWhileListenerAttached; }
@@ -74,6 +76,9 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
   assert.equal(h.disconnectedWhileListenerAttached, false);
   assert.equal(h.cleanupCalls, 1);
+  assert.deepEqual(h.diagnostics[0], {
+    category: 'gatt_connect_error', metadata: { errorName: 'Error' }
+  });
   assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.statuses.includes('Connexion impossible.'));
 });
@@ -91,5 +96,6 @@ test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', asy
   assert.equal(h.disconnectCalls, 1);
   assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.logs.some(message => message.includes(closeFailure.message)));
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
 });
