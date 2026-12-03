@@ -13,9 +13,9 @@ import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
 import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
-import { createHistoryStreamState, isHistorySyncBaseline, markHistoryRows } from './modules/bluetooth-history-stream.js';
+import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
-import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow } from './modules/sync.js';
+import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext } from './modules/sync.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
@@ -643,7 +643,7 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
    pour interrompre le flux de la VMI (elle ne sait pas s'arrêter seule). */
-const sigOf=r=>r.rk+'|'+r.d;
+
 function parseDownloadLine(line){
  if(!download.on||download.reachedCut)return;
  if(!download.dataStarted){
@@ -656,7 +656,7 @@ function parseDownloadLine(line){
  const signature=p.rk+'|'+num(f[11]);
  const decision=classifyHistoryDownloadRow(signature,{
   baselineSignatures:download.sigs,knownSignatures:download.knownSigs,
-  seenSignatures:download.seenSigs,bootstrap:download.bootstrap
+  partialSignatures:download.partialSigs,seenSignatures:download.seenSigs,bootstrap:download.bootstrap
  });
  if(decision==='cut'){download.reachedCut=true;return}
  if(decision==='skip')return;
@@ -748,10 +748,8 @@ async function startDownload(auto=false){
  };
  showError('');dlFrames=0;
  const eligibleHistory=filterRawDateHistory(hist,MIN_VALID);
- const baselineRecords=eligibleHistory.filter(r=>isHistorySyncBaseline(r)&&r.rk&&Number.isFinite(r.d));
- const baselineSigs=new Set(baselineRecords.map(sigOf));
- const knownSigs=new Set(eligibleHistory.filter(r=>r.rk&&Number.isFinite(r.d)).map(sigOf));
- download={on:true,rows:[],buf:'',sigs:baselineSigs,knownSigs,seenSigs:new Set(),bootstrap:baselineSigs.size===0,got:false,lastPacket:Date.now(),timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
+ const syncContext=createHistoryDownloadContext(eligibleHistory);
+ download={on:true,rows:[],buf:'',...syncContext,got:false,lastPacket:Date.now(),timeout:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
  $('dlh').disabled=true;setCommandsDisabled(true);
  $('dlp').textContent=auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
  setStatus('Synchronisation de l’historique VMI en cours…',true);
