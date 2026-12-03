@@ -126,6 +126,17 @@
  <h3>Synchronisation de l’historique</h3>
  <p class="note">La synchronisation historique démarre automatiquement après la connexion. Avant chaque transfert, l’application met aussi l’heure de la VMI à jour (comportement existant). Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement. Les actions ci-dessous permettent une synchronisation manuelle ou une mise à l’heure à la demande.</p>
  <div class="row"><button class="outline" id="clk">Synchroniser l'heure VMI</button><button class="outline" id="dlh">Récupérer l'historique VMI</button><span id="dlp" class="note"></span></div>
+ <details class="card compact" id="historyBackfillPanel">
+  <summary>Rattrapage historique manuel — tentative bornée</summary>
+  <p class="note">La VMI transmet son flux historique ; la fenêtre est appliquée après correction des dates et ne réduit pas le transfert Bluetooth. Le plafond compte les nouvelles lignes examinées, y compris celles hors fenêtre. Choisis explicitement ce plafond et une durée maximale. Les nouvelles lignes retenues restent partielles ; les relevés complets déjà présents ne sont pas dégradés. Cette tentative ne certifie jamais que toute la fenêtre a été couverte. Le transfert s’arrête par limite ou inactivité et la connexion est ensuite fermée.</p>
+  <div class="grid cols3">
+   <label for="backfillFrom">Début de la fenêtre corrigée<input id="backfillFrom" type="date" required></label>
+   <label for="backfillTo">Fin de la fenêtre corrigée<input id="backfillTo" type="date" required></label>
+   <label for="backfillMaxRows">Maximum de lignes candidates à examiner<input id="backfillMaxRows" type="number" min="1" step="1" required></label>
+   <label for="backfillMaxMinutes">Durée maximale (minutes)<input id="backfillMaxMinutes" type="number" min="1" max="1440" step="1" required></label>
+  </div>
+  <button type="button" class="outline" id="backfillHistory">Démarrer le rattrapage manuel</button>
+ </details>
 
 <details class="card compact"><summary>Mesures en direct</summary>
  <div class="grid cols3">
