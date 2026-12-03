@@ -335,19 +335,21 @@
 
  <div id="fresh" class="advice"></div>
 
- <div class="history-chronology-controls">
-  <label for="historySourceFilter">Source à afficher</label>
-  <select id="historySourceFilter">
-   <option value="all">Toutes les sources</option>
-   <option value="imports">Imports VMI+</option>
-   <option value="history">Historique sans provenance + synchronisation Bluetooth</option>
-   <option value="live">Captures de capteurs Bluetooth</option>
-   <option value="telemetry">Transitions d’état Bluetooth</option>
-  </select>
-  <p class="note">Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures live et les transitions d’état restent séparées. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Analyses.</p>
- </div>
- <h3>Chronologie</h3>
- <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
+ <details id="historyChronologyPanel" class="history-chronology-panel">
+  <summary>Chronologie</summary>
+  <div class="history-chronology-controls">
+   <label for="historySourceFilter">Source à afficher</label>
+   <select id="historySourceFilter">
+    <option value="all">Toutes les sources</option>
+    <option value="imports">Imports VMI+</option>
+    <option value="history">Historique sans provenance + synchronisation Bluetooth</option>
+    <option value="live">Captures de capteurs Bluetooth</option>
+    <option value="telemetry">Transitions d’état Bluetooth</option>
+   </select>
+   <p class="note">Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures live et les transitions d’état restent séparées. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Analyses.</p>
+  </div>
+  <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
+ </details>
  <details id="historyCharts" class="history-charts" open>
   <summary>Explorer les graphiques et la télémétrie</summary>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
