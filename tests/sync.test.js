@@ -65,14 +65,18 @@ test('une borne complète coupe toujours après la recollecte des partielles con
   assert.equal(classifyHistoryDownloadRow(baseline, options), 'cut');
 });
 
-test('une synchronisation suivante confirme une ligne partielle sans doublon ni perte de champs', () => {
+test('une synchronisation suivante confirme une ligne partielle avant la borne complète', () => {
   const timestamp = Date.UTC(2026, 0, 1, 12);
+  const baselineTimestamp = Date.UTC(2025, 11, 31, 23);
   const signature = '01/01/2026 12:00:00|10';
-  let history = [];
+  const baselineSignature = '31/12/2025 23:00:00|9';
+  let history = [{
+    t: baselineTimestamp, rk: '31/12/2025 23:00:00', d: 9, sh: 44, syncPartial: false
+  }];
 
-  // Premier transfert interrompu : la ligne reçue est conservée mais marquée partielle.
+  // Premier transfert interrompu avant d'atteindre la borne locale complète.
   const firstContext = createHistoryDownloadContext(history);
-  assert.equal(firstContext.bootstrap, true);
+  assert.equal(firstContext.bootstrap, false);
   assert.equal(classifyHistoryDownloadRow(signature, {
     baselineSignatures: firstContext.sigs,
     knownSignatures: firstContext.knownSigs,
@@ -84,12 +88,12 @@ test('une synchronisation suivante confirme une ligne partielle sans doublon ni 
     t: timestamp, rk: '01/01/2026 12:00:00', d: 10, sh: 47, st: 18.4
   }], false), timestamp + 1000);
 
-  assert.equal(history.length, 1);
-  assert.equal(history[0].syncPartial, true);
+  assert.equal(history.length, 2);
+  assert.equal(history.find(row => row.t === timestamp).syncPartial, true);
 
-  // Deuxième transfert complet : la même signature doit être recollectée puis confirmée.
+  // Deuxième transfert : la ligne partielle est recollectée, puis la borne complète coupe le flux.
   const secondContext = createHistoryDownloadContext(history);
-  assert.equal(secondContext.bootstrap, true);
+  assert.equal(secondContext.bootstrap, false);
   assert.equal(secondContext.partialSigs.has(signature), true);
   assert.equal(secondContext.sigs.has(signature), false);
   assert.equal(classifyHistoryDownloadRow(signature, {
@@ -106,15 +110,24 @@ test('une synchronisation suivante confirme une ligne partielle sans doublon ni 
     seenSignatures: secondContext.seenSigs,
     bootstrap: secondContext.bootstrap
   }), 'skip');
+  assert.equal(classifyHistoryDownloadRow(baselineSignature, {
+    baselineSignatures: secondContext.sigs,
+    knownSignatures: secondContext.knownSigs,
+    partialSignatures: secondContext.partialSigs,
+    seenSignatures: secondContext.seenSigs,
+    bootstrap: secondContext.bootstrap
+  }), 'cut');
 
   history = mergeImportedHistory(history, markHistoryRows([{
     t: timestamp, rk: '01/01/2026 12:00:00', d: 10, sh: 49, te: 15.2
   }], true), timestamp + 2000);
 
-  assert.equal(history.length, 1);
-  assert.equal(history[0].syncPartial, false);
-  assert.equal(history[0].sh, 49);
-  assert.equal(history[0].st, 18.4);
-  assert.equal(history[0].te, 15.2);
+  const confirmed = history.find(row => row.t === timestamp);
+  assert.equal(history.length, 2);
+  assert.equal(confirmed.syncPartial, false);
+  assert.equal(confirmed.sh, 49);
+  assert.equal(confirmed.st, 18.4);
+  assert.equal(confirmed.te, 15.2);
+  assert.equal(history.find(row => row.t === baselineTimestamp).sh, 44);
 });
 
