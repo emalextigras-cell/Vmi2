@@ -4,7 +4,7 @@ import {
   createBluetoothNotificationHandler,
   createReconnectHandler
 } from '../js/modules/bluetooth-runtime.js';
-import { createHistoryStreamState, acceptHistoryFragment } from '../js/modules/bluetooth-history-stream.js';
+import { createHistoryStreamState, acceptHistoryFragment, markHistoryStreamInvalid } from '../js/modules/bluetooth-history-stream.js';
 import { createLiveMeasurementFilters } from '../js/modules/measurement-filter.js';
 
 function makeNotificationHandler(overrides = {}) {
@@ -229,6 +229,9 @@ test('préserve une ligne complète avant une trame historique invalide', () => 
     });
     h.download.on = true;
     h.download.historyStream = createHistoryStreamState();
+    acceptHistoryFragment(h.download.historyStream, {
+      sequence: sequence - 1, chunkIndex: 0, payload: 'metadata'
+    });
 
     const chunks = [
       row.slice(0, 85), row.slice(85, 170), row.slice(170, 255),
@@ -266,6 +269,9 @@ test('préserve la ligne précédente complète si le fragment 0 suivant manque'
   });
   h.download.on = true;
   h.download.historyStream = createHistoryStreamState();
+  acceptHistoryFragment(h.download.historyStream, {
+    sequence: 147, chunkIndex: 0, payload: 'metadata'
+  });
 
   const chunks = [
     row.slice(0, 85), row.slice(85, 170), row.slice(170, 255),
@@ -303,6 +309,9 @@ test('ne conserve pas une ligne réellement incomplète lors de la remise à zé
   });
   h.download.on = true;
   h.download.historyStream = createHistoryStreamState();
+  acceptHistoryFragment(h.download.historyStream, {
+    sequence: 251, chunkIndex: 0, payload: 'metadata'
+  });
 
   const chunks = [row.slice(0, 85), row.slice(85, 170), row.slice(170, 255), row.slice(255, 340)];
   for (let index = 0; index < chunks.length; index++) {
