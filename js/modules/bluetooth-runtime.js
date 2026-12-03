@@ -33,6 +33,17 @@ export function createBluetoothNotificationHandler(deps) {
     resetMeasurementFilter = () => {}
   } = deps;
 
+  // Une ligne peut être complète au niveau du flux (cinq fragments reçus)
+  // sans encore avoir son séparateur de fin : celui-ci arrive au fragment 0
+  // de la séquence suivante. La préserver avant toute remise à zéro du buffer.
+  const flushCompletedHistoryBuffer = (download, complete) => {
+    if (!complete || !download.buf) return false;
+    const line = download.buf;
+    download.buf = '';
+    parseDownloadLine(line);
+    return true;
+  };
+
   return function handleNotification(ev) {
     const value = ev.target.value;
     const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
@@ -66,7 +77,11 @@ export function createBluetoothNotificationHandler(deps) {
     if (decoded.kind === 'history') {
       if (!download.on) return;
       if (!decoded.valid) {
-        markHistoryStreamInvalid(download.historyStream);
+        const stream = download.historyStream;
+        const previousLineComplete = stream.expectedFragments !== null &&
+          stream.expectedChunk === stream.expectedFragments * 10;
+        flushCompletedHistoryBuffer(download, previousLineComplete);
+        markHistoryStreamInvalid(stream);
         download.integrityGap = true;
         download.buf = '';
         const detail = decoded.reason === 'checksum'
@@ -94,7 +109,10 @@ export function createBluetoothNotificationHandler(deps) {
       if (integrity.duplicate) return;
       if (integrity.gap) {
         download.integrityGap = true;
-        if (integrity.resetBuffer) download.buf = '';
+        if (integrity.resetBuffer) {
+          flushCompletedHistoryBuffer(download, previousLineComplete);
+          download.buf = '';
+        }
         log('Lacune ou désordre dans le flux historique : fragment incomplet écarté.');
       }
       if (!integrity.accepted) return;
