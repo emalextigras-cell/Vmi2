@@ -21,65 +21,79 @@
 </header>
 
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
-<section class="card dashboard-intro" id="accueil" aria-labelledby="dashboardTitle">
+<section class="card dashboard-intro dashboard-home" id="accueil" aria-labelledby="dashboardTitle">
  <div class="dashboard-heading">
-  <div><h2 id="dashboardTitle">Centre de pilotage</h2><p class="sub">L’historique alimente les analyses ; les mesures Bluetooth en direct restent clairement identifiées.</p></div>
+  <div><h2 id="dashboardTitle">Vue d’ensemble</h2><p class="sub">Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher.</p></div>
  </div>
  <p id="dashboardConclusion" class="dashboard-conclusion">Préparation de la synthèse décisionnelle…</p>
- <nav class="dashboard-quick-links" aria-label="Accès rapide depuis l’accueil"><a href="#historique">Graphiques et historique</a><a href="#analyses">Analyses détaillées</a></nav>
- <div class="dashboard-status">
-  <div><b>État du diagnostic</b><p id="dashboardAnalysisStatus" class="advice">Préparation du diagnostic…</p></div>
-  <div><b>Historique local</b><p id="dashboardDataStatus">Chargement de l’historique…</p><p id="dashboardHistoryFreshness" class="note">Synchronisation non renseignée.</p></div>
-  <div><b>Qualité et couverture</b><p id="dashboardCoverage">Calcul de la couverture…</p><p id="dashboardConfidence" class="note">Robustesse des données en cours de calcul.</p></div>
- </div>
- <h3 class="dashboard-section-title">Trois indicateurs à suivre</h3>
- <div class="grid cols3 dashboard-indicators">
-  <article class="metric"><span>Humidité intérieure · dernière journée exploitable</span><b id="dashboardIndoorRH">–</b><small id="dashboardIndoorHA">Humidité absolue non disponible.</small></article>
-  <article class="metric"><span>Évolution intérieure récente</span><b id="dashboardTrend">–</b><small id="dashboardTrendContext">Deux journées suffisamment documentées ne sont pas disponibles.</small></article>
-  <article class="metric"><span>Humidité de l’air entrant par rapport à l’intérieur</span><b id="dashboardDeltaHA">–</b><small id="dashboardDeltaContext">Données insuffisantes pour comparer les deux flux.</small></article>
- </div>
+ <nav class="dashboard-quick-links" aria-label="Accès rapide depuis l’accueil">
+  <a href="#historyCharts">Voir les graphiques</a>
+  <a href="#reglages">Connexion Bluetooth</a>
+  <a href="#analyses">Analyses détaillées</a>
+ </nav>
 
- <h3 class="dashboard-section-title">Dernières mesures historiques</h3>
- <p id="dashboardHistoricalMeasurementStatus" class="note">En attente du dernier relevé historique.</p>
- <details class="assistant-details dashboard-details dashboard-measurement-details">
-  <summary>Afficher les 7 dernières valeurs enregistrées</summary>
-  <div class="grid cols3 dashboard-measurements">
-  <article class="metric"><span>Salon · température</span><b id="dashboardHistoricalIndoorTemp">–</b></article>
-  <article class="metric"><span>Salon · humidité relative</span><b id="dashboardHistoricalIndoorRH">–</b></article>
-  <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardHistoricalIndoorHA">–</b></article>
-  <article class="metric"><span>Air entrant · température</span><b id="dashboardHistoricalIncomingTemp">–</b></article>
-  <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardHistoricalIncomingRH">–</b></article>
-  <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardHistoricalIncomingHA">–</b></article>
-  <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardHistoricalDeltaHA">–</b></article>
+ <section class="dashboard-measurement-panel dashboard-live-panel" aria-labelledby="dashboardLiveTitle">
+  <div class="dashboard-panel-heading">
+   <h3 id="dashboardLiveTitle">Mesures Bluetooth en direct</h3>
+   <span class="pill" id="dashboardConnectionStatus">État Bluetooth inconnu.</span>
   </div>
- </details>
- <h3 class="dashboard-section-title">Dernières mesures Bluetooth reçues</h3>
- <p id="dashboardLiveMeasurementStatus" class="note">Aucune réception Bluetooth enregistrée pour cette session.</p>
- <details class="assistant-details dashboard-details dashboard-measurement-details">
-  <summary>Afficher les 7 dernières valeurs Bluetooth</summary>
-  <div class="grid cols3 dashboard-measurements">
-  <article class="metric"><span>Salon · température</span><b id="dashboardLiveIndoorTemp">–</b></article>
-  <article class="metric"><span>Salon · humidité relative</span><b id="dashboardLiveIndoorRH">–</b></article>
-  <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardLiveIndoorHA">–</b></article>
-  <article class="metric"><span>Air entrant · température</span><b id="dashboardLiveIncomingTemp">–</b></article>
-  <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardLiveIncomingRH">–</b></article>
-  <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardLiveIncomingHA">–</b></article>
-  <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardLiveDeltaHA">–</b></article>
+  <p id="dashboardLiveMeasurementStatus" class="note dashboard-measurement-status">Aucune mesure Bluetooth reçue depuis cette connexion.</p>
+  <div class="grid dashboard-measurements">
+   <article class="metric"><span>Salon · température</span><b id="dashboardLiveIndoorTemp">–</b></article>
+   <article class="metric"><span>Salon · humidité relative</span><b id="dashboardLiveIndoorRH">–</b></article>
+   <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardLiveIndoorHA">–</b></article>
+   <article class="metric"><span>Air entrant · température</span><b id="dashboardLiveIncomingTemp">–</b></article>
+   <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardLiveIncomingRH">–</b></article>
+   <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardLiveIncomingHA">–</b></article>
+   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardLiveDeltaHA">–</b></article>
   </div>
- </details>
+  <p id="dashboardLiveFreshness" class="note dashboard-measurement-freshness">Aucune réception Bluetooth enregistrée.</p>
+ </section>
 
- <h3 class="dashboard-section-title">État VMI observé</h3>
- <div class="dashboard-status">
-  <div><b>Connexion et fraîcheur</b><p id="dashboardConnectionStatus">État Bluetooth inconnu.</p><p id="dashboardLiveFreshness" class="note">Aucune réception Bluetooth enregistrée.</p></div>
-  <div><b>Vitesse affichée</b><p id="dashboardOperatingSpeed">Non disponible</p></div>
-  <div><b>Fonctions observées</b><p id="dashboardOperatingBoost">Boost : non disponible</p><p id="dashboardOperatingVacation">Vacances : non disponible</p></div>
- </div>
- <div class="dashboard-recommendations"><h3 class="dashboard-section-title">Conseils issus des analyses</h3><div id="dashboardRecommendations" class="diagnosis-list"><p>Les conseils apparaîtront lorsque l’historique sera exploitable.</p></div></div>
- <details class="assistant-details dashboard-details">
-  <summary>Voir les constats, la période et les limites</summary>
-  <p id="dashboardAnalysisPeriod">Période analysée : en attente.</p>
-  <div id="dashboardFindings" class="diagnosis-list"></div>
-  <h4>Limites de l’interprétation</h4><ul id="dashboardLimits"></ul>
+ <section class="dashboard-measurement-panel dashboard-history-panel" aria-labelledby="dashboardHistoricalTitle">
+  <div class="dashboard-panel-heading"><h3 id="dashboardHistoricalTitle">Dernier relevé enregistré</h3></div>
+  <p id="dashboardHistoricalMeasurementStatus" class="note dashboard-measurement-status">En attente du dernier relevé historique.</p>
+  <div class="grid dashboard-measurements">
+   <article class="metric"><span>Salon · température</span><b id="dashboardHistoricalIndoorTemp">–</b></article>
+   <article class="metric"><span>Salon · humidité relative</span><b id="dashboardHistoricalIndoorRH">–</b></article>
+   <article class="metric"><span>Salon · humidité absolue calculée</span><b id="dashboardHistoricalIndoorHA">–</b></article>
+   <article class="metric"><span>Air entrant · température</span><b id="dashboardHistoricalIncomingTemp">–</b></article>
+   <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardHistoricalIncomingRH">–</b></article>
+   <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardHistoricalIncomingHA">–</b></article>
+   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardHistoricalDeltaHA">–</b></article>
+  </div>
+ </section>
+
+ <section class="dashboard-vmi-state" aria-labelledby="dashboardVmiTitle">
+  <h3 class="dashboard-section-title" id="dashboardVmiTitle">État VMI observé</h3>
+  <div class="dashboard-status dashboard-status-compact">
+   <div><b>Vitesse affichée</b><p id="dashboardOperatingSpeed">Non disponible</p></div>
+   <div><b>Boost</b><p id="dashboardOperatingBoost">Boost : non disponible</p></div>
+   <div><b>Mode vacances</b><p id="dashboardOperatingVacation">Vacances : non disponible</p></div>
+  </div>
+ </section>
+
+ <details class="assistant-details dashboard-details dashboard-secondary-details">
+  <summary>Synthèse, qualité des données et conseils</summary>
+  <div class="dashboard-status">
+   <div><b>État du diagnostic</b><p id="dashboardAnalysisStatus" class="advice">Préparation du diagnostic…</p></div>
+   <div><b>Historique local</b><p id="dashboardDataStatus">Chargement de l’historique…</p><p id="dashboardHistoryFreshness" class="note">Synchronisation non renseignée.</p></div>
+   <div><b>Qualité et couverture</b><p id="dashboardCoverage">Calcul de la couverture…</p><p id="dashboardConfidence" class="note">Robustesse des données en cours de calcul.</p></div>
+  </div>
+  <h3 class="dashboard-section-title">Trois indicateurs à suivre</h3>
+  <div class="grid cols3 dashboard-indicators">
+   <article class="metric"><span>Humidité intérieure · dernière journée exploitable</span><b id="dashboardIndoorRH">–</b><small id="dashboardIndoorHA">Humidité absolue non disponible.</small></article>
+   <article class="metric"><span>Évolution intérieure récente</span><b id="dashboardTrend">–</b><small id="dashboardTrendContext">Deux journées suffisamment documentées ne sont pas disponibles.</small></article>
+   <article class="metric"><span>Humidité de l’air entrant par rapport à l’intérieur</span><b id="dashboardDeltaHA">–</b><small id="dashboardDeltaContext">Données insuffisantes pour comparer les deux flux.</small></article>
+  </div>
+  <h3 class="dashboard-section-title">Conseils issus des analyses</h3>
+  <div id="dashboardRecommendations" class="diagnosis-list"><p>Les conseils apparaîtront lorsque l’historique sera exploitable.</p></div>
+  <details class="assistant-details dashboard-details">
+   <summary>Voir les constats, la période et les limites</summary>
+   <p id="dashboardAnalysisPeriod">Période analysée : en attente.</p>
+   <div id="dashboardFindings" class="diagnosis-list"></div>
+   <h4>Limites de l’interprétation</h4><ul id="dashboardLimits"></ul>
+  </details>
  </details>
 </section>
 <section class="card diagnostic-page" id="diagnostic" aria-labelledby="diagnosticTitle">
