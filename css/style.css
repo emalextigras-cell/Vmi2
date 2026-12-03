@@ -224,7 +224,9 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .analysis-subnav{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;scrollbar-width:thin}
 .analysis-subnav a{flex:0 0 auto;padding:7px 10px;border:1px solid var(--line);border-radius:999px;color:var(--accent);font-size:.82rem;font-weight:650;text-decoration:none;white-space:nowrap}
 .analysis-subsection{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:12px}
-.analysis-subsection>h3{margin:4px 0 10px}
+.analysis-subsection>.analysis-chapter-summary{cursor:pointer;color:var(--accent);font-weight:700;list-style-position:inside}
+.analysis-subsection>.analysis-chapter-summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.analysis-chapter-heading{display:inline-block;margin:4px 0 10px;font-size:1.17rem;font-weight:700}
 .analysis-subsection>h4{margin:14px 0 6px}
 .temporal-profile-chart{overflow:hidden}
 .history-chronology-controls{display:grid;gap:6px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:var(--radius)}

@@ -256,8 +256,8 @@
  <nav class="analysis-subnav" aria-label="Sections d’analyse">
   <a href="#analysis-hygrometry">Hygrométrie</a><a href="#analysis-temporal">Temporalité</a><a href="#analysis-speeds">Vitesses</a><a href="#analysis-energy">Énergie</a><a href="#analysis-quality">Qualité et données</a>
  </nav>
- <section class="analysis-subsection" id="analysis-hygrometry" aria-labelledby="analysisHygrometryTitle">
-  <h3 id="analysisHygrometryTitle">1. Hygrométrie</h3>
+ <details class="analysis-subsection" id="analysis-hygrometry" aria-labelledby="analysisHygrometryTitle">
+  <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisHygrometryTitle">1. Hygrométrie</span></summary>
   <div class="grid cols3">
    <div class="metric"><b id="deltaHA">–</b><span>Écart absolu salon − air entrant · g/m³</span></div>
    <div class="metric"><b id="deltaT">–</b><span>Écart température salon − air entrant · °C</span></div>
@@ -268,9 +268,9 @@
    <div id="hygroPeriods" class="advice">Les durées seront calculées à partir de l’historique disponible.</div>
    <p class="note">Les durées sont estimées par interpolation linéaire entre deux relevés successifs, avec découpage au franchissement des seuils. Les intervalles de plus de 2 h sont exclus. Ce n’est pas une mesure continue.</p>
   </details>
- </section>
- <section class="analysis-subsection" id="analysis-temporal" aria-labelledby="analysisTemporalTitle">
-  <h3 id="analysisTemporalTitle">2. Temporalité</h3>
+ </details>
+ <details class="analysis-subsection" id="analysis-temporal" aria-labelledby="analysisTemporalTitle">
+  <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisTemporalTitle">2. Temporalité</span></summary>
   <h4>Profil horaire sur 24 h · ΔHA</h4>
   <div id="hourlyProfile24h" class="chart temporal-profile-chart">Le profil sur 24 heures apparaîtra avec suffisamment de mesures appariées.</div>
   <h4>Évolution journalière · intérieur et air entrant</h4>
@@ -287,9 +287,9 @@
   <div id="seasonalAdvice" class="advice">Les conseils apparaîtront après import d’un historique contenant les températures intérieure et extérieure.</div>
   <h4>Variations rapides à examiner</h4>
   <div id="rapidChanges" class="advice">Les variations inhabituelles seront signalées ici, sans conclure automatiquement à une panne.</div>
- </section>
- <section class="analysis-subsection" id="analysis-speeds" aria-labelledby="analysisSpeedsTitle">
-  <h3 id="analysisSpeedsTitle">3. Comparaison des vitesses</h3>
+ </details>
+ <details class="analysis-subsection" id="analysis-speeds" aria-labelledby="analysisSpeedsTitle">
+  <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisSpeedsTitle">3. Comparaison des vitesses</span></summary>
   <p class="note">Les modes manuels 1, 2 et 3 sont comparés séparément du boost. Les résultats décrivent les périodes observées ; ils ne désignent pas une vitesse optimale et ne prouvent pas de causalité.</p>
   <div id="recommendation" class="advice">Les conseils apparaîtront avec un historique exploitable.</div>
   <h4>Comparaison observée selon la vitesse</h4><div id="speedAnalysis" class="status">Pas encore assez de données.</div>
@@ -303,9 +303,9 @@
     <select id="minSamples"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="30">30</option></select>
    </div>
   </details>
- </section>
- <section class="analysis-subsection" id="analysis-energy" aria-labelledby="analysisEnergyTitle">
-  <h3 id="analysisEnergyTitle">4. Énergie estimée</h3>
+ </details>
+ <details class="analysis-subsection" id="analysis-energy" aria-labelledby="analysisEnergyTitle">
+  <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisEnergyTitle">4. Énergie estimée</span></summary>
   <p class="note">Estimation du ventilateur PUREVENT à partir du débit exporté en m³/h et des points de puissance de la notice constructeur. Ce n’est pas une mesure électrique directe de la VMI complète.</p>
   <div class="energy-panel" id="energyEstimateCard">
    <div id="fanEnergyEstimate" class="advice">Importe ou télécharge un historique VMI+ pour calculer une première estimation.</div>
@@ -314,7 +314,7 @@
    <h4>Bilan hygrométrique hebdomadaire</h4><div id="weeklyDiagnostic" class="advice">Le bilan comparera deux fenêtres de sept jours lorsque chacune contiendra suffisamment de journées avec des mesures intérieures et entrantes valides.</div>
    <details><summary>Champs énergétiques et données brutes disponibles</summary><div id="energyReadiness" class="status">Inventaire des champs bruts de fonctionnement exportés par VMI+.</div></details>
   </div>
- </section>
+ </details>
  <section class="analysis-subsection" id="analysis-quality" aria-labelledby="analysisQualityTitle">
   <h3 id="analysisQualityTitle">5. Qualité et données</h3>
   <div id="dataQuality" class="advice">Le contrôle qualité apparaîtra lorsque les données seront chargées.</div>
