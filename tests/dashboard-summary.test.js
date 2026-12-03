@@ -50,6 +50,15 @@ test('sépare la date du dernier historique de la période analysée', () => {
   assert.equal(result.analysisPeriod.recordCount, 7 * 24);
   assert.equal(result.analysisPeriod.firstAt, analysisData[0].t);
   assert.equal(result.history.ageMs, now - history.at(-1).t);
+  assert.equal(result.latestMeasurement.timestamp, history.at(-1).t);
+  assert.equal(result.latestMeasurement.indoorTemperature, 20);
+  assert.equal(result.latestMeasurement.indoorRelativeHumidity, 60);
+  assert.equal(result.latestMeasurement.incomingTemperature, 10);
+  assert.equal(result.latestMeasurement.incomingRelativeHumidity, 50);
+  assert.ok(Number.isFinite(result.latestMeasurement.indoorAbsoluteHumidity));
+  assert.ok(Number.isFinite(result.latestMeasurement.incomingAbsoluteHumidity));
+  assert.ok(Number.isFinite(result.latestMeasurement.deltaAbsoluteHumidity));
+  assert.equal(result.latestMeasurement.sourceLabel, 'Origine non documentée');
 });
 
 test('expose les trois indicateurs avec leur méthode et la convention de signe de ΔHA', () => {
@@ -63,6 +72,20 @@ test('expose les trois indicateurs avec leur méthode et la convention de signe 
   assert.equal(result.indicators.incomingAirEffect.convention, 'intérieur - air entrant');
   assert.equal(result.indicators.incomingAirEffect.interpretation, 'incoming-drier');
   assert.equal(result.indicators.indoorEvolution.method, 'différence entre les deux dernières médianes journalières admissibles');
+});
+
+test('le dernier relevé partiel reste daté sans compléter les champs manquants avec une ancienne mesure', () => {
+  const history = makeHistory(2);
+  history.push({ t: history.at(-1).t + HOUR, st: 19, sourceFileName: 'vmi-plus.csv' });
+  const result = buildDashboardDecisionSummary({ history });
+
+  assert.equal(result.latestMeasurement.timestamp, history.at(-1).t);
+  assert.equal(result.latestMeasurement.indoorTemperature, 19);
+  assert.equal(result.latestMeasurement.indoorRelativeHumidity, null);
+  assert.equal(result.latestMeasurement.incomingTemperature, null);
+  assert.equal(result.latestMeasurement.incomingRelativeHumidity, null);
+  assert.equal(result.latestMeasurement.indoorAbsoluteHumidity, null);
+  assert.equal(result.latestMeasurement.sourceLabel, 'Import VMI+ · vmi-plus.csv');
 });
 
 test('classe à surveiller lorsqu’un constat existant porte le niveau caution', () => {
