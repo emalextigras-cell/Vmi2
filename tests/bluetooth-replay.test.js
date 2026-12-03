@@ -68,6 +68,7 @@ test('extrait les notifications ATT d’un conteneur btsnoop HCI/H4', () => {
   assert.equal(extracted.aclPackets, 1);
   assert.equal(extracted.attNotifications, 1);
   assert.equal(extracted.frames[0].attributeHandle, 0x0013);
+  assert.equal(extracted.frames[0].timestampMicros, 0);
   assert.deepEqual([...extracted.frames[0].bytes], [...notification]);
 
   const replay = replayBtsnoopHciCapture(capture);
@@ -77,7 +78,16 @@ test('extrait les notifications ATT d’un conteneur btsnoop HCI/H4', () => {
   assert.equal(replay.captureTruncated, false);
 });
 
-test('signale un enregistrement btsnoop tronqué sans inventer de notification', () => {
+
+test('conserve une notification complète malgré une longueur L2CAP déclarée supérieure', () => {
+  const packet = hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'));
+  packet[5] += 4;
+  const result = extractBtsnoopAttNotifications(btsnoopCapture([packet]));
+  assert.equal(result.l2capLengthMismatch, 1);
+  assert.equal(result.attNotifications, 1);
+  assert.equal(result.frames[0].bytes.length, 116);
+});
+\ntest('signale un enregistrement btsnoop tronqué sans inventer de notification', () => {
   const capture = btsnoopCapture([hciAttNotification(historyFrame(0, 0, 'metadata\\r\\n'))]);
   const truncated = capture.slice(0, capture.length - 2);
   const result = extractBtsnoopAttNotifications(truncated);
