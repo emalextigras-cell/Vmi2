@@ -30,6 +30,7 @@ export function createPureventNotificationHandler(deps) {
     $: deps.$,
     onDecodedFrame: deps.notifyResponse,
     onStateTelemetry: deps.onStateTelemetry,
+    onDiagnostic: deps.onDiagnostic,
     filterMeasurement: deps.filterMeasurement,
     resetMeasurementFilter: deps.resetMeasurementFilter
   });
