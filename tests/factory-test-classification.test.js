@@ -6,6 +6,8 @@ import { selectDataRange } from '../js/modules/history-selection.js';
 import { fixClock } from '../js/modules/clock-correction.js';
 
 const installDate = '2026-05-19';
+const localTime = (year, month, day, hour = 0, minute = 0, second = 0) =>
+  new Date(year, month, day, hour, minute, second).getTime();
 const MIN_VALID = new Date(2025, 0, 1).getTime();
 
 test('parseVmiInstallDate lit la métadonnée Install au format français ou ISO', () => {
@@ -22,11 +24,11 @@ test('parseVmiInstallDate accepte une date Excel lorsque le parseur est disponib
 
 test('marque les dates brutes strictement antérieures à l’installation sans modifier les sources', () => {
   const source = [
-    { t: Date.UTC(2026, 4, 18, 23), rk: '18/05/2026 23:00:00', fixed: true, d: 200 },
-    { t: Date.UTC(2026, 4, 19, 0), rk: '19/05/2026 00:00:00', d: 201 },
-    { t: Date.UTC(2018, 4, 10), rk: '10/05/2018 12:00:00', d: 10 },
-    { t: Date.UTC(2026, 10, 24, 8), rk: '16/05/2018 21:21:56', fixed: true, d: 193 },
-    { t: Date.UTC(2026, 4, 18, 8), rk: '16/05/2018 21:21:56', fixed: true, d: 193 }
+    { t: localTime(2026, 4, 18, 23), rk: '18/05/2026 23:00:00', fixed: true, d: 200 },
+    { t: localTime(2026, 4, 19, 0), rk: '19/05/2026 00:00:00', d: 201 },
+    { t: localTime(2018, 4, 10), rk: '10/05/2018 12:00:00', d: 10 },
+    { t: localTime(2026, 10, 24, 8), rk: '16/05/2018 21:21:56', fixed: true, d: 193 },
+    { t: localTime(2026, 4, 18, 8), rk: '16/05/2018 21:21:56', fixed: true, d: 193 }
   ];
   const marked = markFactoryTestRecords(source, installDate);
   assert.equal(marked[0].factoryTest, true);
@@ -37,12 +39,12 @@ test('marque les dates brutes strictement antérieures à l’installation sans 
   assert.equal(source[0].factoryTest, undefined);
   assert.equal(isFactoryTestRecord({ rk: '18/05/2026 23:00:00' }, installDate), true);
   assert.equal(isFactoryTestRecord({ rk: '19/05/2026 00:00:00' }, installDate), false);
-  assert.equal(isFactoryTestRecord({ rk: '16/05/2018 21:21:56', fixed: true, t: Date.UTC(2026, 10, 24) }, installDate), false);
+  assert.equal(isFactoryTestRecord({ rk: '16/05/2018 21:21:56', fixed: true, t: localTime(2026, 10, 24) }, installDate), false);
 });
 
 test('exclut les essais d’usine des sélections et repères tout en les conservant dans l’historique', () => {
-  const factory = { t: Date.UTC(2026, 4, 18, 12), rk: '18/05/2026 12:00:00', factoryTest: true, sh: 70, d: 200 };
-  const operational = { t: Date.UTC(2026, 4, 20, 12), rk: '20/05/2026 12:00:00', sh: 55, d: 202 };
+  const factory = { t: localTime(2026, 4, 18, 12), rk: '18/05/2026 12:00:00', factoryTest: true, sh: 70, d: 200 };
+  const operational = { t: localTime(2026, 4, 20, 12), rk: '20/05/2026 12:00:00', sh: 55, d: 202 };
   assert.equal(isRawDateEligible(factory, MIN_VALID), false);
   assert.deepEqual(filterRawDateHistory([factory, operational], MIN_VALID), [operational]);
   assert.deepEqual(selectDataRange([factory, operational], { daysSetting: 0 }), [operational]);
@@ -52,7 +54,7 @@ test('exclut les essais d’usine des sélections et repères tout en les conser
 });
 
 test('fixClock ignore un essai d’usine comme relevé entrant et comme repère', () => {
-  const factory = { t: Date.UTC(2026, 4, 18, 12), rk: '18/05/2026 12:00:00', factoryTest: true, d: 200 };
+  const factory = { t: localTime(2026, 4, 18, 12), rk: '18/05/2026 12:00:00', factoryTest: true, d: 200 };
   const result = fixClock([factory], [], MIN_VALID, Date.now());
   assert.deepEqual(result.kept, []);
   assert.equal(result.fixed, 0);
@@ -78,7 +80,7 @@ test('un historique Bluetooth à horloge 2018 est corrigé avant le classement u
   assert.ok(classified.every(record => new Date(record.t).getFullYear() === 2026));
 });
 test('sans date d’installation, le classement d’usine n’est pas appliqué', () => {
-  const record = { t: Date.UTC(2026, 4, 18, 12), rk: '18/05/2026 12:00:00' };
+  const record = { t: localTime(2026, 4, 18, 12), rk: '18/05/2026 12:00:00' };
   assert.strictEqual(markFactoryTestRecords([record], null)[0], record);
   assert.equal(isRawDateEligible(record, MIN_VALID), true);
 });
