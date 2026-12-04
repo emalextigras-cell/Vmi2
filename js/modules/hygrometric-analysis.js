@@ -264,9 +264,42 @@ export function analyzeHourlyProfile24h(data, minSamples = 3) {
   }
   const rows = preparePairedHygrometricRows(data);
   const groups = Array.from({ length: 24 }, () => []);
-  for (const row of rows) groups[new Date(row.t).getHours()].push(row);
+  const dailyCounts = new Map();
+  for (const row of rows) {
+    groups[new Date(row.t).getHours()].push(row);
+    const date = new Date(row.t);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    dailyCounts.set(key, (dailyCounts.get(key) || 0) + 1);
+  }
+  const maxGapHours = 2;
+  const maxGapMs = maxGapHours * 3600000;
+  let observedDurationMs = 0;
+  let excludedGapCount = 0;
+  for (let index = 1; index < rows.length; index++) {
+    const gap = rows[index].t - rows[index - 1].t;
+    if (!(gap > 0)) continue;
+    if (gap > maxGapMs) {
+      excludedGapCount++;
+      continue;
+    }
+    observedDurationMs += gap;
+  }
+  const spanMs = rows.length > 1 ? rows.at(-1).t - rows[0].t : 0;
+  const coverage = {
+    sampleCount: rows.length,
+    firstAt: rows[0]?.t ?? null,
+    lastAt: rows.at(-1)?.t ?? null,
+    dayCount: dailyCounts.size,
+    daysWithAtLeastThreeSamples: [...dailyCounts.values()].filter(count => count >= 3).length,
+    observedHours: observedDurationMs / 3600000,
+    spanHours: spanMs / 3600000,
+    coveragePercent: spanMs > 0 ? observedDurationMs / spanMs * 100 : null,
+    excludedGapCount,
+    maxGapHours
+  };
   return {
     minSamples,
+    coverage,
     buckets: groups.map((group, hour) => ({
       hour,
       label: String(hour).padStart(2, '0') + ' h',
