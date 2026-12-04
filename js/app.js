@@ -718,11 +718,11 @@ function renderBackfillCandidateDiagnostics(candidates){
  }
  const outcomes={
   eligible:'admissible à la fusion',
-  outside-window:'hors fenêtre corrigée',
+  'outside-window':'hors fenêtre corrigée',
   undated:'date non exploitable',
   discarded:'écarté par contrôle des dates',
   conflict:'conflit d’horodatage',
-  factory-test:'essai d’usine',
+  'factory-test':'essai d’usine',
   retained:'retenu hors fusion',
   unclassified:'non classé — à examiner'
  };
