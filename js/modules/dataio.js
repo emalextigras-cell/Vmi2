@@ -326,7 +326,7 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
  * @param {Partial<VmiRecord>[]} incomingRecords Relevés du fichier en cours d'import.
  * @param {Partial<VmiRecord>[]} existingRecords Historique déjà présent.
  * @param {{minimumMatches?:number}} [options] Seuil minimal de correspondances.
- * @returns {Array<{incomingArchiveId:string,existingArchiveId:string,incomingFileName:string|null,existingFileName:string|null,incomingDate:string,existingDate:string,matchingRecordCount:number}>}
+ * @returns {Array<{incomingArchiveId:string,existingArchiveId:string,incomingFileName:string|null,existingFileName:string|null,incomingDate:string,existingDate:string,matchingRecordCount:number,matchingTimes:string[]}>}
  */
 export function detectCrossArchiveDateConflicts(incomingRecords, existingRecords, options = {}) {
   const minimumMatches = options.minimumMatches ?? 3;
@@ -401,7 +401,8 @@ export function detectCrossArchiveDateConflicts(incomingRecords, existingRecords
         existingFileName: existing.fileName,
         incomingDate: incoming.date,
         existingDate: existing.date,
-        matchingRecordCount: matchingTimes.length
+        matchingRecordCount: matchingTimes.length,
+        matchingTimes: [...matchingTimes].sort()
       });
     }
   }
