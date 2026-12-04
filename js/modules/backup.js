@@ -147,56 +147,59 @@ function validateLiveSampleRecord(record, index) {
  * @returns {UnknownRecord} Sauvegarde validée.
  */
 export function validateBackupPayload(backup) {
-  if (!backup || typeof backup !== 'object' || Array.isArray(backup) ||
-      backup.app !== 'vmi-purevent' || !Array.isArray(backup.hist)) {
+  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
     throw new Error('Fichier de sauvegarde non reconnu : objet VMI avec historique attendu.');
   }
-  const version = backup.version ?? 1;
+  const source = /** @type {UnknownRecord} */ (backup);
+  if (source.app !== 'vmi-purevent' || !Array.isArray(source.hist)) {
+    throw new Error('Fichier de sauvegarde non reconnu : objet VMI avec historique attendu.');
+  }
+  const version = source.version ?? 1;
   if (version !== 1 && version !== 2 && version !== 3) {
     throw new Error('Version de sauvegarde non prise en charge.');
   }
-  if (backup.exportedAt != null &&
-      (typeof backup.exportedAt !== 'string' || !Number.isFinite(Date.parse(backup.exportedAt)))) {
+  if (source.exportedAt != null &&
+      (typeof source.exportedAt !== 'string' || !Number.isFinite(Date.parse(source.exportedAt))) {
     throw new TypeError('Date d’export de la sauvegarde invalide.');
   }
-  if (backup.meta != null &&
-      (typeof backup.meta !== 'object' || Array.isArray(backup.meta))) {
+  if (source.meta != null &&
+      (typeof source.meta !== 'object' || Array.isArray(source.meta))) {
     throw new TypeError('Les métadonnées de sauvegarde doivent être un objet.');
   }
-  if (backup.live != null && !Array.isArray(backup.live)) {
+  if (source.live != null && !Array.isArray(source.live)) {
     throw new TypeError('La liste des relevés directs de la sauvegarde est invalide.');
   }
-  if (backup.stateTelemetry != null && !Array.isArray(backup.stateTelemetry)) {
+  if (source.stateTelemetry != null && !Array.isArray(source.stateTelemetry)) {
     throw new TypeError('La liste de télémétrie Bluetooth de la sauvegarde est invalide.');
   }
-  if (version === 1 && (backup.sourceArchives !== undefined || backup.liveSamples !== undefined)) {
+  if (version === 1 && (source.sourceArchives !== undefined || source.liveSamples !== undefined)) {
     throw new TypeError('Une sauvegarde v1 ne peut pas contenir d’archives source ni de captures Bluetooth.');
   }
-  if (version === 2 && (!Array.isArray(backup.sourceArchives) || backup.liveSamples !== undefined)) {
+  if (version === 2 && (!Array.isArray(source.sourceArchives) || source.liveSamples !== undefined)) {
     throw new TypeError('La structure des sauvegardes v2 est invalide.');
   }
-  if (version === 3 && !Array.isArray(backup.liveSamples)) {
+  if (version === 3 && !Array.isArray(source.liveSamples)) {
     throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');
   }
-  if (backup.sourceArchives != null && !Array.isArray(backup.sourceArchives)) {
+  if (source.sourceArchives != null && !Array.isArray(source.sourceArchives)) {
     throw new TypeError('La liste des archives source de la sauvegarde est invalide.');
   }
-  if (backup.liveSamples !== undefined && !Array.isArray(backup.liveSamples)) {
+  if (source.liveSamples !== undefined && !Array.isArray(source.liveSamples)) {
     throw new TypeError('La liste des captures Bluetooth de la sauvegarde est invalide.');
   }
-  backup.hist.forEach((record, index) => validateBackupRecord(record, 'hist[' + index + ']'));
-  if (Array.isArray(backup.live)) {
+  source.hist.forEach((record, index) => validateBackupRecord(record, 'hist[' + index + ']'));
+  if (Array.isArray(source.live)) {
     // Les relevés directs hors plage de Date restent écartés par la règle existante,
     // sans faire échouer une restauration historique entière.
-    backup.live.forEach((record, index) => validateBackupRecord(record, 'live[' + index + ']', { requireValidDate: false }));
+    source.live.forEach((record, index) => validateBackupRecord(record, 'live[' + index + ']', { requireValidDate: false }));
   }
-  if (Array.isArray(backup.stateTelemetry)) {
-    backup.stateTelemetry.forEach(validateStateTelemetryRecord);
+  if (Array.isArray(source.stateTelemetry)) {
+    source.stateTelemetry.forEach(validateStateTelemetryRecord);
   }
-  if (Array.isArray(backup.liveSamples)) {
-    backup.liveSamples.forEach(validateLiveSampleRecord);
+  if (Array.isArray(source.liveSamples)) {
+    source.liveSamples.forEach(validateLiveSampleRecord);
   }
-  return /** @type {UnknownRecord} */ (backup);
+  return source;
 }
 
 /** Construit une sauvegarde versionnée sans modifier les données sources.
