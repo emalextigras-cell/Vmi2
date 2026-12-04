@@ -731,7 +731,7 @@ function renderBackfillCandidateDiagnostics(candidates){
    ?new Date(candidate.correctedTimestamp).toLocaleString('fr-FR')
    :'indisponible';
   return `${index+1}. Date brute : ${candidate.rawDate||'indisponible'} · d=${candidate.counter??'indisponible'} · date après correction : ${corrected} · recalée : ${candidate.fixed?'oui':'non'} · résultat : ${outcomes[candidate.outcome]||outcomes.unclassified}`;
- }).join('\\n');
+ }).join('\n');
  panel.hidden=false;
 }
 async function finishDownload(completeBoundary,timeout=false,interrupted=false){
