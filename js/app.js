@@ -16,7 +16,7 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, processHistoryDownloadLine } from './modules/sync.js';
-import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics } from './modules/history-backfill.js';
+import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics, bindHistoryBackfillCandidateRecords } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
@@ -760,7 +760,11 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
     counterCandidate:counterAssessment.candidate
    }:{})
   }:undefined;
-  if(count)ingestResult=await ingest(markHistoryRows(download.rows,complete),'Téléchargement',syncObservedAt,{
+  const incomingRows=markHistoryRows(download.rows,complete);
+  const backfillCandidates=download.mode==='backfill'
+   ? bindHistoryBackfillCandidateRecords(download.candidateDiagnostics,incomingRows)
+   : undefined;
+  if(count)ingestResult=await ingest(incomingRows,'Téléchargement',syncObservedAt,{
    allowPre2020RawDates:true,
    skipCounterResetDetection:download.mode==='backfill',
    forceCounterReset:counterAssessment?.discontinuity===true,
@@ -770,7 +774,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
    // La même tolérance est appliquée jusqu'à la fusion, sans modifier les autres imports.
    futureToleranceMs:30_000,
    timestampWindow:download.backfillWindow||undefined,
-   backfillCandidates:download.mode==='backfill'?download.candidateDiagnostics:undefined,
+   backfillCandidates,
    metadataToCommit:nextMeta
   });
   else if(nextMeta){
