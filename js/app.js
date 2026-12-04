@@ -15,7 +15,7 @@ import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
-import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext } from './modules/sync.js';
+import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, recordHistoryDownloadEvent, formatHistoryDownloadDiagnostics } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
@@ -98,7 +98,7 @@ let selectedDate=null,daysSetting=30;
 /** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0,pendingBackfillOptions=null;
-let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
+let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics()};
 const bleDiagnosticTracker=createBleDiagnosticTracker();
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
 const dbStore=createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
@@ -668,7 +668,7 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  $('importInfo').textContent=label+' : '+recs.length+' relevés lus'+(factoryTestRecords.length?', dont '+factoryTestRecords.length+' essai(s) d’usine conservé(s) hors analyses':'')+(fixed?', dont '+fixed+' dont la date a été corrigée (horloge de la VMI fausse)':'')+(lost?', '+lost+' écartés (date invalide ou postérieure à la synchronisation)':'')+'.';
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:operationalKept.length,discardedCount:discarded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:operationalKept.length,discardedCount:discarded.length,windowExcludedCount:windowExcluded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
@@ -676,13 +676,15 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
 
 function parseDownloadLine(line){
  if(!download.on||download.reachedCut)return;
+ recordHistoryDownloadEvent(download.diagnostics,'line');
  if(!download.dataStarted){
-  if(String(line).trimStart().startsWith('Date;Event;'))download.dataStarted=true;
+  if(String(line).trimStart().startsWith('Date;Event;')){download.dataStarted=true;recordHistoryDownloadEvent(download.diagnostics,'header')}
   return;
  }
  const validation=validateBluetoothHistoryRow(line);
- if(!validation.valid){download.invalidRows=(download.invalidRows||0)+1;const reason='reason' in validation?validation.reason:'motif non précisé';log('Ligne historique Bluetooth rejetée ('+reason+') · date brute : '+String(line).split(';',1)[0]);return}
- const f=validation.fields,p=parseCell(f[0]);if(!p)return;
+ if(!validation.valid){download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');const reason='reason' in validation?validation.reason:'motif non précisé';log('Ligne historique Bluetooth rejetée ('+reason+') · date brute : '+String(line).split(';',1)[0]);return}
+ recordHistoryDownloadEvent(download.diagnostics,'valid');
+ const f=validation.fields,p=parseCell(f[0]);if(!p){recordHistoryDownloadEvent(download.diagnostics,'parseFailure');return}
  const signature=p.rk+'|'+num(f[11]);
  let decision;
  if(download.mode==='backfill'){
@@ -697,10 +699,10 @@ function parseDownloadLine(line){
    baselineSignatures:download.sigs,knownSignatures:download.knownSigs,
    partialSignatures:download.partialSigs,seenSignatures:download.seenSigs,bootstrap:download.bootstrap
   });
-  if(decision==='cut'){download.reachedCut=true;return}
+  if(decision==='cut'){recordHistoryDownloadEvent(download.diagnostics,'cut');download.stopReason='known-boundary';download.reachedCut=true;return}
  }
- if(decision==='skip')return;
- const rec=recFrom(f);if(rec)download.rows.push(rec);
+ if(decision==='skip'){recordHistoryDownloadEvent(download.diagnostics,'skipped');return}
+ const rec=recFrom(f);if(rec){download.rows.push(rec);recordHistoryDownloadEvent(download.diagnostics,'collected')}else recordHistoryDownloadEvent(download.diagnostics,'parseFailure');
  if(download.mode==='backfill'&&download.backfillSession.snapshot().stopReason){
   download.stopReason=download.backfillSession.snapshot().stopReason;
   void finishDownload(false,false,false);
@@ -771,7 +773,8 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
       : timeout
        ? (download.got?' · arrêt après une pause de 20 s':' · aucune réponse de la VMI')
        : (download.bootstrap?' · synchronisation initiale non certifiée':download.sigs.size?' · attention : trou possible avant la dernière ligne mémorisée':' · historique complet');
- $('dlp').textContent=`Terminé : ${count} nouvelles lignes${completionMessage}`;
+ $('dlp').textContent=`Terminé : ${count} nouvelles lignes${completionMessage} · ${formatHistoryDownloadDiagnostics(download.diagnostics)}`;
+ if(ingestResult) $('dlp').textContent+=` · après correction : ${ingestResult.keptCount} retenues, ${ingestResult.windowExcludedCount} hors fenêtre, ${ingestResult.discardedCount} écartées, ${ingestResult.importableCount} à fusionner, ${ingestResult.conflictingEligibleRecordCount} conflits`;
  if(Number.isSafeInteger(download.announcedTotalRows)) $('dlp').textContent+=` · total annoncé par la VMI : ${download.announcedTotalRows} lignes`;
  if(download.bootstrap&&!complete) $('dlp').textContent+=' · lignes déjà enregistrées ignorées, relance possible pour rechercher les suivantes';
  if(ingestResult?.counterReset){
@@ -806,7 +809,7 @@ async function startDownload(auto=false,backfillOptions=null){
  download={on:true,mode:isBackfill?'backfill':'incremental',startedAt,finishedAt:null,stopReason:null,rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,timeout:null,backfillDeadlineTimer:null,
   backfillSession:isBackfill?createHistoryBackfillSession({records:hist,fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp,maxRows:backfillOptions.maxRows,maxDurationMs:backfillOptions.maxDurationMs,startedAt}):null,
   backfillWindow:isBackfill?{fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp}:null,
-  historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null};
+  historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics()};
  $('dlh').disabled=true;(/** @type {HTMLButtonElement} */ ($('backfillHistory'))).disabled=true;setCommandsDisabled(true);
  $('dlp').textContent=isBackfill?'Tentative de rattrapage manuel en cours…':auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
  setStatus('Synchronisation de l’historique VMI en cours…',true);
@@ -1238,7 +1241,7 @@ function buildDiagnostic(){
  L.push(`Renouvellement Bluetooth : ${stateTelemetry.length} transition(s) enregistrée(s) ; valeurs de capteurs omises du diagnostic copié`);
  L.push(`Affichage : jour ${selectedDate||'aucun'}, période ${daysSetting?daysSetting+' j':'tout'}`);
  L.push('Graphiques : '+['chartRH','chartHA','chartTemp','chartRPM'].map(id=>`${id} ${(($(id).innerHTML.match(/<path/g))||[]).length} courbe(s)`).join(' · '));
- L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · mode ${download.mode||'non renseigné'} · compteur annoncé ${download.announcedTotalRows??'non annoncé'} · trames valides reçues ${dlFrames} · lignes décodées ${download.rows?.length??0} · intégrité ${download.integrityGap?'incomplète':'sans lacune détectée'} · fin ${download.stopReason||'non renseignée'} · durée ${download.startedAt?Math.round(((download.finishedAt||Date.now())-download.startedAt)/1000)+' s':'non disponible'} · ${$('dlp').textContent||'—'}`);
+ L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · mode ${download.mode||'non renseigné'} · compteur annoncé ${download.announcedTotalRows??'non annoncé'} · trames valides reçues ${dlFrames} · ${formatHistoryDownloadDiagnostics(download.diagnostics)} · lignes collectées ${download.rows?.length??0} · intégrité ${download.integrityGap?'incomplète':'sans lacune détectée'} · fin ${download.stopReason||'non renseignée'} · durée ${download.startedAt?Math.round(((download.finishedAt||Date.now())-download.startedAt)/1000)+' s':'non disponible'} · ${$('dlp').textContent||'—'}`);
  L.push(formatBleDiagnosticSnapshot(bleDiagnosticTracker.snapshot()));
  L.push('Commandes : '+($('cmdResult').textContent||'—'));
  L.push('Erreurs : '+(errors.length?'\n  '+errors.join('\n  '):'aucune'));
