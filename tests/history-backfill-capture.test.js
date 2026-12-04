@@ -5,7 +5,7 @@ import { decodeVmiNotification } from '../js/modules/bluetooth-decoder.js';
 import { parseCell, recFrom } from '../js/modules/dataio.js';
 import { validateBluetoothHistoryRow } from '../js/modules/bluetooth-history-row.js';
 import { classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, processHistoryDownloadLine } from '../js/modules/sync.js';
-import { createHistoryBackfillSession, selectHistoryBackfillWindow } from '../js/modules/history-backfill.js';
+import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics } from '../js/modules/history-backfill.js';
 import { fixClock } from '../js/modules/clock-correction.js';
 
 const fixture = JSON.parse(readFileSync(
@@ -219,4 +219,36 @@ test('le chemin réel de parsing coupe en incrémental puis collecte 148 en back
   assert.equal(window.inRange.length, 2);
   assert.equal(window.outsideRange.length, 0);
   assert.equal(window.undated.length, 0);
+});
+
+
+test('expose un diagnostic minimal par candidat après correction sans valeurs de capteurs', () => {
+  const eligible = { rk: '09/05/2018 07:00:50', d: 186, t: Date.UTC(2026, 10, 10, 6), fixed: true, sh: 45 };
+  const outside = { rk: '08/05/2018 07:00:50', d: 185, t: Date.UTC(2026, 10, 9, 6), fixed: true, te: 18 };
+  const discarded = { rk: '01/01/2010 07:00:00', d: 1, t: Date.UTC(2010, 0, 1), sh: 40 };
+  const conflict = { rk: '10/11/2026 10:00:00', d: 187, t: Date.UTC(2026, 10, 10, 9), st: 19 };
+  const factory = { rk: '11/11/2026 10:00:00', d: 188, t: Date.UTC(2026, 10, 11, 9), factoryTest: true };
+  const candidates = [eligible, outside, discarded, conflict, factory].map(record => ({
+    record, rawDate: record.rk, counter: record.d
+  }));
+  const result = buildHistoryBackfillCandidateDiagnostics(candidates, {
+    discardedRecords: [discarded],
+    windowExcludedRecords: [outside],
+    selectedRecords: [eligible, conflict, factory],
+    importableRecords: [eligible],
+    conflictingRecords: [conflict],
+    factoryTestRecords: [factory]
+  });
+
+  assert.deepEqual(result.map(candidate => candidate.outcome),
+    ['eligible', 'outside-window', 'discarded', 'conflict', 'factory-test']);
+  assert.equal(result[0].rawDate, '09/05/2018 07:00:50');
+  assert.equal(result[0].counter, 186);
+  assert.equal(result[0].correctedTimestamp, Date.UTC(2026, 10, 10, 6));
+  assert.equal(result[0].fixed, true);
+  assert.deepEqual(Object.keys(result[0]).sort(),
+    ['counter', 'correctedTimestamp', 'fixed', 'outcome', 'rawDate']);
+  assert.equal(JSON.stringify(result).includes('"sh"'), false);
+  assert.equal(JSON.stringify(result).includes('"te"'), false);
+  assert.equal(JSON.stringify(result).includes('"st"'), false);
 });
