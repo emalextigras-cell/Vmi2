@@ -343,13 +343,14 @@ export function parseVmiInstallDate(rows, spreadsheet = null) {
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
  * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
  * @param {{sourceRowOffset?:number}} [options] Numéro de la première ligne physique (base 1) pour tracer les relevés.
- * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,nonexistentLocalTimeRows:number,ambiguousLocalTimeRows:number,unresolvedAmbiguousDateRows:number,dstAdjustedRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
+ * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,nonexistentLocalTimeRows:number,nonexistentLocalTimeSourceRows:number[],ambiguousLocalTimeRows:number,unresolvedAmbiguousDateRows:number,unresolvedAmbiguousSourceRows:number[],dstAdjustedRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
  */
 export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, options = {}) {
   const result = {
     records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0,
-    invalidDateRows: 0, nonexistentLocalTimeRows: 0, ambiguousLocalTimeRows: 0,
-    unresolvedAmbiguousDateRows: 0, dstAdjustedRows: 0, noMeasurementRows: 0,
+    invalidDateRows: 0, nonexistentLocalTimeRows: 0, nonexistentLocalTimeSourceRows: [],
+    ambiguousLocalTimeRows: 0, unresolvedAmbiguousDateRows: 0,
+    unresolvedAmbiguousSourceRows: [], dstAdjustedRows: 0, noMeasurementRows: 0,
     duplicateTimestampCount: 0, conflictingTimestampCount: 0,
     conflictingTimestamps: /** @type {number[]} */ ([])
   };
@@ -381,6 +382,10 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
       if (isNonexistentLocalDateTime(row[dateColumn], spreadsheet)) {
         result.nonexistentLocalTimeRows++;
         result.invalidDateRows++;
+        result.nonexistentLocalTimeSourceRows.push(
+          Number.isSafeInteger(options.sourceRowOffset) && options.sourceRowOffset > 0
+            ? options.sourceRowOffset + index : index + 1
+        );
       } else if (!parseCell(row[dateColumn], spreadsheet)) result.invalidDateRows++;
       else result.noMeasurementRows++;
     }
@@ -417,6 +422,9 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
       if (rollbackIndex < 0) {
         unresolved.add(entry);
         result.unresolvedAmbiguousDateRows++;
+        result.unresolvedAmbiguousSourceRows.push(
+          Number.isSafeInteger(entry.record.sourceRow) ? entry.record.sourceRow : entry.index + 1
+        );
         continue;
       }
       entry.record.t = entry.candidates[index >= rollbackIndex ? entry.candidates.length - 1 : 0];
