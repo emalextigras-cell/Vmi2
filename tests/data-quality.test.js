@@ -254,3 +254,50 @@ test('les bornes de plausibilité des températures et humidités sont inclusive
     assert.equal(isPlausibleHumidity(value), false);
   }
 });
+
+
+test('les trames de remplacement ne sont pas comptées comme des mesures manquantes', () => {
+  const placeholder = { st: 20, sh: 50, t1: 20, h1: 50, te: 20, he: 50 };
+  const real = { st: 19, sh: 60, t1: 14, h1: 80, te: 14, he: 81 };
+  const result = summarizeDataQuality([real, placeholder]);
+  assert.equal(result.presentHygrometricRecords, 2);
+  assert.equal(result.incompleteHygrometricRecords, 0);
+  assert.equal(result.placeholderRecords, 1);
+  assert.equal(result.completeHygrometricRecords, 1);
+  assert.equal(result.hygrometricCoveragePercent, 50);
+});
+
+test('les relevés corrigés sont comptés séparément de la complétude des capteurs', () => {
+  const result = summarizeDataQuality([
+    { t: 1_800_000_000_000, fixed: true, st: 20, sh: 50, te: 12, he: 60 },
+    { t: 1_800_000_060_000, st: 20, sh: 50, te: 12, he: 60 }
+  ]);
+  assert.equal(result.fixedRecords, 1);
+  assert.equal(result.incompleteHygrometricRecords, 0);
+});
+
+test('le résumé qualité ne présente pas un placeholder comme une mesure absente', async () => {
+  const { buildDataQualityMessage } = await import('../js/modules/data-quality.js');
+  const result = summarizeDataQuality([
+    { st: 20, sh: 50, t1: 20, h1: 50, te: 20, he: 50 },
+    { st: 19, sh: 60, t1: 14, h1: 80, te: 14, he: 81 }
+  ]);
+  const message = buildDataQualityMessage(result);
+  assert.match(message.text, /Aucune mesure hygrométrique cœur manquante/);
+  assert.match(message.text, /1 trame\(s\) de remplacement/);
+  assert.doesNotMatch(message.text, /Mesures cœur absentes/);
+  assert.equal(message.hasWarnings, true);
+});
+
+test('les pics portés par une trame de remplacement ne sont pas signalés', () => {
+  const start = 1_800_000_000_000;
+  const placeholder = { t: start + 5 * 60_000, st: 20, sh: 50, t1: 20, h1: 50, te: 20, he: 50 };
+  const result = summarizeDataQuality([
+    { t: start, h1: 80, he: 80 },
+    placeholder,
+    { t: start + 10 * 60_000, h1: 81, he: 81 }
+  ]);
+  assert.equal(result.placeholderRecords, 1);
+  assert.equal(result.transientSpikes.count, 0);
+  assert.equal(result.transientSpikes.recordCount, 0);
+});
