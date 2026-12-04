@@ -72,7 +72,8 @@ test('le rendu temporel produit un graphique SVG et les tableaux horaires, journ
   assert.ok(seasonalChildren.some(child => child.tagName === 'div'));
   assert.match(dailyChildren[0].textContent, /Période commune/);
   assert.match(seasonalChildren[0].textContent, /Période commune/);
-  const seasonalTable = elements.get('seasonalPairedHygrometry').children[0].children[0];
+  const seasonalWrapper = seasonalChildren.find(child => child.tagName === 'div');
+  const seasonalTable = seasonalWrapper.children[0];
   assert.equal(seasonalTable.children[1].children.length, 4);
 });
 
