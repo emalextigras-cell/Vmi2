@@ -156,11 +156,14 @@ export function selectHistoryBackfillWindow(records, window) {
  * Les références d'objet servent uniquement à relier le résultat du pipeline ;
  * elles ne sont jamais renvoyées ni persistées.
  *
- * @param {Array<{record:object,rawDate:string,counter:number}>} candidates
+ * @param {Array<{record:{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean},rawDate:string,counter:number}>} candidates
  * @param {{
- *   discardedRecords?:object[],windowExcludedRecords?:object[],
- *   selectedRecords?:object[],importableRecords?:object[],
- *   conflictingRecords?:object[],factoryTestRecords?:object[]
+ *   discardedRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   windowExcludedRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   selectedRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   importableRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   conflictingRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   factoryTestRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>
  * }} outcomes
  * @returns {Array<{rawDate:string,counter:number|null,correctedTimestamp:number|null,fixed:boolean,outcome:string}>}
  */
