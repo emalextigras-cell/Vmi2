@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
 const runtime = await readFile(new URL('../js/modules/bluetooth-runtime.js', import.meta.url), 'utf8');
 const service = await readFile(new URL('../js/modules/bluetooth-service.js', import.meta.url), 'utf8');
+const syncSource = await readFile(new URL('../js/modules/sync.js', import.meta.url), 'utf8');
 
 test('la fin de synchronisation marque la déconnexion comme volontaire avant disconnect()', () => {
   const finish = source.slice(source.indexOf('function finishDownload('), source.indexOf('async function startDownload('));
@@ -48,6 +49,8 @@ test('sépare les lignes historiques sur CR et LF du flux VMI+', () => {
 
 test('ignore le préambule et l’en-tête VMI+ avant les lignes de relevés', () => {
   const parser = source.slice(source.indexOf('function parseDownloadLine('), source.indexOf('function armTimer('));
-  assert.match(parser, /download\.dataStarted/);
-  assert.match(parser, /Date;Event;/);
+  const lineProcessor = syncSource.slice(syncSource.indexOf('export function processHistoryDownloadLine('));
+  assert.match(parser, /processHistoryDownloadLine\\(line,download/);
+  assert.match(lineProcessor, /download\\.dataStarted/);
+  assert.match(lineProcessor, /Date;Event;/);
 });
