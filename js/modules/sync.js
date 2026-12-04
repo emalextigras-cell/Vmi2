@@ -80,6 +80,7 @@ export function classifyHistoryDownloadRow(signature, options) {
 }
 
 /** Compteurs explicites du parcours de parsing d'un téléchargement historique. */
+/** @type {Record<string,string>} */
 const HISTORY_DOWNLOAD_DIAGNOSTIC_EVENTS = Object.freeze({
   line: 'linesSeen', header: 'headerLines', valid: 'validRows', invalid: 'invalidRows',
   skipped: 'skippedRows', cut: 'cutRows', collected: 'collectedRows', parseFailure: 'parseFailures'
