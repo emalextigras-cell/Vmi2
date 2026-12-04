@@ -2,6 +2,8 @@
 /** @typedef {{schemaVersion:1,id:string,sha256:string,fileName:string,mimeType:string,size:number,lastModified:number|null,format:string,importedAt:string,lastImportedAt:string,importCount:number,blob:Blob}} SourceArchiveRecord */
 /** @typedef {{schemaVersion:1,archives:SourceArchiveIndexEntry[]}} SourceArchiveIndex */
 
+import { assertImportFileSize, assertSourceArchiveRestoreLimits } from './import-limits.js';
+
 const INDEX_KEY = 'sourceArchive:index';
 const ARCHIVE_KEY_PREFIX = 'sourceArchive:';
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
@@ -180,6 +182,7 @@ export async function saveSourceArchive(file, store, options = {}) {
   if (!isBlobLike(file)) throw new TypeError('Le fichier source doit être un Blob ou un File.');
   const fileName = String(file.name ?? '').trim();
   if (!fileName) throw new TypeError('Le nom du fichier source est obligatoire.');
+  assertImportFileSize(file, 'source');
   const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
   if (!SUPPORTED_EXTENSIONS.has(extension)) {
     throw new TypeError('Format source non pris en charge : CSV, XLS ou XLSX attendu.');
@@ -328,12 +331,16 @@ export async function serializeSourceArchiveForBackup(record, cryptoProvider = g
 export async function prepareSourceArchiveRestoreEntries(sourceArchives, store, cryptoProvider = globalThis.crypto) {
   assertReadableStore(store);
   if (!Array.isArray(sourceArchives)) throw new TypeError('La liste des archives source de la sauvegarde v2 est invalide.');
+  assertSourceArchiveRestoreLimits(sourceArchives);
+  const allowedFields = new Set(['schemaVersion', 'id', 'sha256', 'fileName', 'mimeType', 'size', 'lastModified', 'format', 'importedAt', 'lastImportedAt', 'importCount', 'contentBase64']);
   const recordsById = new Map();
   for (const value of sourceArchives) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new TypeError('Métadonnées d’archive source invalides.');
     }
     const candidate = /** @type {Record<string,unknown>} */ (value);
+    const unknownField = Object.keys(candidate).find(key => !allowedFields.has(key));
+    if (unknownField) throw new TypeError('Champ d’archive source non reconnu : ' + unknownField + '.');
     const bytes = decodeBase64(candidate.contentBase64);
     if (candidate.size !== bytes.byteLength) {
       throw new Error('Taille de l’archive source incohérente avec son contenu encodé.');

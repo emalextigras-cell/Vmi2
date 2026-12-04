@@ -384,3 +384,77 @@ test('les restaurations v1/v2 préservent les captures locales sans les remplace
 test('la restauration v3 refuse une liste de captures absente',()=>{
   assert.throws(()=>mergeBackupData({backup:{app:'vmi-purevent',version:3,hist:[]},minValid:MIN_VALID}),/captures Bluetooth/);
 });
+
+
+test('la restauration v1 conserve les champs historiques connus et leur provenance', () => {
+  const record = {
+    t: MIN_VALID,
+    rk: '10/11/2026 16:45:35',
+    st: 19.7,
+    sh: 62,
+    fixed: true,
+    factoryTest: false,
+    sourceArchiveId: 'a'.repeat(64),
+    sourceFileName: 'export-vmi.csv',
+    sourceRow: 5
+  };
+  const result = mergeBackupData({
+    backup: { app: 'vmi-purevent', hist: [record] },
+    minValid: MIN_VALID
+  });
+  assert.deepEqual(result.hist, [record]);
+});
+
+test('la restauration refuse un champ inconnu dans un relevé au lieu de le perdre', () => {
+  assert.throws(
+    () => mergeBackupData({
+      backup: {
+        app: 'vmi-purevent',
+        hist: [{ t: MIN_VALID, sh: 50, unexpectedPayload: 'must-not-be-ignored' }]
+      },
+      minValid: MIN_VALID
+    }),
+    /hist\[0\].*champ non reconnu/
+  );
+});
+
+test('la restauration refuse les types incohérents dans les relevés et la télémétrie', () => {
+  assert.throws(
+    () => mergeBackupData({
+      backup: { app: 'vmi-purevent', hist: [{ t: MIN_VALID, sh: '50' }] },
+      minValid: MIN_VALID
+    }),
+    /hist\[0\]\.sh/
+  );
+  assert.throws(
+    () => mergeBackupData({
+      backup: {
+        app: 'vmi-purevent',
+        hist: [],
+        stateTelemetry: [{
+          t: MIN_VALID, volumeM3: 337, rawSpeed: 2, renewalRaw: 360,
+          airChangesPerHour: 0.36, airflowM3h: 121, fixedAirflow: false, extra: true
+        }]
+      },
+      minValid: MIN_VALID
+    }),
+    /stateTelemetry\[0\].*champ non reconnu/
+  );
+});
+
+test('la restauration applique explicitement le contrat des versions v2 et v3', () => {
+  assert.throws(
+    () => mergeBackupData({
+      backup: { app: 'vmi-purevent', version: 2, hist: [] },
+      minValid: MIN_VALID
+    }),
+    /v2/
+  );
+  assert.throws(
+    () => mergeBackupData({
+      backup: { app: 'vmi-purevent', version: 3, hist: [], liveSamples: [{ t: MIN_VALID }] },
+      minValid: MIN_VALID
+    }),
+    /liveSamples|sourceTimestamps|quality/
+  );
+});

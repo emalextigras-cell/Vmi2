@@ -7,6 +7,201 @@ import { mergeStateTelemetry } from './bluetooth-state-telemetry.js';
 import { serializeSourceArchiveForBackup } from './source-archive.js';
 import { normalizeLiveSensorSamples, mergeLiveSensorSamples } from './live-sensor-capture.js';
 
+const BACKUP_RECORD_FIELDS = new Set([
+  't', 'rk', 'eventRaw', 'volumeRaw', 'vmiModeRaw', 'consResRaw', 'consHydroRRaw',
+  'consTmaxRaw', 'kmoteurRaw', 'jmoteurRaw', 'kreseauRaw', 'jreseauRaw',
+  'motorPressureRaw', 'offsetPressureRaw', 'operatingPctRaw', 'operatingPct2Raw',
+  'dcintRaw', 'd', 'seasonRaw', 'systemStateRaw', 'failureRaw', 'st', 'tExt',
+  'sh', 't1', 'h1', 'vmiAbsP0', 'te', 'he', 'vmiAbsP1', 'rpm', 'debit',
+  'vmiSpeedRaw', 'vmiPwmRaw', 'filterIndexPct', 'fil', 'vit', 'boost', 'hol',
+  'fixed', 'factoryTest', 'syncPartial', 'id', 'sourceArchiveId', 'sourceFileName',
+  'sourceRow', 'consDpRaw'
+]);
+const BACKUP_RECORD_NUMBERS = new Set([
+  't', 'eventRaw', 'volumeRaw', 'vmiModeRaw', 'consResRaw', 'consHydroRRaw',
+  'consTmaxRaw', 'kmoteurRaw', 'jmoteurRaw', 'kreseauRaw', 'jreseauRaw',
+  'motorPressureRaw', 'offsetPressureRaw', 'operatingPctRaw', 'operatingPct2Raw',
+  'dcintRaw', 'd', 'seasonRaw', 'systemStateRaw', 'failureRaw', 'st', 'tExt',
+  'sh', 't1', 'h1', 'vmiAbsP0', 'te', 'he', 'vmiAbsP1', 'rpm', 'debit',
+  'vmiSpeedRaw', 'vmiPwmRaw', 'filterIndexPct', 'fil', 'vit', 'boost', 'hol',
+  'consDpRaw'
+]);
+const BACKUP_RECORD_STRINGS = new Set(['rk', 'sourceArchiveId', 'sourceFileName']);
+const BACKUP_RECORD_BOOLEANS = new Set(['fixed', 'factoryTest', 'syncPartial']);
+const STATE_TELEMETRY_FIELDS = new Set([
+  't', 'volumeM3', 'rawSpeed', 'renewalRaw', 'airChangesPerHour', 'airflowM3h', 'fixedAirflow'
+]);
+const LIVE_SAMPLE_FIELDS = new Set([
+  't', 'sessionId', 'st', 'sh', 'stRaw', 'shRaw', 't1', 'h1', 't1Raw', 'h1Raw',
+  'te', 'he', 'teRaw', 'heRaw', 'rawSpeed', 'boost', 'holiday', 'renewal',
+  'airChangesPerHour', 'airflowM3h', 'fixedAirflow', 'sourceTimestamps', 'quality'
+]);
+const LIVE_SAMPLE_NUMBERS = new Set([
+  't', 'st', 'sh', 'stRaw', 'shRaw', 't1', 'h1', 't1Raw', 'h1Raw', 'te', 'he',
+  'teRaw', 'heRaw', 'rawSpeed', 'renewal', 'airChangesPerHour', 'airflowM3h'
+]);
+const LIVE_SAMPLE_FLAGS = new Set(['boost', 'holiday', 'fixedAirflow']);
+const LIVE_SAMPLE_QUALITY_FIELDS = new Set([
+  'roomFresh', 'probesFresh', 'stateFresh', 'interiorValid', 'inletValid', 'resistanceProbeValid'
+]);
+
+function assertKnownFields(value, allowed, label) {
+  const unknown = Object.keys(value).find(key => !allowed.has(key));
+  if (unknown) throw new TypeError(label + ' : champ non reconnu "' + unknown + '".');
+}
+
+function validateBackupRecord(record, label, { requireValidDate = true } = {}) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new TypeError(label + ' doit être un objet.');
+  }
+  assertKnownFields(record, BACKUP_RECORD_FIELDS, label);
+  if (!Number.isFinite(record.t) || (requireValidDate && !Number.isFinite(new Date(record.t).getTime()))) {
+    throw new TypeError(label + '.t doit être un horodatage numérique valide.');
+  }
+  for (const key of BACKUP_RECORD_NUMBERS) {
+    if (Object.hasOwn(record, key) && record[key] !== null && !Number.isFinite(record[key])) {
+      throw new TypeError(label + '.' + key + ' doit être un nombre fini ou null.');
+    }
+  }
+  for (const key of BACKUP_RECORD_STRINGS) {
+    if (Object.hasOwn(record, key) && record[key] !== null && typeof record[key] !== 'string') {
+      throw new TypeError(label + '.' + key + ' doit être une chaîne ou null.');
+    }
+  }
+  for (const key of BACKUP_RECORD_BOOLEANS) {
+    if (Object.hasOwn(record, key) && typeof record[key] !== 'boolean') {
+      throw new TypeError(label + '.' + key + ' doit être un booléen.');
+    }
+  }
+  if (Object.hasOwn(record, 'id') && record.id !== null &&
+      typeof record.id !== 'string' && !(typeof record.id === 'number' && Number.isFinite(record.id))) {
+    throw new TypeError(label + '.id doit être une chaîne ou un nombre fini.');
+  }
+  if (Object.hasOwn(record, 'sourceRow') &&
+      (!Number.isSafeInteger(record.sourceRow) || record.sourceRow < 1)) {
+    throw new TypeError(label + '.sourceRow doit être un entier positif.');
+  }
+}
+
+function validateStateTelemetryRecord(record, index) {
+  const label = 'stateTelemetry[' + index + ']';
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new TypeError(label + ' doit être un objet.');
+  }
+  assertKnownFields(record, STATE_TELEMETRY_FIELDS, label);
+  for (const key of ['t', 'volumeM3', 'rawSpeed', 'renewalRaw', 'airChangesPerHour', 'airflowM3h']) {
+    if (!Number.isFinite(record[key])) throw new TypeError(label + '.' + key + ' doit être un nombre fini.');
+  }
+  if (!Number.isFinite(new Date(record.t).getTime()) || record.volumeM3 <= 0 ||
+      record.rawSpeed < 0 || record.renewalRaw < 0 || record.airChangesPerHour < 0 || record.airflowM3h < 0 ||
+      typeof record.fixedAirflow !== 'boolean') {
+    throw new TypeError(label + ' contient des valeurs hors contrat.');
+  }
+}
+
+function validateLiveSampleRecord(record, index) {
+  const label = 'liveSamples[' + index + ']';
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new TypeError(label + ' doit être un objet.');
+  }
+  assertKnownFields(record, LIVE_SAMPLE_FIELDS, label);
+  if (!Number.isFinite(record.t) || !Number.isFinite(new Date(record.t).getTime()) ||
+      typeof record.sessionId !== 'string' || !record.sessionId.trim()) {
+    throw new TypeError(label + ' doit contenir un horodatage et une session valides.');
+  }
+  for (const key of ['st', 'sh', 'te', 'he']) {
+    if (!Number.isFinite(record[key])) throw new TypeError(label + '.' + key + ' doit être présent et numérique.');
+  }
+  for (const key of LIVE_SAMPLE_NUMBERS) {
+    if (Object.hasOwn(record, key) && record[key] !== null && !Number.isFinite(record[key])) {
+      throw new TypeError(label + '.' + key + ' doit être un nombre fini ou null.');
+    }
+  }
+  for (const key of LIVE_SAMPLE_FLAGS) {
+    if (Object.hasOwn(record, key) && record[key] !== null && typeof record[key] !== 'boolean') {
+      throw new TypeError(label + '.' + key + ' doit être un booléen ou null.');
+    }
+  }
+  const timestamps = record.sourceTimestamps;
+  if (!timestamps || typeof timestamps !== 'object' || Array.isArray(timestamps) ||
+      Object.keys(timestamps).some(key => !['salon', 'probes', 'state'].includes(key)) ||
+      !['salon', 'probes', 'state'].every(key => Number.isFinite(timestamps[key]) && timestamps[key] <= record.t)) {
+    throw new TypeError(label + '.sourceTimestamps est invalide.');
+  }
+  const quality = record.quality;
+  if (!quality || typeof quality !== 'object' || Array.isArray(quality) ||
+      Object.keys(quality).some(key => !LIVE_SAMPLE_QUALITY_FIELDS.has(key)) ||
+      [...LIVE_SAMPLE_QUALITY_FIELDS].some(key => typeof quality[key] !== 'boolean')) {
+    throw new TypeError(label + '.quality est invalide.');
+  }
+  if (normalizeLiveSensorSamples([record]).length !== 1) {
+    throw new TypeError(label + ' contient des mesures hors plage ou incohérentes.');
+  }
+}
+
+/**
+ * Valide la structure d'une sauvegarde VMI v1/v2/v3 sans transformer ses relevés.
+ * Les champs historiques connus sont conservés ; un champ inconnu dans un relevé
+ * provoque un refus explicite plutôt qu'une perte silencieuse.
+ * @param {unknown} backup Sauvegarde décodée depuis JSON.
+ * @returns {UnknownRecord} Sauvegarde validée.
+ */
+export function validateBackupPayload(backup) {
+  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
+    throw new Error('Fichier de sauvegarde non reconnu : objet VMI avec historique attendu.');
+  }
+  const source = /** @type {UnknownRecord} */ (backup);
+  if (source.app !== 'vmi-purevent' || !Array.isArray(source.hist)) {
+    throw new Error('Fichier de sauvegarde non reconnu : objet VMI avec historique attendu.');
+  }
+  const version = source.version ?? 1;
+  if (version !== 1 && version !== 2 && version !== 3) {
+    throw new Error('Version de sauvegarde non prise en charge.');
+  }
+  if (source.exportedAt != null &&
+      (typeof source.exportedAt !== 'string' || !Number.isFinite(Date.parse(source.exportedAt)))) {
+    throw new TypeError('Date d’export de la sauvegarde invalide.');
+  }
+  if (source.meta != null &&
+      (typeof source.meta !== 'object' || Array.isArray(source.meta))) {
+    throw new TypeError('Les métadonnées de sauvegarde doivent être un objet.');
+  }
+  if (source.live != null && !Array.isArray(source.live)) {
+    throw new TypeError('La liste des relevés directs de la sauvegarde est invalide.');
+  }
+  if (source.stateTelemetry != null && !Array.isArray(source.stateTelemetry)) {
+    throw new TypeError('La liste de télémétrie Bluetooth de la sauvegarde est invalide.');
+  }
+  if (version === 1 && (source.sourceArchives !== undefined || source.liveSamples !== undefined)) {
+    throw new TypeError('Une sauvegarde v1 ne peut pas contenir d’archives source ni de captures Bluetooth.');
+  }
+  if (version === 2 && (!Array.isArray(source.sourceArchives) || source.liveSamples !== undefined)) {
+    throw new TypeError('La structure des sauvegardes v2 est invalide.');
+  }
+  if (version === 3 && !Array.isArray(source.liveSamples)) {
+    throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');
+  }
+  if (source.sourceArchives != null && !Array.isArray(source.sourceArchives)) {
+    throw new TypeError('La liste des archives source de la sauvegarde est invalide.');
+  }
+  if (source.liveSamples !== undefined && !Array.isArray(source.liveSamples)) {
+    throw new TypeError('La liste des captures Bluetooth de la sauvegarde est invalide.');
+  }
+  source.hist.forEach((record, index) => validateBackupRecord(record, 'hist[' + index + ']'));
+  if (Array.isArray(source.live)) {
+    // Les relevés directs hors plage de Date restent écartés par la règle existante,
+    // sans faire échouer une restauration historique entière.
+    source.live.forEach((record, index) => validateBackupRecord(record, 'live[' + index + ']', { requireValidDate: false }));
+  }
+  if (Array.isArray(source.stateTelemetry)) {
+    source.stateTelemetry.forEach(validateStateTelemetryRecord);
+  }
+  if (Array.isArray(source.liveSamples)) {
+    source.liveSamples.forEach(validateLiveSampleRecord);
+  }
+  return source;
+}
+
 /** Construit une sauvegarde versionnée sans modifier les données sources.
  * @param {{hist: VmiRecord[], live: VmiRecord[], meta: UnknownRecord, stateTelemetry?: object[], exportedAt?: string}} options Données à sauvegarder et horodatage d'export.
  * @returns {UnknownRecord} Instantané de sauvegarde compatible avec le format VMI.
@@ -83,14 +278,8 @@ export function mergeBackupData({
   backup, currentHist = [], currentLive = [], currentStateTelemetry = [], currentLiveSamples = [], currentMeta = {},
   minValid, maxLive = 10000, maxStateTelemetry = 2000, maxTimestamp = Date.now()
 }) {
-  if (!backup || backup.app !== 'vmi-purevent' || !Array.isArray(backup.hist)) {
-    throw new Error('Fichier de sauvegarde non reconnu.');
-  }
-  const backupVersion = backup.version ?? 1;
-  if (backupVersion !== 1 && backupVersion !== 2 && backupVersion !== 3) {
-    throw new Error('Version de sauvegarde non prise en charge.');
-  }
-  const source = /** @type {UnknownRecord & {hist:VmiRecord[], live?:VmiRecord[], meta?:{lastSync?:string}}} */ (backup);
+  const source = /** @type {UnknownRecord & {hist:VmiRecord[], live?:VmiRecord[], meta?:{lastSync?:string}}} */ (validateBackupPayload(backup));
+  const backupVersion = source.version ?? 1;
   if (!Number.isFinite(minValid) || minValid <= 0) {
     throw new RangeError('minValid doit être un horodatage fini strictement positif.');
   }

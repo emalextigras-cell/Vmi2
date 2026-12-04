@@ -1,7 +1,8 @@
 import { DAY, pad, localDay, dayStart, shiftDay, fmt, num, formatDuration, MIN_VALID, HIST_MAX } from './modules/date-utils.js';
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory, markFactoryTestRecords } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
-import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData } from './modules/backup.js';
+import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData, validateBackupPayload } from './modules/backup.js';
+import { assertImportFileSize, assertXlsxArchiveBudget } from './modules/import-limits.js';
 import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
@@ -930,6 +931,7 @@ $('fx').onchange=async e=>{
  if(!input)return;
  const file=input.files&&input.files[0];if(!file)return;showError('');
  try{
+  assertImportFileSize(file,'source');
   $('importInfo').textContent='Archivage du fichier source original…';
   const {archive,result:imported}=await archiveAndImportSource(file,dbStore,async (sourceFile,sourceArchive)=>{
    let rows,spreadsheet=null;
@@ -937,9 +939,12 @@ $('fx').onchange=async e=>{
     $('importInfo').textContent='Source archivée. Lecture du CSV…';
     rows=parseCsvRows(await sourceFile.text());
    }else{
-    $('importInfo').textContent='Source archivée. Chargement de la bibliothèque Excel…';
+    $('importInfo').textContent='Source archivée. Vérification du classeur Excel…';
+    const xlsxBuffer=await sourceFile.arrayBuffer();
+    assertXlsxArchiveBudget(xlsxBuffer);
+    $('importInfo').textContent='Classeur valide. Chargement de la bibliothèque Excel…';
     await loadXLSX();spreadsheet=XLSX;
-    const wb=XLSX.read(await sourceFile.arrayBuffer(),{type:'array',cellDates:false});
+    const wb=XLSX.read(xlsxBuffer,{type:'array',cellDates:false});
     const sheet=wb.Sheets[wb.SheetNames[0]];
     if(!sheet)throw new Error('Aucune feuille trouvée.');
     rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});
@@ -1148,10 +1153,16 @@ function histToCsv(rows){
 
 /** @param {UnknownRecord} obj Sauvegarde JSON validée comme objet. */
 async function restoreBackup(obj){
+ validateBackupPayload(obj);
  await stateTelemetryWrite;
  await liveSampleWrite;
  const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentLiveSamples:liveSamples,currentMeta:meta,minValid:MIN_VALID});
- const nextHist=pruneHistory(markFactoryTestRecords(result.hist,result.meta.vmiInstallDate),HIST_MAX).records;
+ const prunedHistory=pruneHistory(markFactoryTestRecords(result.hist,result.meta.vmiInstallDate),HIST_MAX);
+ if(prunedHistory.records.length!==result.hist.length){
+  const rejected=result.hist.length-prunedHistory.records.length;
+  throw new Error('Restauration annulée : '+rejected+' relevé(s) seraient écartés par les règles de conservation ou dépasseraient la capacité existante de '+HIST_MAX+'. Aucune donnée n’a été écrite et aucun historique n’a été tronqué.');
+ }
+ const nextHist=prunedHistory.records;
  const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
  const nextLiveSamples=Array.isArray(result.liveSamples)?result.liveSamples:liveSamples;
  const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
@@ -1251,6 +1262,7 @@ $('restoreFile').onchange=async e=>{
  if(!input)return;
  const file=input.files&&input.files[0];if(!file)return;
  try{
+  assertImportFileSize(file,'backup');
   const parsed=JSON.parse(await file.text());
   if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Fichier de sauvegarde invalide : objet attendu.');
   const obj=/** @type {UnknownRecord} */ (parsed);
