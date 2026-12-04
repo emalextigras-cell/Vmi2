@@ -317,3 +317,19 @@ test('les pics transitoires sur les sondes cœur sont exclus des paires exploita
   assert.equal(result.transientSpikes.recordCount, 1);
   assert.equal(result.completeHygrometricRecords, 2);
 });
+
+
+test('la couverture par sonde distingue les valeurs plausibles des placeholders', () => {
+  const placeholder = { st: 20, sh: 50, t1: 20, h1: 50, te: 20, he: 50, tExt: 20 };
+  const real = { st: 19, sh: 60, t1: 14, h1: 80, te: 14, he: 81, tExt: 13 };
+  const result = summarizeDataQuality([real, placeholder]);
+  const salonHumidity = result.fieldCoverage.find(field => field.key === 'sh');
+  const outdoorTemperature = result.fieldCoverage.find(field => field.key === 'tExt');
+
+  assert.equal(salonHumidity.validCount, 2);
+  assert.equal(salonHumidity.placeholderCount, 1);
+  assert.equal(salonHumidity.usableValidCount, 1);
+  assert.equal(salonHumidity.usableCoveragePercent, 50);
+  assert.equal(outdoorTemperature.placeholderCount, 1);
+  assert.equal(outdoorTemperature.usableValidCount, 1);
+});

@@ -88,7 +88,7 @@ test('ne transforme pas un pic isolé plausible en conseil d’alerte', () => {
   const result = buildVmiAssistantSummary(rows);
   assert.ok(!result.recommendations.some(item => /mesures inhabituelles|valeurs hors limites/i.test(item.title)));
   const quality = result.sections.find(item => item.id === 'quality');
-  assert.ok(quality.details.some(line => /pic\(s\) isolé\(s\)/.test(line)));
+  assert.ok(quality.details.some(line => /mesure\(s\) candidate\(s\) de pic isolé/.test(line)));
 });
 
 test('ne propose pas de comparer les vitesses sans comparaison horaire exploitable', () => {
@@ -155,4 +155,38 @@ test('les états sans données et disponibles respectent le contrat AssistantVie
       }
     }
   }
+});
+
+
+test('l’assistant distingue les mesures présentes, les trames de remplacement et les paires exploitables', () => {
+  const rows = makeHistory().slice(0, 4);
+  rows[0] = {
+    ...rows[0],
+    st: 20, sh: 50, te: 20, he: 50,
+    t1: 20, h1: 50
+  };
+  const result = buildVmiAssistantSummary(rows);
+  const quality = result.sections.find(item => item.id === 'quality');
+
+  assert.ok(quality.details.some(line => /Mesures hygrométriques cœur présentes : 4\/4/.test(line)));
+  assert.ok(quality.details.some(line => /Aucune mesure hygrométrique cœur manquante/.test(line)));
+  assert.ok(quality.details.some(line => /1 trame\(s\) de remplacement/.test(line)));
+  assert.ok(quality.details.some(line => /Paires hygrométriques réellement exploitables : 3\/4/.test(line)));
+  assert.ok(quality.details.some(line => /Aucune valeur physiquement hors plage/.test(line)));
+  assert.ok(!result.recommendations.some(item => item.title === 'Contrôler les valeurs hors limites'));
+});
+
+test('l’assistant déclenche le conseil hors plage uniquement pour les valeurs réellement invalides', () => {
+  const rows = makeHistory().slice(0, 4);
+  rows[0] = {
+    ...rows[0],
+    st: 20, sh: 50, te: 20, he: 50,
+    t1: 20, h1: 50
+  };
+  rows[1].sh = 150;
+  const result = buildVmiAssistantSummary(rows);
+  const warning = result.recommendations.find(item => item.title === 'Contrôler les valeurs hors limites');
+
+  assert.ok(warning);
+  assert.match(warning.reason, /^1 relevé\(s\) contiennent/);
 });

@@ -158,6 +158,22 @@ export interface TransientSpikeSummary {
     humiditySpike: number; humidityNeighborDifference: number;
   };
 }
+export interface DataQualityFieldCoverage {
+  key: string;
+  label: string;
+  type: 'humidity' | 'temperature';
+  presentCount: number;
+  missingCount: number;
+  invalidCount: number;
+  validCount: number;
+  /** Valeurs numériques plausibles, placeholders inclus. */
+  placeholderCount: number;
+  /** Valeurs plausibles hors trames de remplacement. */
+  usableValidCount: number;
+  coveragePercent: number;
+  usableCoveragePercent: number;
+}
+
 export interface DataQualitySummary {
   total: number;
   affectedRecords: number;
@@ -167,8 +183,8 @@ export interface DataQualitySummary {
   invalidValueRecords: number;
   placeholderRecords: number;
   fixedRecords: number;
-  fields: Array<Record<string, unknown>>;
-  fieldCoverage: Array<Record<string, unknown>>;
+  fields: Array<DataQualityFieldCoverage & { count: number }>;
+  fieldCoverage: DataQualityFieldCoverage[];
   coreSensorKeys: string[];
   /** Relevés où les quatre mesures cœur sont numériquement présentes, placeholders inclus. */
   presentHygrometricRecords: number;

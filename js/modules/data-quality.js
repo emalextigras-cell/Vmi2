@@ -145,8 +145,9 @@ const FIELDS = [
  */
 export function summarizeDataQuality(records) {
   const rows = Array.isArray(records) ? records : [];
+  const placeholderRows = new Set(rows.filter(isPlaceholderSensorRecord));
   const fieldCoverage = FIELDS.map(field => {
-    let present = 0, invalid = 0;
+    let present = 0, invalid = 0, placeholderValid = 0;
     for (const row of rows) {
       const value = row?.[field.key];
       if (typeof value !== 'number' || !Number.isFinite(value)) continue;
@@ -155,15 +156,20 @@ export function summarizeDataQuality(records) {
         ? isPlausibleHumidity(value)
         : isPlausibleTemperature(value);
       if (!valid) invalid++;
+      else if (placeholderRows.has(row)) placeholderValid++;
     }
     const valid = present - invalid;
+    const usableValid = valid - placeholderValid;
     return {
       ...field,
       presentCount: present,
       missingCount: rows.length - present,
       invalidCount: invalid,
       validCount: valid,
-      coveragePercent: rows.length ? valid / rows.length * 100 : 0
+      placeholderCount: placeholderValid,
+      usableValidCount: usableValid,
+      coveragePercent: rows.length ? valid / rows.length * 100 : 0,
+      usableCoveragePercent: rows.length ? usableValid / rows.length * 100 : 0
     };
   });
   const fields = fieldCoverage
