@@ -130,6 +130,11 @@ export function createBluetoothNotificationHandler(deps) {
       if (frameCount % 200 === 1) log(`< trames d’historique reçues : ${frameCount}`);
       download.got = true;
       download.lastPacket = timestamp;
+      download.lastAcceptedHistoryFragment = {
+        at: timestamp,
+        sequence: decoded.sequence,
+        chunkIndex: decoded.chunkIndex
+      };
       download.buf += payload;
       const lines = download.buf.split(/\r\n|\n|\r(?!$)/);
       download.buf = lines.pop();
