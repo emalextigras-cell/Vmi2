@@ -151,7 +151,7 @@ test('l’ingestion retire les conflits admissibles avant commitHistorySync', as
 test('l’import suspend l’intégration après détection d’un conflit de dates entre archives', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   const start = app.indexOf('archiveAndImportSource(file');
-  const end = app.indexOf('const details=', start);
+  const end = app.indexOf('void updateBackupSourceEstimate();', start);
   const handler = app.slice(start, end);
   const detection = handler.indexOf('detectCrossArchiveDateConflicts(records,hist)');
   const confirmation = handler.indexOf('window.confirm(warning)');
