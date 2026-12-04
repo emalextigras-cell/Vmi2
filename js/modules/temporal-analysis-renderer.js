@@ -157,6 +157,7 @@ function createTable(documentRef, headings, rows) {
  * @param {Document} documentRef
  * @param {HTMLElement} container
  * @param {import('../types/vmi-types.js').DailyPairedHygrometryResult} daily
+ * @param {import('../types/vmi-types.js').HygrometricTemporalCoverage|null} coverage
  * @param {(value:number)=>string} format
  */
 function renderDailyPaired(documentRef, container, daily, coverage, format) {
@@ -187,6 +188,7 @@ function renderDailyPaired(documentRef, container, daily, coverage, format) {
  * @param {Document} documentRef
  * @param {HTMLElement} container
  * @param {import('../types/vmi-types.js').SeasonalPairedHygrometryResult} seasonal
+ * @param {import('../types/vmi-types.js').HygrometricTemporalCoverage|null} coverage
  * @param {(value:number)=>string} format
  */
 function renderSeasonalPaired(documentRef, container, seasonal, coverage, format) {
