@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {
   findNewestCounterRecord,
   classifyHistoryDownloadRow,
-  createHistoryDownloadContext
+  createHistoryDownloadContext,
+  createHistoryDownloadDiagnostics,
+  recordHistoryDownloadEvent,
+  formatHistoryDownloadDiagnostics
 } from '../js/modules/sync.js';
 import { mergeImportedHistory } from '../js/modules/history.js';
 import { markHistoryRows } from '../js/modules/bluetooth-history-stream.js';
@@ -132,9 +135,7 @@ test('une synchronisation suivante confirme une ligne partielle avant la borne c
 });
 
 
-test('trace séparément les lignes examinées, rejetées, ignorées, coupées et collectées', async () => {
-  const { createHistoryDownloadDiagnostics, recordHistoryDownloadEvent, formatHistoryDownloadDiagnostics } =
-    await import('../js/modules/sync.js');
+test('trace séparément les lignes examinées, rejetées, ignorées, coupées et collectées', () => {
   const diagnostics = createHistoryDownloadDiagnostics();
   for (const event of ['line', 'header', 'line', 'valid', 'invalid', 'skipped', 'cut', 'collected', 'parseFailure']) {
     recordHistoryDownloadEvent(diagnostics, event);
