@@ -181,8 +181,14 @@ function getCellDateParts(value, spreadsheet) {
     const c = spreadsheet.SSF.parse_date_code(value);
     if (!c) return null;
     const parts = { year: c.y, month: c.m, day: c.d, hour: c.H, minute: c.M, second: Math.round(c.S) };
-    return localDateTimeCandidates(parts.year, parts.month, parts.day,
-      parts.hour, parts.minute, parts.second).length >= 0 ? parts : null;
+    const wall = wallClockUtc(parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second);
+    const calendar = new Date(wall);
+    if (![parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second].every(Number.isInteger) ||
+        parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > 31 ||
+        parts.hour < 0 || parts.hour > 23 || parts.minute < 0 || parts.minute > 59 ||
+        parts.second < 0 || parts.second > 59 || calendar.getUTCFullYear() !== parts.year ||
+        calendar.getUTCMonth() !== parts.month - 1 || calendar.getUTCDate() !== parts.day) return null;
+    return parts;
   }
   if (typeof value !== 'string') return null;
   const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
