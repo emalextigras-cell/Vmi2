@@ -199,7 +199,7 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
     ' jour(s), HR médiane ' + (group.rh == null ? 'non disponible' : fmt(group.rh) + ' %') +
     ', écart HA médian ' + signed(group.delta, 'g/m³') +
     ', régime moteur médian ' + (group.rpm == null ? 'non disponible' : fmt(group.rpm) + ' tr/min') +
-    '. Jours communs avec un autre niveau : ' + group.sharedDays + '.'
+    '. Jours qualifiés (3 relevés par mode) avec un autre niveau : ' + group.sharedDays + '.'
   );
   const readyPairs = speedTime.comparisons.filter(item => item.ready);
   // Pour parler d'un effet possible d'une vitesse, on exige au moins deux créneaux
