@@ -145,6 +145,8 @@ export interface SeasonalVentilationSummary {
 
 export interface TransientSpikeSummary {
   count: number;
+  /** Nombre d'horodatages distincts concernés, inférieur ou égal au nombre de mesures candidates. */
+  recordCount: number;
   candidates: Array<{
     key: string; label: string; timestamp: number; value: number;
     previousValue: number; nextValue: number; unit: '%' | '°C';
@@ -159,12 +161,20 @@ export interface TransientSpikeSummary {
 export interface DataQualitySummary {
   total: number;
   affectedRecords: number;
+  /** Relevés avec placeholder ou valeur physiquement hors plage (compatibilité historique). */
   invalidRecords: number;
+  /** Relevés avec au moins une valeur numérique physiquement hors plage, hors placeholders seuls. */
+  invalidValueRecords: number;
   placeholderRecords: number;
+  fixedRecords: number;
   fields: Array<Record<string, unknown>>;
   fieldCoverage: Array<Record<string, unknown>>;
   coreSensorKeys: string[];
+  /** Relevés où les quatre mesures cœur sont numériquement présentes, placeholders inclus. */
+  presentHygrometricRecords: number;
+  /** Paires réellement exploitables : mesures cœur présentes, placeholders exclus. */
   completeHygrometricRecords: number;
+  /** Relevés avec au moins une mesure cœur absente, sans compter les placeholders complets. */
   incompleteHygrometricRecords: number;
   hygrometricCoveragePercent: number;
   hasAnomalies: boolean;

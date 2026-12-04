@@ -120,7 +120,9 @@ export function detectTransientSensorSpikes(records, options = {}) {
     }
   }
   return {
-    count: candidates.length, candidates, maxGapMinutes,
+    count: candidates.length,
+    recordCount: new Set(candidates.map(candidate => candidate.timestamp)).size,
+    candidates, maxGapMinutes,
     thresholds: { temperatureSpike: 12, temperatureNeighborDifference: 3,
       humiditySpike: 30, humidityNeighborDifference: 8 }
   };
@@ -168,6 +170,7 @@ export function summarizeDataQuality(records) {
     .filter(field => field.invalidCount > 0)
     .map(field => ({ ...field, count: field.invalidCount }));
   const affected = new Set();
+  const invalidAffected = new Set();
   let placeholderRecords = 0;
   rows.forEach((row, index) => {
     if (isPlaceholderSensorRecord(row)) { affected.add(index); placeholderRecords++; }
@@ -177,28 +180,115 @@ export function summarizeDataQuality(records) {
       const valid = field.type === 'humidity'
         ? isPlausibleHumidity(value)
         : isPlausibleTemperature(value);
-      if (!valid) { affected.add(index); break; }
+      if (!valid) { affected.add(index); invalidAffected.add(index); break; }
     }
   });
-  const transientSpikes = detectTransientSensorSpikes(rows);
+  // Une trame de remplacement ne doit pas créer de faux pic entre deux relevés réels.
+  const transientSpikes = detectTransientSensorSpikes(rows.filter(row => !isPlaceholderSensorRecord(row)));
   const coreKeys = ['sh', 'st', 'he', 'te'];
-  // La complétude mesure la présence des quatre valeurs numériques.
-  // La plausibilité est suivie séparément dans invalidCount / affectedRecords.
-  const completeHygrometricRecords = rows.filter(row =>
-    !isPlaceholderSensorRecord(row) && coreKeys.every(key => Number.isFinite(row?.[key]))
+  const presentHygrometricRecords = rows.filter(row =>
+    coreKeys.every(key => Number.isFinite(row?.[key]))
   ).length;
+  // Les paires exploitables excluent les trames de remplacement, mais celles-ci
+  // ne sont pas des mesures absentes : les deux compteurs restent distincts.
+  const hygrometricSpikeTimestamps = new Set(transientSpikes.candidates
+    .filter(candidate => coreKeys.includes(candidate.key))
+    .map(candidate => candidate.timestamp));
+  const completeHygrometricRecords = rows.filter(row =>
+    !isPlaceholderSensorRecord(row) &&
+    !hygrometricSpikeTimestamps.has(row.t) &&
+    Number.isFinite(row?.sh) && isPlausibleHumidity(row.sh) &&
+    Number.isFinite(row?.he) && isPlausibleHumidity(row.he) &&
+    Number.isFinite(row?.st) && isPlausibleTemperature(row.st) &&
+    Number.isFinite(row?.te) && isPlausibleTemperature(row.te)
+  ).length;
+  const incompleteHygrometricRecords = rows.length - presentHygrometricRecords;
+  const fixedRecords = rows.filter(row => row?.fixed === true).length;
   return {
     total: rows.length,
     affectedRecords: affected.size,
     invalidRecords: affected.size,
+    invalidValueRecords: invalidAffected.size,
     placeholderRecords,
+    fixedRecords,
     fields,
     fieldCoverage,
     coreSensorKeys: coreKeys,
+    presentHygrometricRecords,
     completeHygrometricRecords,
-    incompleteHygrometricRecords: rows.length - completeHygrometricRecords,
+    incompleteHygrometricRecords,
     hygrometricCoveragePercent: rows.length ? completeHygrometricRecords / rows.length * 100 : 0,
     hasAnomalies: affected.size > 0,
     transientSpikes
+  };
+}
+
+
+/**
+ * Construit un résumé lisible sans confondre mesures absentes et trames de remplacement.
+ * @param {DataQualitySummary} quality Résultat de summarizeDataQuality.
+ * @param {{formatNumber?:(value:number)=>string,formatTimestamp?:(timestamp:number)=>string}} [options] Formateurs d'affichage.
+ * @returns {{text:string,hasWarnings:boolean}} Texte et état visuel du contrôle qualité.
+ */
+export function buildDataQualityMessage(quality, options = {}) {
+  const formatNumber = options.formatNumber ?? (value => String(value));
+  const formatTimestamp = options.formatTimestamp ?? (timestamp => new Date(timestamp).toLocaleString('fr-FR'));
+  if (!quality.total) {
+    return { text: 'Aucun relevé historique dans la période sélectionnée.', hasWarnings: false };
+  }
+
+  const coreMissing = quality.fieldCoverage
+    .filter(field => quality.coreSensorKeys.includes(String(field.key)) && Number(field.missingCount) > 0)
+    .map(field => field.label + ' : ' + field.missingCount);
+  const additionalMissing = quality.fieldCoverage
+    .filter(field => !quality.coreSensorKeys.includes(String(field.key)) && Number(field.missingCount) > 0)
+    .map(field => field.label + ' : ' + field.missingCount);
+  const invalidDetails = quality.fields.map(field => field.label + ' : ' + field.invalidCount);
+  const parts = [
+    quality.total + ' relevé(s) contrôlé(s).',
+    'Mesures hygrométriques cœur présentes : ' + quality.presentHygrometricRecords + '/' + quality.total + '.'
+  ];
+
+  if (quality.incompleteHygrometricRecords > 0) {
+    parts.push('Mesures cœur absentes : ' + quality.incompleteHygrometricRecords +
+      (coreMissing.length ? ' (' + coreMissing.join(' · ') + ')' : '') + '.');
+  } else {
+    parts.push('Aucune mesure hygrométrique cœur manquante.');
+  }
+  if (additionalMissing.length) {
+    parts.push('Autres sondes absentes : ' + additionalMissing.join(' · ') + '.');
+  }
+  if (quality.placeholderRecords > 0) {
+    parts.push(quality.placeholderRecords + ' trame(s) de remplacement 20 °C / 50 % exclue(s) des analyses hygrométriques.');
+  }
+  parts.push('Paires hygrométriques exploitables : ' + quality.completeHygrometricRecords + '/' +
+    quality.total + ' (' + formatNumber(quality.hygrometricCoveragePercent) + ' %).');
+
+  if (quality.invalidValueRecords > 0) {
+    parts.push(quality.invalidValueRecords + ' relevé(s) avec valeur(s) physiquement hors plage (' +
+      invalidDetails.join(' · ') + '). Les données brutes sont conservées ; les calculs concernés les écartent.');
+  } else {
+    parts.push('Aucune valeur physiquement hors plage détectée sur les capteurs contrôlés.');
+  }
+
+  if (quality.transientSpikes.count > 0) {
+    const examples = quality.transientSpikes.candidates.slice(0, 5).map(item =>
+      item.label + ' (' + formatNumber(item.value) + ' ' + item.unit + ', ' +
+      formatTimestamp(item.timestamp) + ')'
+    );
+    parts.push(quality.transientSpikes.count + ' mesure(s) candidate(s) de pic isolé sur ' +
+      quality.transientSpikes.recordCount + ' relevé(s) distinct(s) à vérifier : ' +
+      examples.join(' · ') + '. Un pic est un indice, pas une preuve de panne.');
+  } else {
+    parts.push('Aucun pic isolé répondant aux critères temporels n’a été détecté.');
+  }
+  if (quality.fixedRecords > 0) {
+    parts.push(quality.fixedRecords + ' date(s) corrigée(s) dans cette période.');
+  }
+
+  return {
+    text: parts.join(' '),
+    hasWarnings: quality.incompleteHygrometricRecords > 0 || quality.placeholderRecords > 0 ||
+      quality.invalidValueRecords > 0 || quality.transientSpikes.count > 0
   };
 }
