@@ -65,10 +65,35 @@ test('le rendu temporel produit un graphique SVG et les tableaux horaires, journ
   const hourlyChildren = elements.get('hourlyProfile24h').children;
   assert.ok(hourlyChildren.some(child => child.tagName === 'svg'));
   assert.ok(hourlyChildren.some(child => child.tagName === 'details'));
-  assert.equal(elements.get('dailyPairedHygrometry').children[0].tagName, 'div');
-  assert.equal(elements.get('seasonalPairedHygrometry').children[0].tagName, 'div');
+  assert.match(hourlyChildren[0].textContent, /Période commune/);
+  const dailyChildren = elements.get('dailyPairedHygrometry').children;
+  const seasonalChildren = elements.get('seasonalPairedHygrometry').children;
+  assert.ok(dailyChildren.some(child => child.tagName === 'div'));
+  assert.ok(seasonalChildren.some(child => child.tagName === 'div'));
+  assert.match(dailyChildren[0].textContent, /Période commune/);
+  assert.match(seasonalChildren[0].textContent, /Période commune/);
   const seasonalTable = elements.get('seasonalPairedHygrometry').children[0].children[0];
   assert.equal(seasonalTable.children[1].children.length, 4);
+});
+
+
+test('le profil 24 h expose la période et la couverture en excluant les trous de plus de deux heures', () => {
+  const rows = [
+    sample(11, 10, 8),
+    sample(11, 10, 9),
+    sample(11, 10, 12),
+    sample(11, 10, 13)
+  ];
+  const { coverage } = analyzeHourlyProfile24h(rows);
+
+  assert.equal(coverage.sampleCount, 4);
+  assert.equal(coverage.dayCount, 1);
+  assert.equal(coverage.daysWithAtLeastThreeSamples, 1);
+  assert.equal(coverage.observedHours, 2);
+  assert.equal(coverage.spanHours, 5);
+  assert.equal(coverage.coveragePercent, 40);
+  assert.equal(coverage.excludedGapCount, 1);
+  assert.equal(coverage.maxGapHours, 2);
 });
 
 test('le rendu reste explicite lorsque les données temporelles sont absentes', () => {
