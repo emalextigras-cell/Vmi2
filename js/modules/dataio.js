@@ -131,38 +131,91 @@ export function getColumnMapping(headerRow, groupRow = null) {
   return mapping;
 }
 
-/** Convertit une cellule importée en valeur exploitable.
- * @param {unknown} value Valeur brute de la cellule.
- * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
- * @returns {ParsedCell|null} Date convertie, ou null si la cellule est invalide.
+/** Construit un timestamp UTC représentant les composantes d'une date civile.
+ * @param {number} year Année.
+ * @param {number} month Mois (1-12).
+ * @param {number} day Jour du mois.
+ * @param {number} hour Heure locale.
+ * @param {number} minute Minute.
+ * @param {number} second Seconde.
+ * @returns {number} Valeur UTC des composantes civiles.
  */
-export function parseCell(value, spreadsheet = /** @type {SpreadsheetDateParser|null} */ (globalThis.XLSX)) {
-  if (typeof value === 'number' && value > 30000 && spreadsheet) {
+function wallClockUtc(year, month, day, hour, minute, second) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, 0);
+  return date.getTime();
+}
+
+/** Retourne les instants possibles pour une heure civile dans le fuseau local.
+ * Zéro candidat = heure inexistante ; deux candidats = heure répétée (DST).
+ */
+function localDateTimeCandidates(year, month, day, hour, minute, second) {
+  if (![year, month, day, hour, minute, second].every(Number.isInteger) ||
+      month < 1 || month > 12 || day < 1 || day > 31 ||
+      hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return [];
+  const wallUtc = wallClockUtc(year, month, day, hour, minute, second);
+  const calendar = new Date(wallUtc);
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 ||
+      calendar.getUTCDate() !== day) return [];
+  const offsets = new Set();
+  for (const delta of [-2, -1, 0, 1, 2]) {
+    offsets.add(new Date(wallUtc + delta * 86400000).getTimezoneOffset());
+  }
+  const candidates = [];
+  for (const offset of offsets) {
+    const timestamp = wallUtc + offset * 60000;
+    const local = new Date(timestamp);
+    if (local.getFullYear() === year && local.getMonth() === month - 1 &&
+        local.getDate() === day && local.getHours() === hour &&
+        local.getMinutes() === minute && local.getSeconds() === second) {
+      candidates.push(timestamp);
+    }
+  }
+  return [...new Set(candidates)].sort((a, b) => a - b);
+}
+
+/** Extrait les composantes civiles d'une cellule CSV ou tableur. */
+function getCellDateParts(value, spreadsheet) {
+  if (typeof value === 'number' && value > 30000 && spreadsheet?.SSF?.parse_date_code) {
     const c = spreadsheet.SSF.parse_date_code(value);
     if (!c) return null;
-    const year = c.y, month = c.m, day = c.d, second = Math.round(c.S);
-    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day) ||
-        month < 1 || month > 12 || day < 1 || day > 31 || c.H > 23 || c.M > 59 || second > 59) return null;
-    const date = new Date(year, month - 1, day, c.H, c.M, second);
-    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ||
-        date.getHours() !== c.H || date.getMinutes() !== c.M || date.getSeconds() !== second) return null;
-    return { t: new Date(year, month-1, day, c.H, c.M, second).getTime(),
-      rk: `${pad(day)}/${pad(month)}/${year} ${pad(c.H)}:${pad(c.M)}:${pad(second)}` };
+    const parts = { year: c.y, month: c.m, day: c.d, hour: c.H, minute: c.M, second: Math.round(c.S) };
+    return localDateTimeCandidates(parts.year, parts.month, parts.day,
+      parts.hour, parts.minute, parts.second).length >= 0 ? parts : null;
   }
-  if (typeof value === 'string') {
-    // Format français strict : refuser les dates impossibles et les suffixes
-    // parasites au lieu de laisser Date() normaliser silencieusement la valeur.
-    const m = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-    if (!m) return null;
-    const day=+m[1], month=+m[2], year=+m[3], hour=+m[4], minute=+m[5], second=+(m[6]||0);
-    if(month<1||month>12||day<1||hour>23||minute>59||second>59) return null;
-    const date=new Date(year,month-1,day,hour,minute,second);
-    if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day||
-       date.getHours()!==hour||date.getMinutes()!==minute||date.getSeconds()!==second) return null;
-    return { t: date.getTime(),
-      rk: `${pad(day)}/${pad(month)}/${year} ${pad(hour)}:${pad(minute)}:${pad(second)}` };
-  }
-  return null;
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  return {
+    day: Number(match[1]), month: Number(match[2]), year: Number(match[3]),
+    hour: Number(match[4]), minute: Number(match[5]), second: Number(match[6] || 0)
+  };
+}
+
+/** Indique si une cellule représente une heure civile inexistante lors du saut DST. */
+function isNonexistentLocalDateTime(value, spreadsheet) {
+  const parts = getCellDateParts(value, spreadsheet);
+  if (!parts) return false;
+  return localDateTimeCandidates(parts.year, parts.month, parts.day,
+    parts.hour, parts.minute, parts.second).length === 0;
+}
+
+/** Convertit une cellule en heure locale ; les heures répétées sont résolues par le parseur en lot.
+ * @param {unknown} value Valeur brute de la cellule.
+ * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
+ * @returns {ParsedCell|null} Date convertie, ou null si la cellule est invalide/inexistante.
+ */
+export function parseCell(value, spreadsheet = /** @type {SpreadsheetDateParser|null} */ (globalThis.XLSX)) {
+  const parts = getCellDateParts(value, spreadsheet);
+  if (!parts) return null;
+  const candidates = localDateTimeCandidates(parts.year, parts.month, parts.day,
+    parts.hour, parts.minute, parts.second);
+  if (!candidates.length) return null;
+  return {
+    t: candidates[0],
+    rk: `${pad(parts.day)}/${pad(parts.month)}/${parts.year} ${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`
+  };
 }
 
 /** Convertit une cellule numérique sans accepter de préfixe suivi de texte.
@@ -276,12 +329,19 @@ export function parseVmiInstallDate(rows, spreadsheet = null) {
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
  * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
  * @param {{sourceRowOffset?:number}} [options] Numéro de la première ligne physique (base 1) pour tracer les relevés.
- * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
+ * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,nonexistentLocalTimeRows:number,ambiguousLocalTimeRows:number,unresolvedAmbiguousDateRows:number,dstAdjustedRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
  */
 export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, options = {}) {
-  const result = { records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0, invalidDateRows: 0, noMeasurementRows: 0, duplicateTimestampCount: 0, conflictingTimestampCount: 0, conflictingTimestamps: /** @type {number[]} */ ([]) };
+  const result = {
+    records: /** @type {Partial<VmiRecord>[]} */ ([]), rowCount: 0, blankRows: 0,
+    invalidDateRows: 0, nonexistentLocalTimeRows: 0, ambiguousLocalTimeRows: 0,
+    unresolvedAmbiguousDateRows: 0, dstAdjustedRows: 0, noMeasurementRows: 0,
+    duplicateTimestampCount: 0, conflictingTimestampCount: 0,
+    conflictingTimestamps: /** @type {number[]} */ ([])
+  };
   if (!Array.isArray(rows)) return result;
   const dateColumn = mapping?.date ?? FALLBACK_COLUMN.date;
+  const parsedRows = [];
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
     result.rowCount++;
@@ -294,11 +354,63 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
       if (Number.isSafeInteger(options.sourceRowOffset) && options.sourceRowOffset > 0) {
         record.sourceRow = options.sourceRowOffset + index;
       }
-      result.records.push(record);
+      const match = record.rk.match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
+      const parts = match ? {
+        day: Number(match[1]), month: Number(match[2]), year: Number(match[3]),
+        hour: Number(match[4]), minute: Number(match[5]), second: Number(match[6])
+      } : null;
+      const candidates = parts ? localDateTimeCandidates(parts.year, parts.month, parts.day,
+        parts.hour, parts.minute, parts.second) : [];
+      if (candidates.length > 1) result.ambiguousLocalTimeRows++;
+      parsedRows.push({ record, index, parts, candidates });
+    } else {
+      if (isNonexistentLocalDateTime(row[dateColumn], spreadsheet)) {
+        result.nonexistentLocalTimeRows++;
+        result.invalidDateRows++;
+      } else if (!parseCell(row[dateColumn], spreadsheet)) result.invalidDateRows++;
+      else result.noMeasurementRows++;
     }
-    else if (!parseCell(row[dateColumn], spreadsheet)) result.invalidDateRows++;
-    else result.noMeasurementRows++;
   }
+
+  // Les heures répétées ne sont distinguables que si l'ordre source montre
+  // explicitement le recul de l'horloge (ex. 02:55 -> 02:00).
+  // Sans cette preuve, on exclut les lignes ambiguës du résultat analytique :
+  // l'archive source et les numéros de ligne restent conservés.
+  const byLocalDay = new Map();
+  for (const entry of parsedRows) {
+    if (!entry.parts) continue;
+    const key = `${entry.parts.year}-${entry.parts.month}-${entry.parts.day}`;
+    const group = byLocalDay.get(key) ?? [];
+    group.push(entry);
+    byLocalDay.set(key, group);
+  }
+  const unresolved = new Set();
+  for (const group of byLocalDay.values()) {
+    let rollbackIndex = -1;
+    for (let index = 1; index < group.length; index++) {
+      const previous = group[index - 1], current = group[index];
+      if (previous.parts.hour === 2 && current.parts.hour === 2 &&
+          (current.parts.hour * 3600 + current.parts.minute * 60 + current.parts.second) <
+          (previous.parts.hour * 3600 + previous.parts.minute * 60 + previous.parts.second) &&
+          previous.candidates.length > 1 && current.candidates.length > 1) {
+        rollbackIndex = index;
+        break;
+      }
+    }
+    for (let index = 0; index < group.length; index++) {
+      const entry = group[index];
+      if (entry.candidates.length < 2) continue;
+      if (rollbackIndex < 0) {
+        unresolved.add(entry);
+        result.unresolvedAmbiguousDateRows++;
+        continue;
+      }
+      entry.record.t = entry.candidates[index >= rollbackIndex ? entry.candidates.length - 1 : 0];
+      if (index >= rollbackIndex) result.dstAdjustedRows++;
+    }
+  }
+  result.records = parsedRows.filter(entry => !unresolved.has(entry)).map(entry => entry.record);
+
   const timestampGroups = new Map();
   for (const record of result.records) {
     const group = timestampGroups.get(record.t) ?? [];
