@@ -2,12 +2,13 @@
 /** @typedef {{schemaVersion:1,id:string,sha256:string,fileName:string,mimeType:string,size:number,lastModified:number|null,format:string,importedAt:string,lastImportedAt:string,importCount:number,blob:Blob}} SourceArchiveRecord */
 /** @typedef {{schemaVersion:1,archives:SourceArchiveIndexEntry[]}} SourceArchiveIndex */
 
+import { assertImportFileSize, assertSourceArchiveRestoreLimits } from './import-limits.js';
+
 const INDEX_KEY = 'sourceArchive:index';
 const ARCHIVE_KEY_PREFIX = 'sourceArchive:';
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const SUPPORTED_EXTENSIONS = new Set(['csv', 'xls', 'xlsx']);
 const storeQueues = new WeakMap();
-import { assertImportFileSize, assertSourceArchiveRestoreLimits } from './import-limits.js';
 
 /** Vérifie qu'une valeur expose l'API minimale d'un Blob/File.
  * @param {unknown} value Valeur à tester.
