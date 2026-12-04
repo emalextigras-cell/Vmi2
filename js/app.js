@@ -21,7 +21,7 @@ import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRo
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
-import { isPlausibleHumidity, isPlausibleTemperature } from './modules/data-quality.js';
+import { isPlausibleHumidity, isPlausibleTemperature, buildDataQualityMessage } from './modules/data-quality.js';
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
@@ -1633,24 +1633,12 @@ function render(){
  const quality=analysisContext.dataQuality;
  renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),analysisContext,onError:log});
  const qualityBox=$('dataQuality');
- const coreCoverage=quality.fieldCoverage.filter(field=>quality.coreSensorKeys.includes(String(field.key)));
- const missingDetails=coreCoverage.filter(field=>Number(field.missingCount)>0)
-  .map(field=>`${field.label} : ${field.missingCount} absent(s)`);
- const invalidDetails=quality.fields.map(field=>`${field.label} : ${field.invalidCount} aberrant(s)`);
- const coverageText=quality.total
-  ? `${quality.completeHygrometricRecords}/${quality.total} relevés avec les quatre mesures présentes (air intérieur et air entrant) (${fmt(quality.hygrometricCoveragePercent)} %).`
-  : 'Aucun relevé historique dans la période sélectionnée.';
- const missingText=missingDetails.length
-  ? ' Mesures absentes : '+missingDetails.join(' · ')+'.'
-  : '';
- const invalidText=invalidDetails.length
-  ? ` ${quality.affectedRecords} relevé(s) contiennent des valeurs physiquement improbables (${invalidDetails.join(' · ')}). Ces valeurs sont conservées dans l’historique et les exports, mais écartées des calculs concernés.`
-  : ' Aucune valeur physiquement aberrante détectée sur les capteurs contrôlés.';
- const spikeText=quality.transientSpikes.count
-  ? ' '+quality.transientSpikes.count+' pic(s) isolé(s) à vérifier : '+quality.transientSpikes.candidates.slice(0,5).map(item=>item.label+' ('+fmt(item.value)+' '+item.unit+', '+new Date(item.timestamp).toLocaleString('fr-FR')+')').join(' · ')+'. Un pic isolé est un indice de variation brusque, pas une preuve de panne.'
-  : ' Aucun pic isolé répondant aux critères temporels n’a été détecté.';
- qualityBox.className=quality.hasAnomalies||quality.transientSpikes.count?'advice warn':'advice';
- qualityBox.textContent='Contrôle qualité de l’historique analysé : '+coverageText+missingText+invalidText+spikeText+' Les données manquantes réduisent la couverture ; elles ne sont pas considérées comme des anomalies.';
+ const qualityMessage=buildDataQualityMessage(quality,{
+  formatNumber:fmt,
+  formatTimestamp:timestamp=>new Date(timestamp).toLocaleString('fr-FR')
+ });
+ qualityBox.className=qualityMessage.hasWarnings?'advice warn':'advice';
+ qualityBox.textContent='Contrôle qualité de l’historique analysé : '+qualityMessage.text;
  renderCharts(data,selectedDate,$);
  renderStateTelemetryPanel();
  renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData);
