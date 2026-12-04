@@ -50,12 +50,12 @@ function assertKnownFields(value, allowed, label) {
   if (unknown) throw new TypeError(label + ' : champ non reconnu "' + unknown + '".');
 }
 
-function validateBackupRecord(record, label) {
+function validateBackupRecord(record, label, { requireValidDate = true } = {}) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     throw new TypeError(label + ' doit être un objet.');
   }
   assertKnownFields(record, BACKUP_RECORD_FIELDS, label);
-  if (!Number.isFinite(record.t) || !Number.isFinite(new Date(record.t).getTime())) {
+  if (!Number.isFinite(record.t) || (requireValidDate && !Number.isFinite(new Date(record.t).getTime()))) {
     throw new TypeError(label + '.t doit être un horodatage numérique valide.');
   }
   for (const key of BACKUP_RECORD_NUMBERS) {
@@ -186,7 +186,9 @@ export function validateBackupPayload(backup) {
   }
   backup.hist.forEach((record, index) => validateBackupRecord(record, 'hist[' + index + ']'));
   if (Array.isArray(backup.live)) {
-    backup.live.forEach((record, index) => validateBackupRecord(record, 'live[' + index + ']'));
+    // Les relevés directs hors plage de Date restent écartés par la règle existante,
+    // sans faire échouer une restauration historique entière.
+    backup.live.forEach((record, index) => validateBackupRecord(record, 'live[' + index + ']', { requireValidDate: false }));
   }
   if (Array.isArray(backup.stateTelemetry)) {
     backup.stateTelemetry.forEach(validateStateTelemetryRecord);
