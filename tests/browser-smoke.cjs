@@ -1,0 +1,118 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+
+const cliPath = process.env.PLAYWRIGHT_CLI;
+assert.ok(cliPath, 'PLAYWRIGHT_CLI doit pointer vers le binaire Playwright installé par npm exec.');
+
+const playwrightPackage = path.dirname(fs.realpathSync(cliPath));
+const { chromium } = require(path.join(playwrightPackage, 'index.js'));
+
+const root = path.resolve(__dirname, '..');
+const contentTypes = {
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2'
+};
+
+function createStaticServer() {
+  return http.createServer((request, response) => {
+    const pathname = new URL(request.url || '/', 'http://127.0.0.1').pathname;
+    if (pathname === '/favicon.ico') {
+      response.writeHead(204).end();
+      return;
+    }
+
+    let relativePath;
+    try {
+      relativePath = decodeURIComponent(pathname).replace(/^\/+/, '');
+    } catch {
+      response.writeHead(400).end('Bad request');
+      return;
+    }
+
+    const requestedPath = path.resolve(root, relativePath || 'index.html');
+    if (requestedPath !== root && !requestedPath.startsWith(root + path.sep)) {
+      response.writeHead(403).end('Forbidden');
+      return;
+    }
+
+    let filePath = requestedPath;
+    try {
+      if (fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, 'index.html');
+      const body = fs.readFileSync(filePath);
+      response.writeHead(200, {
+        'Cache-Control': 'no-store',
+        'Content-Length': body.length,
+        'Content-Type': contentTypes[path.extname(filePath)] || 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end('Not found');
+    }
+  });
+}
+
+async function main() {
+  const server = createStaticServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  const address = server.address();
+  const url = `http://127.0.0.1:${address.port}/`;
+  let browser;
+
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage();
+    const browserErrors = [];
+
+    page.on('pageerror', error => browserErrors.push(`pageerror: ${error.message}`));
+    page.on('console', message => {
+      if (message.type() === 'error') browserErrors.push(`console: ${message.text()}`);
+    });
+
+    const response = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+    assert.equal(response.status(), 200, 'La page d’accueil doit répondre HTTP 200.');
+
+    await page.locator('main h1').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('main h1').textContent(), 'VMI Purevent');
+    assert.equal(await page.locator('.test-banner').textContent(), 'APPLICATION DE TEST — VMI-TEST');
+
+    const expectedSections = ['accueil', 'diagnostic', 'analyses', 'historique', 'reglages', 'donnees'];
+    for (const id of expectedSections) {
+      assert.equal(await page.locator(`#${id}`).count(), 1, `La section #${id} doit exister une seule fois.`);
+    }
+
+    await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
+    await page.locator('#diagnostic').waitFor({ state: 'visible' });
+    assert.equal(new URL(page.url()).hash, '#diagnostic');
+
+    await page.getByRole('link', { name: 'Analyses', exact: true }).click();
+    await page.locator('#analyses').waitFor({ state: 'visible' });
+    assert.equal(new URL(page.url()).hash, '#analyses');
+
+    await page.waitForTimeout(1000);
+    assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
+
+    console.log('Smoke test navigateur réussi : démarrage, sections principales et navigation Diagnostic/Analyses.');
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
