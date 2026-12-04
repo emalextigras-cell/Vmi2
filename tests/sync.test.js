@@ -146,7 +146,7 @@ test('trace séparément les lignes examinées, rejetées, ignorées, coupées e
     cutRows: 1, collectedRows: 1, parseFailures: 1
   });
   assert.equal(formatHistoryDownloadDiagnostics(diagnostics),
-    'lignes examinées 2 · en-têtes 1 · valides 1 · rejetées 1 · ignorées 1 · borne 1 · collectées 1 · échecs de décodage 1');
+    'lignes examinées 2 · en-têtes 1 · structurellement valides 1 · rejetées 1 · ignorées 1 · borne 1 · collectées 1 · échecs de décodage 1');
 });
 
 
