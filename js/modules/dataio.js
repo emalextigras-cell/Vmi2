@@ -405,21 +405,29 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
   }
   const unresolved = new Set();
   for (const group of byLocalDay.values()) {
-    let rollbackIndex = -1;
+    let transitionIndex = -1;
+    let sourceDirection = 0;
     for (let index = 1; index < group.length; index++) {
       const previous = group[index - 1], current = group[index];
-      if (previous.parts.hour === 2 && current.parts.hour === 2 &&
-          (current.parts.hour * 3600 + current.parts.minute * 60 + current.parts.second) <
-          (previous.parts.hour * 3600 + previous.parts.minute * 60 + previous.parts.second) &&
-          previous.candidates.length > 1 && current.candidates.length > 1) {
-        rollbackIndex = index;
+      if (previous.parts.hour !== 2 || current.parts.hour !== 2 ||
+          previous.candidates.length < 2 || current.candidates.length < 2) continue;
+      const previousClock = previous.parts.hour * 3600 + previous.parts.minute * 60 + previous.parts.second;
+      const currentClock = current.parts.hour * 3600 + current.parts.minute * 60 + current.parts.second;
+      if (currentClock < previousClock) {
+        transitionIndex = index;
+        sourceDirection = 1; // source ascendant : première occurrence, puis seconde.
+        break;
+      }
+      if (currentClock > previousClock) {
+        transitionIndex = index;
+        sourceDirection = -1; // source descendant : seconde occurrence, puis première.
         break;
       }
     }
     for (let index = 0; index < group.length; index++) {
       const entry = group[index];
       if (entry.candidates.length < 2) continue;
-      if (rollbackIndex < 0) {
+      if (transitionIndex < 0) {
         unresolved.add(entry);
         result.unresolvedAmbiguousDateRows++;
         result.unresolvedAmbiguousSourceRows.push(
@@ -427,8 +435,11 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
         );
         continue;
       }
-      entry.record.t = entry.candidates[index >= rollbackIndex ? entry.candidates.length - 1 : 0];
-      if (index >= rollbackIndex) result.dstAdjustedRows++;
+      const isSecondOccurrence = sourceDirection === 1
+        ? index >= transitionIndex
+        : index < transitionIndex;
+      entry.record.t = entry.candidates[isSecondOccurrence ? entry.candidates.length - 1 : 0];
+      if (isSecondOccurrence) result.dstAdjustedRows++;
     }
   }
   result.records = parsedRows.filter(entry => !unresolved.has(entry)).map(entry => entry.record);
