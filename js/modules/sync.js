@@ -78,3 +78,33 @@ export function classifyHistoryDownloadRow(signature, options) {
   options.seenSignatures.add(key);
   return 'collect';
 }
+
+/** Compteurs explicites du parcours de parsing d'un téléchargement historique. */
+const HISTORY_DOWNLOAD_DIAGNOSTIC_EVENTS = Object.freeze({
+  line: 'linesSeen', header: 'headerLines', valid: 'validRows', invalid: 'invalidRows',
+  skipped: 'skippedRows', cut: 'cutRows', collected: 'collectedRows', parseFailure: 'parseFailures'
+});
+
+/** @returns {Record<string,number>} Compteurs indépendants d'une session. */
+export function createHistoryDownloadDiagnostics() {
+  return Object.fromEntries(Object.values(HISTORY_DOWNLOAD_DIAGNOSTIC_EVENTS).map(key => [key, 0]));
+}
+
+/** @param {Record<string,number>} diagnostics @param {string} event */
+export function recordHistoryDownloadEvent(diagnostics, event) {
+  const key = HISTORY_DOWNLOAD_DIAGNOSTIC_EVENTS[event];
+  if (!diagnostics || !key) return;
+  diagnostics[key] = Number.isSafeInteger(diagnostics[key]) && diagnostics[key] >= 0 ? diagnostics[key] + 1 : 1;
+}
+
+/** Résumé lisible des lignes effectivement passées au parseur. */
+export function formatHistoryDownloadDiagnostics(diagnostics) {
+  const values = diagnostics || {};
+  const count = key => Number.isSafeInteger(values[key]) ? values[key] : 0;
+  return [
+    `lignes examinées ${count('linesSeen')}`, `en-têtes ${count('headerLines')}`,
+    `valides ${count('validRows')}`, `rejetées ${count('invalidRows')}`,
+    `ignorées ${count('skippedRows')}`, `borne ${count('cutRows')}`,
+    `collectées ${count('collectedRows')}`, `échecs de décodage ${count('parseFailures')}`
+  ].join(' · ');
+}
