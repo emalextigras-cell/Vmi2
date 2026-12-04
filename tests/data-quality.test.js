@@ -302,3 +302,18 @@ test('les pics portés par une trame de remplacement ne sont pas signalés', () 
   assert.equal(result.transientSpikes.count, 0);
   assert.equal(result.transientSpikes.recordCount, 0);
 });
+
+
+test('les pics transitoires sur les sondes cœur sont exclus des paires exploitables', () => {
+  const start = 1_800_000_000_000;
+  const rows = [
+    { t: start, st: 20, sh: 50, te: 12, he: 60 },
+    { t: start + 5 * 60_000, st: 20, sh: 50, te: 12, he: 95 },
+    { t: start + 10 * 60_000, st: 20, sh: 50, te: 12, he: 61 }
+  ];
+  const result = summarizeDataQuality(rows);
+  assert.equal(result.presentHygrometricRecords, 3);
+  assert.equal(result.incompleteHygrometricRecords, 0);
+  assert.equal(result.transientSpikes.recordCount, 1);
+  assert.equal(result.completeHygrometricRecords, 2);
+});
