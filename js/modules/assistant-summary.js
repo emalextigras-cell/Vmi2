@@ -203,7 +203,8 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
   );
   const readyPairs = speedTime.comparisons.filter(item => item.ready);
   // Pour parler d'un effet possible d'une vitesse, on exige au moins deux créneaux
-  // comparables et cinq jours communs par créneau. La comparaison reste descriptive.
+  // comparables et cinq jours qualifiés, avec trois relevés par mode et par jour.
+  // La comparaison reste descriptive.
   const pairedSpeedResults = readyPairs.map(item => ({
     ...item,
     indoorHADifference: median(item.first.daily.map((day, index) =>
@@ -222,10 +223,10 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
     .map(([key, items]) => ({ key, items, difference: median(items.map(item => item.indoorHADifference)) }))
     .sort((a, b) => b.items.length - a.items.length)[0] || null;
   speedDetails.push(readyPairs.length
-    ? readyPairs.length + ' comparaison(s) horaire(s) valides entre niveaux manuels, avec au moins 10 relevés par niveau et 5 jours communs. Exemple : ' +
+    ? readyPairs.length + ' comparaison(s) horaire(s) valides entre niveaux manuels, avec au moins 10 relevés par niveau et 5 jours qualifiés (3 relevés par mode et par jour). Exemple : ' +
       readyPairs.slice(0, 4).map(item =>
         item.label + ', niveaux ' + item.speeds.join('/') + ', ' +
-        item.sharedDayCount + ' jour(s) commun(s), différence d’écart HA ' +
+        item.qualifiedDayCount + ' jour(s) qualifié(s), différence d’écart HA ' +
         signed(item.medianDeltaHADifference, 'g/m³')
       ).join(' ; ') + '.'
     : 'Aucune comparaison horaire entre vitesses ne satisfait les critères de dates communes et d’effectifs.');
@@ -488,7 +489,7 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
   if (readyPairs.length) {
     const examples = readyPairs.slice(0, 2).map(item =>
       item.label + ' (niveaux ' + item.speeds.join('/') + ', ' +
-      item.sharedDayCount + ' jours communs, écart HA ' +
+      item.qualifiedDayCount + ' jours qualifiés, écart HA ' +
       signed(item.medianDeltaHADifference, 'g/m³') + ')'
     );
     recommendations.push(recommendation(
