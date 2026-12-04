@@ -175,13 +175,16 @@ test('le traitement réel des lignes trace invalides, ignorées, la borne et le 
   const row = (date, d) => [date, '', '', '', '', '', '', '', '', '', '', String(d)].join('|');
 
   assert.equal(processHistoryDownloadLine('invalid', download, handlers), 'invalid');
+  download.knownSigs.add('12/04/2018 08:24:02|158');
+  assert.equal(processHistoryDownloadLine(row('12/04/2018 08:24:02', 158), download, handlers), 'skipped');
   assert.equal(processHistoryDownloadLine(row('12/04/2018 07:24:02', 159), download, handlers), 'cut');
   assert.equal(download.reachedCut, true);
   assert.equal(processHistoryDownloadLine(row('13/04/2018 07:24:02', 160), download, handlers), 'ignored');
   assert.equal(download.rows.length, 0);
-  assert.equal(diagnostics.linesSeen, 2);
-  assert.equal(diagnostics.validRows, 1);
+  assert.equal(diagnostics.linesSeen, 3);
+  assert.equal(diagnostics.validRows, 2);
   assert.equal(diagnostics.invalidRows, 1);
+  assert.equal(diagnostics.skippedRows, 1);
   assert.equal(diagnostics.cutRows, 1);
   assert.equal(diagnostics.collectedRows, 0);
 
