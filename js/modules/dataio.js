@@ -413,14 +413,14 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
           previous.candidates.length < 2 || current.candidates.length < 2) continue;
       const previousClock = previous.parts.hour * 3600 + previous.parts.minute * 60 + previous.parts.second;
       const currentClock = current.parts.hour * 3600 + current.parts.minute * 60 + current.parts.second;
-      if (currentClock < previousClock) {
-        transitionIndex = index;
-        sourceDirection = 1; // source ascendant : première occurrence, puis seconde.
-        break;
+      const stepDirection = Math.sign(currentClock - previousClock);
+      if (stepDirection === 0) continue;
+      if (sourceDirection === 0) {
+        sourceDirection = stepDirection;
+        continue;
       }
-      if (currentClock > previousClock) {
+      if (stepDirection !== sourceDirection) {
         transitionIndex = index;
-        sourceDirection = -1; // source descendant : seconde occurrence, puis première.
         break;
       }
     }
