@@ -22,6 +22,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Générer temporairement le lockfile ESLint
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Exporter le lockfile généré
+        uses: actions/upload-artifact@v4
+        with:
+          name: vmi20-package-lock
+          path: package-lock.json
+          if-no-files-found: error
       - name: Installer les dépendances verrouillées
         run: npm ci
       - name: Vérifier la syntaxe de l’application
