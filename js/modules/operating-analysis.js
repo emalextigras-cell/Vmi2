@@ -86,8 +86,8 @@ export function analyzeSpeedLevels(data, minSamples = 10, targetRH = 50) {
  * @param {AnalysisOptions} options Seuils minimaux de comparaison.
  * @returns {import('../types/vmi-types.js').SpeedTimeContextResult} Groupes horaires et comparaisons descriptives.
  */
-export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = {}) {
-  for (const [name, value] of Object.entries({ minSamples, minDays })) {
+export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2, minSamplesPerDay = 3 } = {}) {
+  for (const [name, value] of Object.entries({ minSamples, minDays, minSamplesPerDay })) {
     if (!Number.isInteger(value) || value <= 0) {
       throw new RangeError(`${name} doit être un entier strictement positif.`);
     }
@@ -151,22 +151,29 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
       const firstDays=bySpeedBucketDay.get(pair[0]+':'+bucket)||new Map();
       const secondDays=bySpeedBucketDay.get(pair[1]+':'+bucket)||new Map();
       const sharedDayKeys=[...firstDays.keys()].filter(day=>secondDays.has(day)).sort();
-      const firstDaySamples=sharedDayKeys.map(day=>firstDays.get(day));
-      const secondDaySamples=sharedDayKeys.map(day=>secondDays.get(day));
+      // Une date n'est comparable que si les deux modes y disposent chacun
+      // d'au moins minSamplesPerDay relevés : les journées trop peu documentées
+      // ne doivent pas suffire à rendre une comparaison prête.
+      const qualifiedDayKeys=sharedDayKeys.filter(day=>
+        firstDays.get(day).length>=minSamplesPerDay&&secondDays.get(day).length>=minSamplesPerDay
+      );
+      const firstDaySamples=qualifiedDayKeys.map(day=>firstDays.get(day));
+      const secondDaySamples=qualifiedDayKeys.map(day=>secondDays.get(day));
       const firstSamples=firstDaySamples.flat();
       const secondSamples=secondDaySamples.flat();
-      const ready=sharedDayKeys.length>=minDays&&firstSamples.length>=minSamples&&secondSamples.length>=minSamples;
+      const ready=qualifiedDayKeys.length>=minDays&&firstSamples.length>=minSamples&&secondSamples.length>=minSamples;
       const firstStats=ready?summarize(firstDaySamples):null;
       const secondStats=ready?summarize(secondDaySamples):null;
       const comparison={
         bucket,label:buckets[bucket],speeds: /** @type {[number,number]} */ (pair),
         sharedDayCount:sharedDayKeys.length,
+        qualifiedDayCount:qualifiedDayKeys.length,
         sampleCountFirst:firstSamples.length,
         sampleCountSecond:secondSamples.length,
         ready,
-        reason:ready?null:sharedDayKeys.length<minDays
-          ? 'Pas assez de dates communes'
-          : 'Pas assez de relevés sur les dates communes',
+        reason:ready?null:qualifiedDayKeys.length<minDays
+          ? `Pas assez de dates communes avec au moins ${minSamplesPerDay} relevés par mode`
+          : 'Pas assez de relevés sur les dates communes retenues',
         first:firstStats,
         second:secondStats,
         medianIncomingHADifference:ready?median(firstStats.daily.map((day,index)=>
@@ -175,7 +182,8 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
         medianDeltaHADifference:ready?median(firstStats.daily.map((day,index)=>
           (secondStats.daily[index].medianDeltaHA??NaN)-(day.medianDeltaHA??NaN)
         )):null,
-        sharedDayKeys
+        sharedDayKeys,
+        qualifiedDayKeys
       };
       comparisons.push(comparison);
       for(const [speed,stats,otherSpeed,sampleCount] of [
@@ -185,7 +193,8 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
         const key=speed+':'+bucket;
         const candidate={
           speed,bucket,label:buckets[bucket],otherSpeed,
-          sampleCount,dayCount:sharedDayKeys.length,sharedDays:sharedDayKeys.length,
+          sampleCount,dayCount:qualifiedDayKeys.length,sharedDays:qualifiedDayKeys.length,
+          sharedDayCount:sharedDayKeys.length,qualifiedDayCount:qualifiedDayKeys.length,
           ready,stats
         };
         const current=groupCandidates.get(key);
@@ -212,7 +221,7 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
         rpmSamples:candidate.stats?.rpmSamples??0
       }:{
         speed,bucket,label:buckets[bucket],otherSpeed:null,
-        sampleCount:0,dayCount:0,sharedDays:0,ready:false,
+        sampleCount:0,dayCount:0,sharedDays:0,sharedDayCount:0,qualifiedDayCount:0,ready:false,
         medianRH:null,medianIndoorHA:null,medianIncomingHA:null,
         medianDeltaHA:null,deltaSamples:0,medianRPM:null,rpmSamples:0
       });
@@ -223,6 +232,7 @@ export function analyzeSpeedTimeContext(data, { minSamples = 5, minDays = 2 } = 
     comparisons,
     minSamples,
     minDays,
+    minSamplesPerDay,
     comparableBuckets:[...new Set(comparisons.filter(c=>c.ready).map(c=>c.bucket))]
   };
 }

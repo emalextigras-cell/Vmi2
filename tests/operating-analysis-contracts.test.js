@@ -45,7 +45,7 @@ test('compare les niveaux manuels uniquement dans la même tranche et sur les m�
   const rows = [];
   for (const day of [10, 11]) {
     for (const vmiModeRaw of [1, 2]) {
-      for (let sample = 0; sample < (day === 10 ? 3 : 2); sample++) {
+      for (let sample = 0; sample < 3; sample++) {
         rows.push({
           t: Date.UTC(2026, 10, day, 10, sample * 5),
           vmiModeRaw,
@@ -60,11 +60,11 @@ test('compare les niveaux manuels uniquement dans la même tranche et sur les m�
       }
     }
   }
-  const result = analyzeSpeedTimeContext(rows, { minSamples: 5, minDays: 2 });
+  const result = analyzeSpeedTimeContext(rows, { minSamples: 6, minDays: 2 });
   assert.deepEqual(result.comparableBuckets, [1]);
   const comparable = result.groups.filter(group => group.bucket === 1 && group.ready);
   assert.deepEqual(comparable.map(group => group.speed), [1, 2]);
-  assert.ok(comparable.every(group => group.sampleCount === 5 && group.dayCount === 2 && group.sharedDays === 2));
+  assert.ok(comparable.every(group => group.sampleCount === 6 && group.dayCount === 2 && group.sharedDays === 2));
 });
 
 test('refuse la comparaison horaire lorsque les niveaux ne sont pas présents les mêmes jours', () => {

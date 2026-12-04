@@ -167,7 +167,9 @@ test('analyzeSpeedTimeContext rejette les paramètres de comparaison invalides',
     { minDays: 0 },
     { minDays: -1 },
     { minDays: 2.5 },
-    { minDays: Infinity }
+    { minDays: Infinity },
+    { minSamplesPerDay: 0 },
+    { minSamplesPerDay: 1.5 }
   ]) {
     assert.throws(
       () => analyzeSpeedTimeContext([], options),
@@ -186,10 +188,14 @@ test('analyzeSpeedTimeContext conserve ses seuils par défaut et accepte des ent
   const defaults = analyzeSpeedTimeContext([]);
   assert.equal(defaults.minSamples, 5);
   assert.equal(defaults.minDays, 2);
+  assert.equal(defaults.minSamplesPerDay, 3);
 
   const custom = analyzeSpeedTimeContext([], { minSamples: 1, minDays: 1 });
   assert.equal(custom.minSamples, 1);
   assert.equal(custom.minDays, 1);
+  assert.equal(custom.minSamplesPerDay, 3);
+  const customDaily = analyzeSpeedTimeContext([], { minSamplesPerDay: 2 });
+  assert.equal(customDaily.minSamplesPerDay, 2);
 });
 
 test('analyzeSpeedLevels rejette un minimum de mesures invalide', () => {
@@ -288,7 +294,7 @@ test('analyzeSpeedTimeContext dédoublonne les observations par mode et horodata
     { t: timestamp, vmiModeRaw: 1, st: 20, sh: 50, te: 10, he: 60 },
     { t: timestamp, vmiModeRaw: 1, st: 20, sh: 70, te: 10, he: 60 },
     { t: at(12, 9), vmiModeRaw: 2, st: 20, sh: 60, te: 10, he: 60 }
-  ], { minSamples: 1, minDays: 1 });
+  ], { minSamples: 1, minDays: 1, minSamplesPerDay: 1 });
   const comparison = result.comparisons.find(item => item.bucket === 1 && item.speeds[0] === 1 && item.speeds[1] === 2);
 
   assert.equal(comparison.sampleCountFirst, 1);
