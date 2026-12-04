@@ -67,3 +67,65 @@ test('une plage personnalisée invalide ou inversée ne sélectionne aucun relev
     maxTimestamp: history.at(-1).t
   }), []);
 });
+
+
+const QUARANTINED_ARCHIVE_ID = '6192a3f4e9f5a0b4abbecaeb8e784155c9b9d4f914093073a97ebe51de6d016a';
+const QUARANTINED_FILE = '00_A0_50_48_B4_A3-2026-11-08-21_06.xlsx';
+
+function makeQuarantineRecord(sourceRow, overrides = {}) {
+  const minuteOffset = sourceRow - 5;
+  const date = new Date(Date.UTC(2026, 5, 11, 0, 47 + minuteOffset, 33));
+  const pad = value => String(value).padStart(2, '0');
+  return {
+    t: date.getTime(),
+    rk: `11/06/2026 ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`,
+    sourceArchiveId: QUARANTINED_ARCHIVE_ID,
+    sourceFileName: QUARANTINED_FILE,
+    sourceRow,
+    ...overrides
+  };
+}
+
+test('exclut analytiquement les seules lignes 5 à 81 de l’archive XLSX identifiée', () => {
+  const quarantined = makeQuarantineRecord(5);
+  const afterRange = makeQuarantineRecord(82);
+  const otherArchive = makeQuarantineRecord(5, {
+    sourceArchiveId: 'another-archive',
+    sourceFileName: 'another.csv'
+  });
+  const sameHashDifferentName = makeQuarantineRecord(5, {
+    sourceFileName: 'renamed.xlsx'
+  });
+  const rows = [quarantined, afterRange, otherArchive, sameHashDifferentName];
+
+  const selected = selectAnalysisRange(rows, {
+    period: 'season',
+    maxTimestamp: Date.UTC(2026, 11, 31)
+  });
+
+  assert.equal(selected.length, 3);
+  assert.ok(selected.includes(afterRange));
+  assert.ok(selected.includes(otherArchive));
+  assert.ok(selected.includes(sameHashDifferentName));
+  assert.equal(rows.length, 4);
+  assert.equal(Object.hasOwn(quarantined, 'analysisExcluded'), false);
+});
+
+test('résume les 77 lignes quarantainées sans modifier les relevés', async () => {
+  const { summarizeKnownAnalysisExclusions } = await import('../js/modules/analysis-exclusions.js');
+  const rows = Array.from({ length: 77 }, (_, index) => makeQuarantineRecord(index + 5));
+  const before = rows.map(row => ({ ...row }));
+
+  const summary = summarizeKnownAnalysisExclusions(rows);
+
+  assert.equal(summary.count, 77);
+  assert.deepEqual(summary.archives, [{
+    fileName: QUARANTINED_FILE,
+    firstSourceRow: 5,
+    lastSourceRow: 81,
+    reason: 'duplicate-cross-archive-sequence',
+    description: 'Séquence strictement identique retrouvée dans une archive CSV à une date calendaire différente.',
+    count: 77
+  }]);
+  assert.deepEqual(rows, before);
+});

@@ -41,6 +41,7 @@ import { renderTemporalAnalysisDetails } from './modules/temporal-analysis-rende
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
 import { selectAnalysisRange } from './modules/analysis-selection.js';
+import { summarizeKnownAnalysisExclusions } from './modules/analysis-exclusions.js';
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
@@ -1664,6 +1665,13 @@ function render(){
  });
  qualityBox.className=qualityMessage.hasWarnings?'advice warn':'advice';
  qualityBox.textContent='Contrôle qualité de l’historique analysé : '+qualityMessage.text;
+ const analysisExclusions=summarizeKnownAnalysisExclusions(hist);
+ if(analysisExclusions.count){
+  const archive=analysisExclusions.archives[0];
+  qualityBox.textContent+=' Quarantaine analytique réversible sur l’historique complet : '+archive.count+
+   ' relevé(s) du fichier '+archive.fileName+' (lignes source '+archive.firstSourceRow+' à '+archive.lastSourceRow+
+   ') exclus des analyses M3, car une séquence strictement identique a été retrouvée dans une archive CSV à une date différente. Les relevés, les dates et les archives originales restent inchangés.';
+ }
  renderCharts(data,selectedDate,$);
  renderStateTelemetryPanel();
  renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData);

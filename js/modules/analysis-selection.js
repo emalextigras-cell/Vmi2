@@ -3,6 +3,7 @@
  * Les fenêtres relatives sont ancrées sur le dernier relevé admissible, comme l'historique.
  */
 import { selectDataRange } from './history-selection.js';
+import { filterAnalyticallyEligibleRecords } from './analysis-exclusions.js';
 
 function localDayStart(value) {
   const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -36,14 +37,14 @@ export function selectAnalysisRange(records, {
     end.setDate(end.getDate() + 1);
     const endExclusive = end.getTime();
     if (!Number.isFinite(endExclusive) || endExclusive <= start) return [];
-    return selectDataRange(records, { daysSetting: 0, maxTimestamp })
-      .filter(row => row.t >= start && row.t < endExclusive);
+    return filterAnalyticallyEligibleRecords(selectDataRange(records, { daysSetting: 0, maxTimestamp })
+      .filter(row => row.t >= start && row.t < endExclusive));
   }
 
   const daysByPeriod = { '24h': 1, '7d': 7, '30d': 30, season: 0 };
   if (!Object.hasOwn(daysByPeriod, period)) return [];
-  return selectDataRange(records, {
+  return filterAnalyticallyEligibleRecords(selectDataRange(records, {
     daysSetting: daysByPeriod[period],
     maxTimestamp
-  });
+  }));
 }
