@@ -197,3 +197,24 @@ export function buildHistoryBackfillCandidateDiagnostics(candidates, outcomes = 
     };
   });
 }
+
+
+/**
+ * Relie chaque candidat Bluetooth à l'objet qui entre réellement dans ingest().
+ * Les deux tableaux sont alimentés dans le même ordre : onCollected intervient
+ * juste après rows.push(), puis markHistoryRows() conserve cet ordre en clonant.
+ * En cas de désalignement, ne pas produire de diagnostics potentiellement faux.
+ *
+ * @param {Array<{record:object,rawDate:string,counter:number}>} candidates
+ * @param {Array<object>} records
+ * @returns {Array<{record:object,rawDate:string,counter:number}>}
+ */
+export function bindHistoryBackfillCandidateRecords(candidates, records) {
+  if (!Array.isArray(candidates) || !Array.isArray(records) || candidates.length !== records.length) {
+    return [];
+  }
+  return candidates.map((candidate, index) => ({
+    ...candidate,
+    record: records[index]
+  }));
+}
