@@ -293,3 +293,27 @@ test('une date calendaire impossible reste distincte d’une heure inexistante D
   assert.equal(result.nonexistentLocalTimeRows, 0);
   assert.equal(result.records.length, 0);
 });
+
+
+test('résout aussi l’heure répétée lorsque le CSV VMI+ est trié du plus récent au plus ancien', t => {
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Europe/Paris') {
+    t.skip('Ce cas DST est exécuté dans le job Europe/Paris de la matrice CI.');
+    return;
+  }
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([
+    ['25/10/2026 03:00:00', '1', '121'],
+    ['25/10/2026 02:55:00', '1', '122'],
+    ['25/10/2026 02:30:00', '1', '122'],
+    ['25/10/2026 02:00:00', '1', '122'],
+    ['25/10/2026 02:55:00', '1', '121'],
+    ['25/10/2026 02:30:00', '1', '121'],
+    ['25/10/2026 02:00:00', '1', '121'],
+    ['25/10/2026 01:55:00', '1', '121']
+  ], null, mapping);
+  assert.equal(result.records.length, 8);
+  assert.equal(result.unresolvedAmbiguousDateRows, 0);
+  assert.equal(result.dstAdjustedRows, 3);
+  assert.equal(result.records[2].t - result.records[5].t, 3600000);
+  assert.ok(result.records.every((record, index, records) => index === 0 || record.t <= records[index - 1].t));
+});
