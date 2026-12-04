@@ -24,6 +24,6 @@ export function formatDiagnosisConfidence(result, formatNumber = value =>
     ' · ' + daysWithEnoughSamples + ' jour(s) avec au moins ' + minimumDailySamples + ' relevé(s)' +
     ' · ' + number(Number.isFinite(result?.observedHours) ? result.observedHours : 0) + ' h exploitables' +
     ' · couverture temporelle ' + coverage +
-    ' · ' + accepted + ' des lignes retenues' +
+    ' · taux de rétention des relevés transmis : ' + accepted +
     '. Ce niveau évalue la qualité de l’historique, pas l’état physique de la VMI.';
 }
