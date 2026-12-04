@@ -17,7 +17,7 @@ import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-h
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, formatHistoryDownloadStopReason, processHistoryDownloadLine } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics, bindHistoryBackfillCandidateRecords } from './modules/history-backfill.js';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, detectCrossArchiveDateConflicts, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
@@ -954,15 +954,40 @@ $('fx').onchange=async e=>{
     sourceArchiveId:sourceArchive.id,
     sourceFileName:sourceArchive.fileName
    }));
+   const dateConflicts=detectCrossArchiveDateConflicts(records,hist);
+   if(dateConflicts.length){
+    const evidence=dateConflicts.slice(0,4).map(conflict=>
+     (conflict.existingFileName||'archive existante')+' ('+conflict.existingDate+') ↔ '+
+     sourceArchive.fileName+' ('+conflict.incomingDate+') : '+
+     conflict.matchingRecordCount+' relevé(s) strictement identique(s) aux heures '+conflict.matchingTimes.slice(0,6).join(', ')+(conflict.matchingTimes.length>6?'…':'')
+    ).join('\n');
+    const warning='Conflit de dates probable entre archives :\n'+evidence+
+     '\n\nLes mesures et heures correspondent exactement, mais les dates calendaires diffèrent. '+
+     'VMI2 ne sait pas déterminer automatiquement quelle date est correcte. Aucune date ne sera corrigée automatiquement. '+
+     'Le fichier original vient d’être archivé.\n\nContinuer à intégrer les relevés avec leurs dates d’origine ? '+
+     'Choisis Annuler pour conserver uniquement l’archive et ne rien ajouter à l’historique.';
+    if(!window.confirm(warning)){
+     return {...parsed,records,ingestion:null,installDate,installDateDetected:Boolean(parsedInstallDate),
+      conflictingRecordCount:0,dateConflicts,cancelledDueToDateConflict:true};
+    }
+   }
    const conflictPartition=partitionConflictingImportRecords(records,parsed.conflictingTimestamps);
    const ingestion=await ingest(records,'Import',Date.now(),{installDate,excludedRecords:conflictPartition.conflictingRecords});
-   return {...parsed,records,ingestion,installDate,installDateDetected:Boolean(parsedInstallDate),conflictingRecordCount:conflictPartition.conflictingRecords.length};
+   return {...parsed,records,ingestion,installDate,installDateDetected:Boolean(parsedInstallDate),
+    conflictingRecordCount:conflictPartition.conflictingRecords.length,dateConflicts,cancelledDueToDateConflict:false};
   });
-  const installDateLabel=imported.installDate?new Date(imported.installDate+'T00:00:00').toLocaleDateString('fr-FR'):'non renseignée';
-  const installDateStatus=imported.installDateDetected?'date d’installation détectée dans le fichier':meta.vmiInstallDate?'date d’installation mémorisée réutilisée':'aucune date d’installation disponible';
-  const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.factoryTestCount} essai(s) d’usine conservé(s) hors analyses (${installDateStatus} : ${installDateLabel}), ${imported.ingestion.keptCount} relevé(s) opérationnel(s) admissible(s), ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
-  $('importInfo').textContent=details;
-  log(details);
+  if(imported.cancelledDueToDateConflict){
+   const details='Import suspendu : conflit de dates entre archives. Aucun relevé n’a été ajouté à l’historique ; le fichier original reste archivé ('+
+    archive.metadata.fileName+', SHA-256 '+archive.id.slice(0,12)+'…). Vérifie les dates avant de relancer l’import.';
+   $('importInfo').textContent=details;
+   log(details);
+  }else{
+   const installDateLabel=imported.installDate?new Date(imported.installDate+'T00:00:00').toLocaleDateString('fr-FR'):'non renseignée';
+   const installDateStatus=imported.installDateDetected?'date d’installation détectée dans le fichier':meta.vmiInstallDate?'date d’installation mémorisée réutilisée':'aucune date d’installation disponible';
+   const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.factoryTestCount} essai(s) d’usine conservé(s) hors analyses (${installDateStatus} : ${installDateLabel}), ${imported.ingestion.keptCount} relevé(s) opérationnel(s) admissible(s), ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s), ${imported.dateConflicts.length} séquence(s) de dates inter-archives détectée(s) et acceptée(s) explicitement).`;
+   $('importInfo').textContent=details;
+   log(details);
+  }
   void updateBackupSourceEstimate();
  }catch(err){
   if(err instanceof SourceImportError){

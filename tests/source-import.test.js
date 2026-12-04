@@ -146,3 +146,20 @@ test('l’ingestion retire les conflits admissibles avant commitHistorySync', as
   assert.match(ingest, /importedRecords:\[\.\.\.importable,\.\.\.factoryTestRecords\]/);
   assert.match(app, /hist=markFactoryTestRecords\(hist,meta\.vmiInstallDate\)/);
 });
+
+
+test('l’import suspend l’intégration après détection d’un conflit de dates entre archives', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('archiveAndImportSource(file');
+  const end = app.indexOf('void updateBackupSourceEstimate();', start);
+  const handler = app.slice(start, end);
+  const detection = handler.indexOf('detectCrossArchiveDateConflicts(records,hist)');
+  const confirmation = handler.indexOf('window.confirm(warning)');
+  const ingestion = handler.indexOf("await ingest(records,'Import'");
+  assert.ok(detection >= 0);
+  assert.ok(confirmation > detection);
+  assert.ok(ingestion > confirmation);
+  assert.match(handler, /cancelledDueToDateConflict:true/);
+  assert.match(handler, /Aucune date ne sera corrigée/);
+  assert.match(handler, /le fichier original reste archivé/);
+});
