@@ -105,12 +105,24 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
   const sections = [];
 
   const qualityDetails = [
-    quality.completeHygrometricRecords + ' relevés sur ' + quality.total +
-      ' contiennent les quatre mesures nécessaires (température et humidité du salon et de l’air entrant), soit ' +
-      percent(quality.hygrometricCoveragePercent) + '.',
-    quality.affectedRecords + ' relevé(s) contiennent au moins une valeur physiquement improbable ; ces valeurs restent dans l’historique mais sont écartées des calculs concernés.',
-    quality.transientSpikes.count + ' pic(s) isolé(s) répondent aux critères de surveillance. Un pic est à vérifier, pas une preuve de panne.',
-    ...quality.fieldCoverage.map(field => field.label + ' : ' + field.validCount + ' valeur(s) valide(s), ' + field.missingCount + ' manquante(s), ' + field.invalidCount + ' aberrante(s) (' + percent(field.coveragePercent) + ' de couverture).'),
+    'Mesures hygrométriques cœur présentes : ' + quality.presentHygrometricRecords + '/' + quality.total + '.',
+    quality.incompleteHygrometricRecords > 0
+      ? quality.incompleteHygrometricRecords + ' relevé(s) avec au moins une mesure cœur manquante.'
+      : 'Aucune mesure hygrométrique cœur manquante.',
+    quality.placeholderRecords + ' trame(s) de remplacement 20 °C / 50 % exclue(s) des analyses hygrométriques.',
+    'Paires hygrométriques réellement exploitables : ' + quality.completeHygrometricRecords + '/' +
+      quality.total + ' (' + percent(quality.hygrometricCoveragePercent) + ').',
+    quality.invalidValueRecords > 0
+      ? quality.invalidValueRecords + ' relevé(s) avec au moins une valeur physiquement hors plage.'
+      : 'Aucune valeur physiquement hors plage détectée sur les capteurs contrôlés.',
+    quality.transientSpikes.count + ' mesure(s) candidate(s) de pic isolé sur ' +
+      quality.transientSpikes.recordCount + ' relevé(s) distinct(s). Un pic est à vérifier, pas une preuve de panne.',
+    ...quality.fieldCoverage.map(field =>
+      field.label + ' : ' + field.usableValidCount + ' mesure(s) exploitable(s), ' +
+      field.placeholderCount + ' valeur(s) de remplacement, ' + field.missingCount +
+      ' manquante(s), ' + field.invalidCount + ' hors plage (' +
+      percent(field.usableCoveragePercent) + ' de couverture exploitable).'
+    ),
     confidence
   ];
   if (diagnosis.excludedGapCount) {
@@ -121,7 +133,8 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
   sections.push(section(
     'quality', 'Fiabilité des données', level === 'faible' ? 'attention' : 'available',
     quality.total + ' relevés examinés sur la période ' + periodText + '. ' +
-      quality.completeHygrometricRecords + ' disposent des quatre mesures hygrométriques nécessaires.',
+      quality.presentHygrometricRecords + ' disposent des quatre mesures cœur présentes ; ' +
+      quality.completeHygrometricRecords + ' paires sont réellement exploitables.',
     qualityDetails
   ));
 
@@ -417,11 +430,11 @@ export function buildVmiAssistantSummary(data, options = {}, analysisContext = n
       'La couverture ou le nombre de journées valides ne permet pas encore un diagnostic robuste.'
     ));
   }
-  if (quality.affectedRecords) {
+  if (quality.invalidValueRecords > 0) {
     recommendations.push(recommendation(
       'à vérifier', 'Contrôler les valeurs hors limites',
       'Repère les dates et les sondes concernées dans « Fiabilité des données ». Compare-les aux conditions réelles ; ne conclus à un défaut que si les écarts se répètent.',
-      quality.affectedRecords + ' relevé(s) contiennent au moins une valeur hors des limites de plausibilité. Les pics isolés plausibles restent signalés dans les détails, sans déclencher à eux seuls une alerte.'
+      quality.invalidValueRecords + ' relevé(s) contiennent au moins une valeur hors des limites de plausibilité. Les trames de remplacement sont comptées séparément ; les pics isolés plausibles restent signalés sans déclencher à eux seuls une alerte.'
     ));
   }
   const recentRH = daily.latest?.medianRH;
