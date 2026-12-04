@@ -407,6 +407,7 @@ test('détecte une séquence identique entre archives lorsque les dates diffère
   assert.equal(result[0].incomingDate, '2026-11-03');
   assert.equal(result[0].existingDate, '2026-11-11');
   assert.equal(result[0].matchingRecordCount, 4);
+  assert.deepEqual(result[0].matchingTimes, ['16:00:00', '16:05:00', '16:10:00', '16:15:00']);
   assert.equal(result[0].incomingFileName, 'novembre.csv');
   assert.equal(result[0].existingFileName, 'export.xlsx');
   assert.deepEqual(incoming, beforeIncoming);
