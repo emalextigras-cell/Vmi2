@@ -85,9 +85,10 @@ test('le contrôle qualité distingue les mesures absentes des valeurs aberrante
     { sh: 51, st: 21 }
   ]);
   assert.equal(result.total, 4);
-  assert.equal(result.completeHygrometricRecords, 2);
+  assert.equal(result.completeHygrometricRecords, 1);
   assert.equal(result.incompleteHygrometricRecords, 2);
-  assert.equal(result.hygrometricCoveragePercent, 50);
+  assert.equal(result.invalidValueRecords, 1);
+  assert.equal(result.hygrometricCoveragePercent, 25);
   assert.equal(result.fieldCoverage.find(field => field.key === 'he').missingCount, 2);
   assert.equal(result.fieldCoverage.find(field => field.key === 'sh').invalidCount, 1);
   assert.equal(result.affectedRecords, 1);
