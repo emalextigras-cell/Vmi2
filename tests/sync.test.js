@@ -131,3 +131,18 @@ test('une synchronisation suivante confirme une ligne partielle avant la borne c
   assert.equal(history.find(row => row.t === baselineTimestamp).sh, 44);
 });
 
+
+test('trace séparément les lignes examinées, rejetées, ignorées, coupées et collectées', async () => {
+  const { createHistoryDownloadDiagnostics, recordHistoryDownloadEvent, formatHistoryDownloadDiagnostics } =
+    await import('../js/modules/sync.js');
+  const diagnostics = createHistoryDownloadDiagnostics();
+  for (const event of ['line', 'header', 'line', 'valid', 'invalid', 'skipped', 'cut', 'collected', 'parseFailure']) {
+    recordHistoryDownloadEvent(diagnostics, event);
+  }
+  assert.deepEqual(diagnostics, {
+    linesSeen: 2, headerLines: 1, validRows: 1, invalidRows: 1, skippedRows: 1,
+    cutRows: 1, collectedRows: 1, parseFailures: 1
+  });
+  assert.equal(formatHistoryDownloadDiagnostics(diagnostics),
+    'lignes examinées 2 · en-têtes 1 · valides 1 · rejetées 1 · ignorées 1 · borne 1 · collectées 1 · échecs de décodage 1');
+});
