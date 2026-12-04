@@ -50,7 +50,7 @@ test('affiche le nombre de jours communs entre niveaux réellement comparables',
 test('refuse une comparaison si une seule date commune atteint trois relevés par mode',()=>{
   const rows=[];
   const dailyCounts=[[9,1],[4,8],[1,35],[2,8],[3,1]];
-  dailyCounts.forEach(([mode1,mode2],day=>{
+  dailyCounts.forEach(([mode1,mode2],day)=>{
     for(let i=0;i<mode1;i++)rows.push(sample(day,20,1,i));
     for(let i=0;i<mode2;i++)rows.push(sample(day,20,2,i));
   });
