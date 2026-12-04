@@ -50,7 +50,7 @@ test('sépare les lignes historiques sur CR et LF du flux VMI+', () => {
 test('ignore le préambule et l’en-tête VMI+ avant les lignes de relevés', () => {
   const parser = source.slice(source.indexOf('function parseDownloadLine('), source.indexOf('function armTimer('));
   const lineProcessor = syncSource.slice(syncSource.indexOf('export function processHistoryDownloadLine('));
-  assert.match(parser, /processHistoryDownloadLine\\(line,download/);
-  assert.match(lineProcessor, /download\\.dataStarted/);
-  assert.match(lineProcessor, /Date;Event;/);
+  assert.ok(parser.includes('processHistoryDownloadLine(line,download'));
+  assert.ok(lineProcessor.includes('download.dataStarted'));
+  assert.ok(lineProcessor.includes('Date;Event;'));
 });
