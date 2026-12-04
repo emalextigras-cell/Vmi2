@@ -88,7 +88,7 @@ test('ne transforme pas un pic isolé plausible en conseil d’alerte', () => {
   const result = buildVmiAssistantSummary(rows);
   assert.ok(!result.recommendations.some(item => /mesures inhabituelles|valeurs hors limites/i.test(item.title)));
   const quality = result.sections.find(item => item.id === 'quality');
-  assert.ok(quality.details.some(line => /pic\(s\) isolé\(s\)/.test(line)));
+  assert.ok(quality.details.some(line => /mesure\(s\) candidate\(s\) de pic isolé/.test(line)));
 });
 
 test('ne propose pas de comparer les vitesses sans comparaison horaire exploitable', () => {
