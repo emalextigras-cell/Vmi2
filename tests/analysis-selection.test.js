@@ -16,7 +16,7 @@ function makeHistory(days = 20) {
 }
 
 test('la période des analyses est indépendante et vaut 7 jours par défaut', () => {
-  const history = makeHistory();
+  const history = makeHistory(20);
   const latest = history.at(-1).t;
   const analysis = selectAnalysisRange(history, { maxTimestamp: latest });
 
@@ -43,6 +43,22 @@ test('la vue saisonnière conserve tout l’historique admissible', () => {
   const history = makeHistory();
   const rows = selectAnalysisRange(history, { period: 'season', maxTimestamp: history.at(-1).t });
   assert.equal(rows.length, history.length);
+});
+
+test('la sélection d’analyse exclut les essais d’usine sans modifier l’historique', () => {
+  const history = makeHistory(3);
+  history[1].factoryTest = true;
+  const sourceBefore = history.map(row => ({ ...row }));
+
+  const rows = selectAnalysisRange(history, {
+    period: 'season',
+    maxTimestamp: history.at(-1).t
+  });
+
+  assert.deepEqual(rows.map(row => row.t), [history[0].t, history[2].t]);
+  assert.equal(rows.some(row => row.factoryTest === true), false);
+  assert.deepEqual(history, sourceBefore, 'la sélection ne doit ni supprimer ni modifier les données sources');
+  assert.equal(history.length, 3, 'la ligne d’essai reste présente dans l’historique');
 });
 
 test('la période personnalisée inclut les journées de début et de fin', () => {
