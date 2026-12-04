@@ -68,7 +68,7 @@ export function assertSourceArchiveRestoreLimits(sourceArchives) {
       throw new TypeError('Format d’archive source non pris en charge.');
     }
     const size = candidate.size;
-    if (!Number.isSafeInteger(size) || size < 0) {
+    if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
       throw new TypeError('Taille d’archive source invalide.');
     }
     const limit = IMPORT_LIMITS[format];
