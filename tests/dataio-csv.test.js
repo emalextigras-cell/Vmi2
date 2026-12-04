@@ -67,7 +67,11 @@ test('compte les lignes vides, dates invalides et lignes sans mesure sans perdre
  ];
  const before=structuredClone(rows);
  const result=parseVmiImportRows(rows,null,mapping);
- assert.deepEqual(result,{records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,noMeasurementRows:1,duplicateTimestampCount:0,conflictingTimestampCount:0,conflictingTimestamps:[]});
+ assert.deepEqual(result,{
+  records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,
+  nonexistentLocalTimeRows:0,nonexistentLocalTimeSourceRows:[],ambiguousLocalTimeRows:0,unresolvedAmbiguousDateRows:0,unresolvedAmbiguousSourceRows:[],dstAdjustedRows:0,
+  noMeasurementRows:1,duplicateTimestampCount:0,conflictingTimestampCount:0,conflictingTimestamps:[]
+ });
  assert.deepEqual(rows,before);
 });
 
@@ -221,4 +225,95 @@ test('bloque les conflits même lorsque leurs dates sont déjà admissibles', ()
 
   assert.deepEqual(result.importableRecords, [safe]);
   assert.deepEqual(result.conflictingEligibleRecords, [conflictA, conflictB]);
+});
+
+
+test('signale une heure locale inexistante au passage à l’heure d’été sans la normaliser', t => {
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Europe/Paris') {
+    t.skip('Ce cas DST est exécuté dans le job Europe/Paris de la matrice CI.');
+    return;
+  }
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([
+    ['29/03/2026 01:55:00', '1', '121'],
+    ['29/03/2026 02:30:00', '1', '121'],
+    ['29/03/2026 03:00:00', '1', '121']
+  ], null, mapping);
+  assert.equal(result.records.length, 2);
+  assert.equal(result.invalidDateRows, 1);
+  assert.equal(result.nonexistentLocalTimeRows, 1);
+  assert.deepEqual(result.nonexistentLocalTimeSourceRows, [2]);
+  assert.equal(result.records[0].rk, '29/03/2026 01:55:00');
+  assert.equal(result.records[1].rk, '29/03/2026 03:00:00');
+});
+
+test('distingue les deux occurrences de l’heure répétée à l’automne grâce à l’ordre source', t => {
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Europe/Paris') {
+    t.skip('Ce cas DST est exécuté dans le job Europe/Paris de la matrice CI.');
+    return;
+  }
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([
+    ['25/10/2026 01:55:00', '1', '121'],
+    ['25/10/2026 02:00:00', '1', '121'],
+    ['25/10/2026 02:30:00', '1', '121'],
+    ['25/10/2026 02:55:00', '1', '121'],
+    ['25/10/2026 02:00:00', '1', '122'],
+    ['25/10/2026 02:30:00', '1', '122'],
+    ['25/10/2026 02:55:00', '1', '122'],
+    ['25/10/2026 03:00:00', '1', '121']
+  ], null, mapping);
+  assert.equal(result.records.length, 8);
+  assert.equal(result.ambiguousLocalTimeRows, 6);
+  assert.equal(result.unresolvedAmbiguousDateRows, 0);
+  assert.equal(result.dstAdjustedRows, 3);
+  assert.equal(result.records[5].t - result.records[2].t, 3600000);
+  assert.ok(result.records.every((record, index, records) => index === 0 || record.t >= records[index - 1].t));
+});
+
+test('écarte une heure répétée isolée lorsque son occurrence ne peut pas être prouvée', t => {
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Europe/Paris') {
+    t.skip('Ce cas DST est exécuté dans le job Europe/Paris de la matrice CI.');
+    return;
+  }
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([['25/10/2026 02:30:00', '1', '121']], null, mapping);
+  assert.equal(result.records.length, 0);
+  assert.equal(result.ambiguousLocalTimeRows, 1);
+  assert.equal(result.unresolvedAmbiguousDateRows, 1);
+  assert.deepEqual(result.unresolvedAmbiguousSourceRows, [1]);
+  assert.equal(result.invalidDateRows, 0);
+});
+
+
+test('une date calendaire impossible reste distincte d’une heure inexistante DST', () => {
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([['31/02/2026 02:30:00', '1', '121']], null, mapping);
+  assert.equal(result.invalidDateRows, 1);
+  assert.equal(result.nonexistentLocalTimeRows, 0);
+  assert.equal(result.records.length, 0);
+});
+
+
+test('résout aussi l’heure répétée lorsque le CSV VMI+ est trié du plus récent au plus ancien', t => {
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Europe/Paris') {
+    t.skip('Ce cas DST est exécuté dans le job Europe/Paris de la matrice CI.');
+    return;
+  }
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([
+    ['25/10/2026 03:00:00', '1', '121'],
+    ['25/10/2026 02:55:00', '1', '122'],
+    ['25/10/2026 02:30:00', '1', '122'],
+    ['25/10/2026 02:00:00', '1', '122'],
+    ['25/10/2026 02:55:00', '1', '121'],
+    ['25/10/2026 02:30:00', '1', '121'],
+    ['25/10/2026 02:00:00', '1', '121'],
+    ['25/10/2026 01:55:00', '1', '121']
+  ], null, mapping);
+  assert.equal(result.records.length, 8);
+  assert.equal(result.unresolvedAmbiguousDateRows, 0);
+  assert.equal(result.dstAdjustedRows, 3);
+  assert.equal(result.records[2].t - result.records[5].t, 3600000);
+  assert.ok(result.records.every((record, index, records) => index === 0 || record.t <= records[index - 1].t));
 });
