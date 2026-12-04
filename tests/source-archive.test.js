@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { IMPORT_LIMITS } from '../js/modules/import-limits.js';
 import {
   getSourceArchive,
   isValidSourceArchiveRecord,
@@ -193,4 +194,14 @@ test('préserve une archive locale déjà valide et dédoublonne les entrées v2
 test('une sauvegarde v2 sans archive ne demande aucune écriture source', async () => {
   const prepared = await prepareSourceArchiveRestoreEntries([], createMemoryStore());
   assert.deepEqual(prepared, { entries: [], archiveCount: 0 });
+});
+
+
+test('refuse un fichier source trop volumineux avant calcul SHA-256 ou écriture', async () => {
+  const store = createMemoryStore();
+  const oversized = createFile('petit contenu', 'trop-grand.csv');
+  Object.defineProperty(oversized, 'size', { value: IMPORT_LIMITS.csv + 1 });
+
+  await assert.rejects(saveSourceArchive(oversized, store), /trop volumineux/);
+  assert.equal(store.values.size, 0);
 });
