@@ -51,7 +51,7 @@ test('synthétise les analyses existantes sans inventer de consommation mesurée
   assert.ok(energy.details.some(line => /Cette énergie est estimée depuis le débit et la courbe constructeur/.test(line)));
   assert.ok(energy.details.some(line => /préchauffage et la consommation totale ne sont pas estimés/.test(line)));
   assert.ok(result.limits.some(line => /Aucune commande/.test(line)));
-  assert.ok(result.recommendations.some(item => /Examiner les comparaisons de vitesses/.test(item.title)));
+  assert.ok(!result.recommendations.some(item => /Examiner les comparaisons de vitesses/.test(item.title)));
   assert.ok(result.recommendations.some(item => item.title === 'Bilan simple de la période'));
   assert.match(result.recommendations.find(item => item.title === 'Bilan simple de la période').text, /Pas encore assez de recul pour départager les vitesses/); 
   assert.ok(!result.recommendations.some(item => /consommation réelle/i.test(item.title)));
@@ -189,4 +189,33 @@ test('l’assistant déclenche le conseil hors plage uniquement pour les valeurs
 
   assert.ok(warning);
   assert.match(warning.reason, /^1 relevé\(s\) contiennent/);
+});
+
+
+test('l’assistant ne recommande pas de comparer les modes avec moins de trois relevés par jour', () => {
+  const rows = makeHistory();
+  const result = buildVmiAssistantSummary(rows);
+  const speeds = result.sections.find(item => item.id === 'speeds');
+  assert.ok(speeds.details.some(line => /Aucune comparaison horaire entre vitesses ne satisfait/.test(line)));
+  assert.ok(!result.recommendations.some(item => /Examiner les comparaisons de vitesses/.test(item.title)));
+});
+
+test('l’assistant expose les comparaisons lorsque deux créneaux ont cinq jours qualifiés', () => {
+  const rows = [];
+  for (let day = 0; day < 5; day++) {
+    for (const hour of [6, 7, 8, 12, 13, 14]) {
+      for (const mode of [1, 2]) {
+        rows.push({
+          t: new Date(2026, 10, 1 + day, hour, mode * 2).getTime(),
+          st: 20, sh: 60 - mode, te: 12, he: 55,
+          tExt: 12, debit: 120 + mode * 10, rpm: 1200 + mode * 100,
+          vmiModeRaw: mode, vmiSpeedRaw: 5, consTmaxRaw: 25, seasonRaw: 1
+        });
+      }
+    }
+  }
+  const result = buildVmiAssistantSummary(rows);
+  const speeds = result.sections.find(item => item.id === 'speeds');
+  assert.ok(speeds.details.some(line => /5 jours qualifiés/.test(line)));
+  assert.ok(result.recommendations.some(item => /Examiner les comparaisons de vitesses/.test(item.title)));
 });
