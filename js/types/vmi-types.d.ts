@@ -283,14 +283,14 @@ export interface DailySpeedStats {
   dayCount:number;daily:Array<{sampleCount:number;medianRH:number|null;medianIndoorHA:number|null;medianIncomingHA:number|null;medianDeltaHA:number|null;deltaSamples:number;medianRPM:number|null;rpmSamples:number}>;
 }
 export interface SpeedTimeComparison {
-  bucket:number;label:string;speeds:[number,number];sharedDayCount:number;
+  bucket:number;label:string;speeds:[number,number];sharedDayCount:number;qualifiedDayCount:number;
   sampleCountFirst:number;sampleCountSecond:number;ready:boolean;reason:string|null;
   first:DailySpeedStats|null;second:DailySpeedStats|null;
-  medianIncomingHADifference:number|null;medianDeltaHADifference:number|null;sharedDayKeys:string[];
+  medianIncomingHADifference:number|null;medianDeltaHADifference:number|null;sharedDayKeys:string[];qualifiedDayKeys:string[];
 }
 export interface SpeedTimeContextResult {
   groups:Array<Record<string,unknown>>;comparisons:SpeedTimeComparison[];
-  minSamples:number;minDays:number;comparableBuckets:number[];
+  minSamples:number;minDays:number;minSamplesPerDay:number;comparableBuckets:number[];
 }
 export interface EnergyReadinessField {
   key:string;label:string;unit:string;verified:boolean;count:number;zeroCount:number;
