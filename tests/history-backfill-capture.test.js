@@ -247,7 +247,7 @@ test('expose un diagnostic minimal par candidat après correction sans valeurs d
   assert.equal(result[0].correctedTimestamp, Date.UTC(2026, 10, 10, 6));
   assert.equal(result[0].fixed, true);
   assert.deepEqual(Object.keys(result[0]).sort(),
-    ['counter', 'correctedTimestamp', 'fixed', 'outcome', 'rawDate']);
+    ['correctedTimestamp', 'counter', 'fixed', 'outcome', 'rawDate']);
   assert.equal(JSON.stringify(result).includes('"sh"'), false);
   assert.equal(JSON.stringify(result).includes('"te"'), false);
   assert.equal(JSON.stringify(result).includes('"st"'), false);
