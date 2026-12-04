@@ -232,7 +232,16 @@ export interface PairedHygrometrySummary {
 export interface HourlyProfile24hBucket extends PairedHygrometrySummary {
   hour:number; label:string;
 }
-export interface HourlyProfile24hResult { buckets:HourlyProfile24hBucket[]; minSamples:number; }
+export interface HygrometricTemporalCoverage {
+  sampleCount:number; firstAt:number|null; lastAt:number|null;
+  dayCount:number; daysWithAtLeastThreeSamples:number;
+  observedHours:number; spanHours:number; coveragePercent:number|null;
+  excludedGapCount:number; maxGapHours:number;
+}
+export interface HourlyProfile24hResult {
+  buckets:HourlyProfile24hBucket[]; minSamples:number;
+  coverage:HygrometricTemporalCoverage;
+}
 export interface DailyPairedHygrometryDay extends PairedHygrometrySummary { date:string; }
 export interface DailyPairedHygrometryResult { days:DailyPairedHygrometryDay[]; minSamples:number; }
 export interface SeasonalPairedHygrometrySeason {
