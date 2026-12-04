@@ -205,3 +205,26 @@ test('refuse un fichier source trop volumineux avant calcul SHA-256 ou écriture
   await assert.rejects(saveSourceArchive(oversized, store), /trop volumineux/);
   assert.equal(store.values.size, 0);
 });
+
+
+test('refuse une archive trop volumineuse avant décodage base64 ou écriture', async () => {
+  const store = createMemoryStore();
+  const id = 'a'.repeat(64);
+  const oversized = {
+    schemaVersion: 1,
+    id,
+    sha256: id,
+    fileName: 'archive.csv',
+    mimeType: 'text/csv',
+    size: IMPORT_LIMITS.csv + 1,
+    lastModified: null,
+    format: 'csv',
+    importedAt: '2026-12-04T00:00:00.000Z',
+    lastImportedAt: '2026-12-04T00:00:00.000Z',
+    importCount: 1,
+    contentBase64: ''
+  };
+
+  await assert.rejects(prepareSourceArchiveRestoreEntries([oversized], store), /trop volumineuse/);
+  assert.equal(store.values.size, 0);
+});
