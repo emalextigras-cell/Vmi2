@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   archiveAndImportSource,
+  enqueueSourceImportOperation,
   SourceImportError
 } from '../js/modules/source-import.js';
 import { getSourceArchive } from '../js/modules/source-archive.js';
@@ -96,7 +97,7 @@ test('si le traitement échoue après archivage, l’original reste conservé et
 
 test('le gestionnaire d’import réel archive avant le parseur et l’ingestion', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /import \{ archiveAndImportSource, SourceImportError \} from '\.\/modules\/source-import\.js';/);
+  assert.match(app, /import \{ archiveAndImportSource, enqueueSourceImportOperation, SourceImportError \} from '\.\/modules\/source-import\.js';/);
   assert.match(app, /archiveAndImportSource\(file,\s*dbStore,\s*async \(sourceFile,sourceArchive\)\s*=>\s*\{/);
   const handlerStart = app.indexOf('archiveAndImportSource(file');
   const handlerEnd = app.indexOf('const details=', handlerStart);
@@ -162,4 +163,49 @@ test('l’import suspend l’intégration après détection d’un conflit de da
   assert.match(handler, /cancelledDueToDateConflict:true/);
   assert.match(handler, /Aucune date ne sera corrigée/);
   assert.match(handler, /le fichier original reste archivé/);
+});
+
+
+test('sérialise un import complet et une restauration concurrente sans perdre historique ni archive', async () => {
+  const store = createStore();
+  let signalImportStarted;
+  let releaseImport;
+  const importStarted = new Promise(resolve => { signalImportStarted = resolve; });
+  const importGate = new Promise(resolve => { releaseImport = resolve; });
+
+  const importing = archiveAndImportSource(createFile('Date;Mode;Debit\\n04/12/2026;1;125'), store, async () => {
+    signalImportStarted();
+    await importGate;
+    await store.setMany([['hist', [{ t: 1, source: 'import' }]]]);
+    return { importedRows: 1 };
+  });
+
+  await importStarted;
+  let restoreStarted = false;
+  const restoring = enqueueSourceImportOperation(store, async () => {
+    restoreStarted = true;
+    const index = await store.get('sourceArchive:index');
+    const history = await store.get('hist') || [];
+    await store.setMany([
+      ['hist', [...history, { t: 2, source: 'restore' }]],
+      ['restoredArchiveIds', index.archives.map(entry => entry.id)]
+    ]);
+  });
+
+  assert.equal(restoreStarted, false, 'la restauration doit attendre la fin de l’import');
+  releaseImport();
+  await Promise.all([importing, restoring]);
+
+  assert.deepEqual(store.values.get('hist').map(record => record.source), ['import', 'restore']);
+  const archiveId = archiveIdFromStore(store);
+  assert.ok(store.values.get('restoredArchiveIds').includes(archiveId));
+});
+
+
+test('la restauration JSON partage le verrou avec les imports de fichiers sources', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('async function restoreBackup(obj)');
+  const end = app.indexOf("$('expHist').onclick", start);
+  const restore = app.slice(start, end);
+  assert.ok(restore.includes('return enqueueSourceImportOperation(dbStore, async () => {'));
 });

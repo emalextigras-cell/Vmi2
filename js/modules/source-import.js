@@ -2,6 +2,25 @@
 
 import { saveSourceArchive } from './source-archive.js';
 
+const sourceImportQueues = new WeakMap();
+
+/**
+ * Sérialise un import source complet avec les restaurations de sauvegarde.
+ * Le verrou couvre l'archivage ET l'intégration de l'historique.
+ * @template T
+ * @param {object} store Instance de stockage utilisée par l'import ou la restauration.
+ * @param {() => Promise<T>} operation Opération exclusive.
+ * @returns {Promise<T>} Résultat de l'opération.
+ */
+export function enqueueSourceImportOperation(store, operation) {
+  if (!store || typeof store !== 'object') throw new TypeError('Un stockage source est obligatoire.');
+  if (typeof operation !== 'function') throw new TypeError('Une opération source est obligatoire.');
+  const previous = sourceImportQueues.get(store) || Promise.resolve();
+  const current = previous.then(operation);
+  sourceImportQueues.set(store, current.catch(() => {}));
+  return current;
+}
+
 /**
  * Erreur de traitement après archivage : l'original est conservé et son identité
  * est jointe à l'erreur pour que l'interface puisse l'indiquer.
@@ -37,13 +56,16 @@ export async function archiveAndImportSource(file, store, importFile, options = 
     throw new TypeError('Une fonction de traitement du fichier est obligatoire.');
   }
 
-  // Cette étape doit réussir avant toute lecture, analyse ou écriture de l'historique.
-  const archive = await saveSourceArchive(file, store, options);
+  return enqueueSourceImportOperation(store, async () => {
+    // Le verrou reste détenu jusqu'à la fin de l'intégration de l'historique.
+    // Une restauration ne peut donc pas écrire un snapshot calculé avant cet import.
+    const archive = await saveSourceArchive(file, store, options);
 
-  try {
-    const result = await importFile(file, archive.metadata);
-    return { archive, result };
-  } catch (error) {
-    throw new SourceImportError(error, archive.metadata);
-  }
+    try {
+      const result = await importFile(file, archive.metadata);
+      return { archive, result };
+    } catch (error) {
+      throw new SourceImportError(error, archive.metadata);
+    }
+  });
 }
