@@ -20,9 +20,9 @@ test('le diagnostic possède une rubrique dédiée, une période et ses preuves 
   assert.ok(coverage > diagnosticStart && coverage < analysesStart);
   assert.ok(diagnosticEnd > diagnosticStart && diagnosticEnd < analysesStart);
   assert.doesNotMatch(html.slice(diagnosticStart, diagnosticEnd), /data-r=|data-v=|data-advanced=/);
-  assert.match(app, /function renderIntelligentDiagnosis\(result, data = \[\]\)/);
-  assert.match(app, /renderIntelligentDiagnosis\(dashboardDiagnosis,analysisData\)/);
-  assert.match(app, /Période analysée : '\+fmtLocal\(Math\.min\(\.\.\.timestamps\)\)/);
+  assert.match(app, /function renderIntelligentDiagnosis\\(result, data = \\[\\]\\)/);
+  assert.match(app, /renderIntelligentDiagnosis\\(dashboardDiagnosis,analysisData\\)/);
+  assert.match(app, /Périmètre du diagnostic \\(sélection Analyses\\) : '\\+fmtLocal\\(Math\\.min\\(\\.\\.\\.timestamps\\)\\)/);
 });
 
 test('la rubrique Analyses ne contient plus une seconde copie du diagnostic', async () => {
