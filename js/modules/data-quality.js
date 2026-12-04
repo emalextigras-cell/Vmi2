@@ -192,7 +192,11 @@ export function summarizeDataQuality(records) {
   // Les paires exploitables excluent les trames de remplacement, mais celles-ci
   // ne sont pas des mesures absentes : les deux compteurs restent distincts.
   const completeHygrometricRecords = rows.filter(row =>
-    !isPlaceholderSensorRecord(row) && coreKeys.every(key => Number.isFinite(row?.[key]))
+    !isPlaceholderSensorRecord(row) &&
+    Number.isFinite(row?.sh) && isPlausibleHumidity(row.sh) &&
+    Number.isFinite(row?.he) && isPlausibleHumidity(row.he) &&
+    Number.isFinite(row?.st) && isPlausibleTemperature(row.st) &&
+    Number.isFinite(row?.te) && isPlausibleTemperature(row.te)
   ).length;
   const incompleteHygrometricRecords = rows.length - presentHygrometricRecords;
   const fixedRecords = rows.filter(row => row?.fixed === true).length;
