@@ -939,10 +939,11 @@ $('fx').onchange=async e=>{
     $('importInfo').textContent='Source archivée. Lecture du CSV…';
     rows=parseCsvRows(await sourceFile.text());
    }else{
-    $('importInfo').textContent='Source archivée. Chargement de la bibliothèque Excel…';
-    await loadXLSX();spreadsheet=XLSX;
+    $('importInfo').textContent='Source archivée. Vérification du classeur Excel…';
     const xlsxBuffer=await sourceFile.arrayBuffer();
     assertXlsxArchiveBudget(xlsxBuffer);
+    $('importInfo').textContent='Classeur valide. Chargement de la bibliothèque Excel…';
+    await loadXLSX();spreadsheet=XLSX;
     const wb=XLSX.read(xlsxBuffer,{type:'array',cellDates:false});
     const sheet=wb.Sheets[wb.SheetNames[0]];
     if(!sheet)throw new Error('Aucune feuille trouvée.');
