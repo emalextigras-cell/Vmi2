@@ -6,6 +6,7 @@ import {
 } from '../js/modules/bluetooth-runtime.js';
 import { createHistoryStreamState, acceptHistoryFragment, markHistoryStreamInvalid } from '../js/modules/bluetooth-history-stream.js';
 import { createLiveMeasurementFilters } from '../js/modules/measurement-filter.js';
+import { armDownloadTimeout } from '../js/modules/sync.js';
 
 function makeNotificationHandler(overrides = {}) {
   const elements = new Map();
@@ -572,4 +573,68 @@ test('réinitialise le filtre d’un emplacement de sonde vide sans perdre les o
   assert.equal(h.cur.s1_h, null);
   assert.equal(h.cur.s2_t_raw, 12);
   assert.equal(h.cur.s2_h_raw, 97);
+});
+
+
+test('après checksum invalide et lacune, le flux repris arme le timeout sur la dernière trame acceptée', async () => {
+  let current = null;
+  let now = 1000;
+  let integrityResult = { accepted: false, duplicate: false, gap: false, resetBuffer: false };
+  let finishArgs = null;
+  let h;
+  h = makeNotificationHandler({
+    decodeVmiNotification: () => current,
+    now: () => now,
+    acceptHistoryFragment: () => integrityResult,
+    armTimer: () => armDownloadTimeout(h.download, (...args) => {
+      finishArgs = args;
+      h.download.on = false;
+    }, 100)
+  });
+  h.download.on = true;
+  h.download.historyStream = createHistoryStreamState();
+  const dispatch = () => h.handler({
+    target: { value: new DataView(new Uint8Array([0xA5, 0xB6]).buffer) }
+  });
+
+  current = { kind: 'history', valid: false, length: 182, reason: 'checksum' };
+  dispatch();
+  assert.equal(h.download.integrityGap, true);
+  assert.equal(h.download.lastAcceptedHistoryFragment, undefined);
+
+  integrityResult = { accepted: false, duplicate: false, gap: true, resetBuffer: false };
+  current = {
+    kind: 'history', valid: true, payload: new TextEncoder().encode('fragment perdu'),
+    sequence: 394, chunkIndex: 0
+  };
+  dispatch();
+  assert.equal(h.download.lastAcceptedHistoryFragment, undefined);
+  assert.equal(finishArgs, null);
+
+  integrityResult = { accepted: true, duplicate: false, gap: false, resetBuffer: false };
+  now = 2000;
+  current = {
+    kind: 'history', valid: true, payload: new TextEncoder().encode('reprise'),
+    sequence: 395, chunkIndex: 0
+  };
+  dispatch();
+  assert.deepEqual(h.download.lastAcceptedHistoryFragment, {
+    at: 2000, sequence: 395, chunkIndex: 0
+  });
+
+  await new Promise(resolve => setTimeout(resolve, 50));
+  now = 2050;
+  current = {
+    kind: 'history', valid: true, payload: new TextEncoder().encode('suite'),
+    sequence: 395, chunkIndex: 10
+  };
+  dispatch();
+  assert.deepEqual(h.download.lastAcceptedHistoryFragment, {
+    at: 2050, sequence: 395, chunkIndex: 10
+  });
+
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(finishArgs, null, 'le deuxième fragment doit repousser le timeout');
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.deepEqual(finishArgs, [false, true]);
 });

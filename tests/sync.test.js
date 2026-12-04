@@ -7,6 +7,7 @@ import {
   createHistoryDownloadDiagnostics,
   recordHistoryDownloadEvent,
   formatHistoryDownloadDiagnostics,
+  formatHistoryDownloadStopReason,
   processHistoryDownloadLine
 } from '../js/modules/sync.js';
 import { mergeImportedHistory } from '../js/modules/history.js';
@@ -221,4 +222,13 @@ test('le résumé distingue la validité structurelle du décodage métier', () 
   recordHistoryDownloadEvent(diagnostics, 'parseFailure');
   assert.match(formatHistoryDownloadDiagnostics(diagnostics), /structurellement valides 1/);
   assert.match(formatHistoryDownloadDiagnostics(diagnostics), /rejetées 1/);
+});
+
+
+test('traduit distinctement les motifs de fin du téléchargement historique', () => {
+  assert.equal(formatHistoryDownloadStopReason('timeout'), 'pause de 20 s sans fragment historique accepté');
+  assert.equal(formatHistoryDownloadStopReason('time-limit'), 'durée maximale atteinte');
+  assert.equal(formatHistoryDownloadStopReason('row-limit'), 'plafond de lignes atteint');
+  assert.equal(formatHistoryDownloadStopReason('integrity-gap'), 'lacune de trames');
+  assert.equal(formatHistoryDownloadStopReason(null), 'motif non renseigné');
 });

@@ -8,6 +8,25 @@ export function armDownloadTimeout(download, finishDownload, delay = 20000) {
   }, delay);
 }
 
+/** Traduit le motif technique de fin du téléchargement en libellé explicite. */
+export function formatHistoryDownloadStopReason(reason) {
+  const labels = {
+    timeout: 'pause de 20 s sans fragment historique accepté',
+    'time-limit': 'durée maximale atteinte',
+    'row-limit': 'plafond de lignes atteint',
+    'integrity-gap': 'lacune de trames',
+    'invalid-row': 'ligne historique invalide',
+    disconnected: 'déconnexion Bluetooth',
+    interrupted: 'interruption du transfert',
+    cancelled: 'annulation',
+    complete: 'transfert terminé',
+    completed: 'fenêtre historique couverte',
+    'known-boundary': 'borne historique connue',
+    incomplete: 'arrêt incomplet'
+  };
+  return labels[reason] || (reason ? String(reason) : 'motif non renseigné');
+}
+
 
 /**
  * Renvoie le dernier relevé reçu qui porte un compteur de jours exploitable.

@@ -15,7 +15,7 @@ import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
-import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, processHistoryDownloadLine } from './modules/sync.js';
+import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, formatHistoryDownloadStopReason, processHistoryDownloadLine } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics, bindHistoryBackfillCandidateRecords } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
@@ -98,7 +98,7 @@ let selectedDate=null,daysSetting=30;
 /** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0,pendingBackfillOptions=null;
-let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics(),candidateDiagnostics:[]};
+let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,lastAcceptedHistoryFragment:null,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics(),candidateDiagnostics:[]};
 const bleDiagnosticTracker=createBleDiagnosticTracker();
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
 const dbStore=createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
@@ -792,7 +792,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  const completionMessage=persistenceError
   ? ' · échec de sauvegarde, synchronisation non validée'
   : download.mode==='backfill'
-   ? ` · tentative bornée arrêtée (${download.integrityGap?'lacune de trames':download.invalidRows>0?'lignes invalides':download.stopReason|| (interrupted?'déconnexion':timeout?'pause du flux':'arrêt')}) ; ${ingestResult?.keptCount||0} relevé(s) dans la fenêtre corrigée ; les nouveaux relevés restent partiels, les complets existants sont préservés ; couverture non certifiée`
+   ? ` · tentative bornée arrêtée (${formatHistoryDownloadStopReason(download.stopReason || (interrupted?'interrupted':timeout?'timeout':download.integrityGap?'integrity-gap':download.invalidRows>0?'invalid-row':'incomplete'))}${download.integrityGap?' · intégrité lacunaire':''}${download.invalidRows>0?' · lignes invalides':''}) ; ${ingestResult?.keptCount||0} relevé(s) dans la fenêtre corrigée ; les nouveaux relevés restent partiels, les complets existants sont préservés ; couverture non certifiée`
   : download.invalidRows>0
    ? ' · lignes rejetées : synchronisation non certifiée, relance nécessaire'
    : download.integrityGap
@@ -837,7 +837,7 @@ async function startDownload(auto=false,backfillOptions=null){
  const syncContext=createHistoryDownloadContext(eligibleHistory);
  const isBackfill=!!backfillOptions;
  const startedAt=Date.now();
- download={on:true,mode:isBackfill?'backfill':'incremental',startedAt,finishedAt:null,stopReason:null,rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,timeout:null,backfillDeadlineTimer:null,
+ download={on:true,mode:isBackfill?'backfill':'incremental',startedAt,finishedAt:null,stopReason:null,rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,lastAcceptedHistoryFragment:null,timeout:null,backfillDeadlineTimer:null,
   backfillSession:isBackfill?createHistoryBackfillSession({records:hist,fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp,maxRows:backfillOptions.maxRows,maxDurationMs:backfillOptions.maxDurationMs,startedAt}):null,
   backfillWindow:isBackfill?{fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp}:null,
   historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics(),candidateDiagnostics:[]};
@@ -1273,7 +1273,11 @@ function buildDiagnostic(){
  L.push(`Renouvellement Bluetooth : ${stateTelemetry.length} transition(s) enregistrée(s) ; valeurs de capteurs omises du diagnostic copié`);
  L.push(`Affichage : jour ${selectedDate||'aucun'}, période ${daysSetting?daysSetting+' j':'tout'}`);
  L.push('Graphiques : '+['chartRH','chartHA','chartTemp','chartRPM'].map(id=>`${id} ${(($(id).innerHTML.match(/<path/g))||[]).length} courbe(s)`).join(' · '));
- L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · mode ${download.mode||'non renseigné'} · compteur annoncé ${download.announcedTotalRows??'non annoncé'} · trames valides reçues ${dlFrames} · ${formatHistoryDownloadDiagnostics(download.diagnostics)} · lignes collectées ${download.rows?.length??0} · intégrité ${download.integrityGap?'incomplète':'sans lacune détectée'} · fin ${download.stopReason||'non renseignée'} · durée ${download.startedAt?Math.round(((download.finishedAt||Date.now())-download.startedAt)/1000)+' s':'non disponible'} · ${$('dlp').textContent||'—'}`);
+ const lastHistoryFragment=download.lastAcceptedHistoryFragment;
+ const lastHistoryFragmentLabel=lastHistoryFragment
+  ? `${new Date(lastHistoryFragment.at).toLocaleString('fr-FR')} · séquence ${lastHistoryFragment.sequence} · fragment ${lastHistoryFragment.chunkIndex}`
+  : 'aucun';
+ L.push('Téléchargement : '+(download.on?'en cours':'inactif')+` · mode ${download.mode||'non renseigné'} · compteur annoncé ${download.announcedTotalRows??'non annoncé'} · trames valides reçues ${dlFrames} · ${formatHistoryDownloadDiagnostics(download.diagnostics)} · lignes collectées ${download.rows?.length??0} · dernier fragment accepté ${lastHistoryFragmentLabel} · intégrité ${download.integrityGap?'incomplète':'sans lacune détectée'} · fin ${download.stopReason||'non renseignée'} · durée ${download.startedAt?Math.round(((download.finishedAt||Date.now())-download.startedAt)/1000)+' s':'non disponible'} · ${$('dlp').textContent||'—'}`);
  L.push(formatBleDiagnosticSnapshot(bleDiagnosticTracker.snapshot()));
  L.push('Commandes : '+($('cmdResult').textContent||'—'));
  L.push('Erreurs : '+(errors.length?'\n  '+errors.join('\n  '):'aucune'));
