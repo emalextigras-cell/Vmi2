@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   IMPORT_LIMITS,
   assertImportFileSize,
@@ -61,4 +62,23 @@ test('refuse une archive individuelle trop volumineuse et les empreintes incohé
     () => assertSourceArchiveRestoreLimits([archive('pas-une-empreinte', 'csv', 0)]),
     /SHA-256/
   );
+});
+
+
+test('les gestionnaires contrôlent la taille avant archivage, lecture ou parsing JSON', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const importStart = app.indexOf(" $('fx').onchange");
+  const sourceCheck = app.indexOf("assertImportFileSize(file,'source')");
+  const archiveCall = app.indexOf('archiveAndImportSource(file', importStart);
+  const restoreStart = app.indexOf("$('restoreFile').onchange");
+  const backupCheck = app.indexOf("assertImportFileSize(file,'backup')", restoreStart);
+  const jsonParse = app.indexOf('JSON.parse(await file.text())', restoreStart);
+
+  assert.ok(importStart >= 0 && sourceCheck > importStart && sourceCheck < archiveCall);
+  assert.ok(restoreStart >= 0 && backupCheck > restoreStart && backupCheck < jsonParse);
+});
+
+test('le nouveau module de limites reste disponible dans le précache hors ligne', async () => {
+  const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(serviceWorker, /'\.\/js\/modules\/import-limits\.js'/);
 });
