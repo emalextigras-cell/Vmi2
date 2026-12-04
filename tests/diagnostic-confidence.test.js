@@ -18,7 +18,8 @@ test('explique les critères quotidiens de robustesse sans les confondre avec l�
   const text = formatDiagnosisConfidence(result, value => String(value));
   assert.ok(text.includes('4 jour(s) avec au moins 3 relevé(s)'));
   assert.ok(text.includes('couverture temporelle 32.4 %'));
-  assert.ok(text.includes('87.5 % des lignes retenues'));
+  assert.ok(text.includes('taux de rétention des relevés transmis : 87.5 %'));
+  assert.ok(!text.includes('des lignes retenues'));
   assert.ok(text.includes('pas l’état physique de la VMI'));
 });
 
