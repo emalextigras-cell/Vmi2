@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feat/vmi-20-browser-smoke
   pull_request:
     branches:
       - main
