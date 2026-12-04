@@ -113,11 +113,15 @@ export function analyzeSeasonalVentilation(data, { minSamples = 6, minDays = 2, 
   } else if (currentSeason === 'été') {
     advice = current?.enough && current.opportunityDayCount
       ? 'Des nuits où l’air extérieur était au moins ' + temperatureMargin + ' °C plus frais que le logement ont été observées. La surventilation nocturne peut être intéressante à ces moments ; vérifie la température extérieure et intérieure avant de l’activer manuellement.'
-      : 'En été, ne déclenche la surventilation nocturne que lorsque l’air extérieur est nettement plus frais que le logement. Les relevés disponibles ne montrent pas encore assez de nuits favorables pour confirmer un créneau.';
+      : current?.enough
+        ? 'Les relevés thermiques exploitables sont suffisants selon les seuils de l’analyse, mais aucune nuit analysée n’a montré un air extérieur au moins ' + temperatureMargin + ' °C plus frais que le logement. Aucun créneau favorable n’est identifié.'
+        : 'Les relevés thermiques exploitables ne couvrent pas encore le minimum requis pour évaluer les nuits favorables à la surventilation estivale.';
   } else if (currentSeason === 'hiver') {
     advice = current?.enough && current.opportunityDayCount
       ? 'Des périodes diurnes où l’air extérieur était au moins ' + temperatureMargin + ' °C plus chaud que le logement ont été observées. La surventilation peut alors apporter de l’air plus chaud ; vérifie les températures avant activation manuelle.'
-      : 'En hiver, la surventilation diurne n’est pertinente que si l’air extérieur est plus chaud que le logement. Les relevés disponibles ne montrent pas encore assez de périodes favorables pour confirmer un créneau.';
+      : current?.enough
+        ? 'Les relevés thermiques exploitables sont suffisants selon les seuils de l’analyse, mais aucune période diurne analysée n’a montré un air extérieur au moins ' + temperatureMargin + ' °C plus chaud que le logement. Aucun créneau favorable n’est identifié.'
+        : 'Les relevés thermiques exploitables ne couvrent pas encore le minimum requis pour évaluer les périodes diurnes favorables à la surventilation hivernale.';
   } else {
     const humidityDelta = current?.medianHumidityDelta;
     advice = 'En intersaison, évite une règle horaire fixe : compare les températures intérieure et extérieure et l’humidité absolue de l’air entrant avant de modifier la ventilation.';
