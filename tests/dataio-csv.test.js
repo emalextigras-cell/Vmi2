@@ -69,7 +69,7 @@ test('compte les lignes vides, dates invalides et lignes sans mesure sans perdre
  const result=parseVmiImportRows(rows,null,mapping);
  assert.deepEqual(result,{
   records:[recFrom(rows[0],null,mapping)],rowCount:4,blankRows:1,invalidDateRows:1,
-  nonexistentLocalTimeRows:0,ambiguousLocalTimeRows:0,unresolvedAmbiguousDateRows:0,dstAdjustedRows:0,
+  nonexistentLocalTimeRows:0,nonexistentLocalTimeSourceRows:[],ambiguousLocalTimeRows:0,unresolvedAmbiguousDateRows:0,unresolvedAmbiguousSourceRows:[],dstAdjustedRows:0,
   noMeasurementRows:1,duplicateTimestampCount:0,conflictingTimestampCount:0,conflictingTimestamps:[]
  });
  assert.deepEqual(rows,before);
@@ -242,6 +242,7 @@ test('signale une heure locale inexistante au passage à l’heure d’été san
   assert.equal(result.records.length, 2);
   assert.equal(result.invalidDateRows, 1);
   assert.equal(result.nonexistentLocalTimeRows, 1);
+  assert.deepEqual(result.nonexistentLocalTimeSourceRows, [2]);
   assert.equal(result.records[0].rk, '29/03/2026 01:55:00');
   assert.equal(result.records[1].rk, '29/03/2026 03:00:00');
 });
@@ -280,6 +281,7 @@ test('écarte une heure répétée isolée lorsque son occurrence ne peut pas ê
   assert.equal(result.records.length, 0);
   assert.equal(result.ambiguousLocalTimeRows, 1);
   assert.equal(result.unresolvedAmbiguousDateRows, 1);
+  assert.deepEqual(result.unresolvedAmbiguousSourceRows, [1]);
   assert.equal(result.invalidDateRows, 0);
 });
 
