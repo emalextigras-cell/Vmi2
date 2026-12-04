@@ -684,7 +684,7 @@ function parseDownloadLine(line){
  const validation=validateBluetoothHistoryRow(line);
  if(!validation.valid){download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');const reason='reason' in validation?validation.reason:'motif non précisé';log('Ligne historique Bluetooth rejetée ('+reason+') · date brute : '+String(line).split(';',1)[0]);return}
  recordHistoryDownloadEvent(download.diagnostics,'valid');
- const f=validation.fields,p=parseCell(f[0]);if(!p){recordHistoryDownloadEvent(download.diagnostics,'parseFailure');return}
+ const f=validation.fields,p=parseCell(f[0]);if(!p){download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');recordHistoryDownloadEvent(download.diagnostics,'parseFailure');return}
  const signature=p.rk+'|'+num(f[11]);
  let decision;
  if(download.mode==='backfill'){
@@ -702,7 +702,7 @@ function parseDownloadLine(line){
   if(decision==='cut'){recordHistoryDownloadEvent(download.diagnostics,'cut');download.stopReason='known-boundary';download.reachedCut=true;return}
  }
  if(decision==='skip'){recordHistoryDownloadEvent(download.diagnostics,'skipped');return}
- const rec=recFrom(f);if(rec){download.rows.push(rec);recordHistoryDownloadEvent(download.diagnostics,'collected')}else recordHistoryDownloadEvent(download.diagnostics,'parseFailure');
+ const rec=recFrom(f);if(rec){download.rows.push(rec);recordHistoryDownloadEvent(download.diagnostics,'collected')}else{download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');recordHistoryDownloadEvent(download.diagnostics,'parseFailure')}
  if(download.mode==='backfill'&&download.backfillSession.snapshot().stopReason){
   download.stopReason=download.backfillSession.snapshot().stopReason;
   void finishDownload(false,false,false);
