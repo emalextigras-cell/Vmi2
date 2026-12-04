@@ -16,7 +16,7 @@ import { createPureventNotificationHandler } from './modules/bluetooth-notificat
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, processHistoryDownloadLine } from './modules/sync.js';
-import { createHistoryBackfillSession, selectHistoryBackfillWindow } from './modules/history-backfill.js';
+import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
@@ -98,7 +98,7 @@ let selectedDate=null,daysSetting=30;
 /** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
 let logLines=[],dlFrames=0,pendingBackfillOptions=null;
-let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics()};
+let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics(),candidateDiagnostics:[]};
 const bleDiagnosticTracker=createBleDiagnosticTracker();
 const DB='VMI_PUREVENT_DB_TEST',STORE='data';
 const dbStore=createStore({ databaseName: DB, storeName: STORE, onError: message => log(message) });
@@ -648,6 +648,16 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  const operationalKept=selectedKept.filter(record=>record?.factoryTest!==true);
  const { conflictingEligibleRecords: conflictingKept, importableRecords: importable } =
   partitionEligibleImportRecords(operationalKept,excludedRecords);
+ const backfillCandidateDiagnostics=Array.isArray(options.backfillCandidates)
+  ? buildHistoryBackfillCandidateDiagnostics(options.backfillCandidates,{
+   discardedRecords:discarded,
+   windowExcludedRecords:windowExcluded,
+   selectedRecords:selectedKept,
+   importableRecords:importable,
+   conflictingRecords:conflictingKept,
+   factoryTestRecords
+  })
+  : undefined;
  if(discarded.length)log(label+' : lignes écartées par contrôle des dates ('+discarded.map(record=>record.rk+' · d='+record.d+' · brut='+new Date(record.t).toLocaleString('fr-FR')).join(' ; ')+')');
  if(conflictingKept.length)log(label+' : '+conflictingKept.length+' relevé(s) admissible(s) par date exclus de l’historique car leur horodatage est contradictoire ; les lignes sources restent dans l’archive.');
  const metadataToCommit=options.metadataToCommit??(options.installDate&&options.installDate!==meta.vmiInstallDate?{...meta,vmiInstallDate:options.installDate}:undefined);
@@ -668,7 +678,7 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
  $('importInfo').textContent=label+' : '+recs.length+' relevés lus'+(factoryTestRecords.length?', dont '+factoryTestRecords.length+' essai(s) d’usine conservé(s) hors analyses':'')+(fixed?', dont '+fixed+' dont la date a été corrigée (horloge de la VMI fausse)':'')+(lost?', '+lost+' écartés (date invalide ou postérieure à la synchronisation)':'')+'.';
  log($('importInfo').textContent);
  render();
- return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:operationalKept.length,discardedCount:discarded.length,windowExcludedCount:windowExcluded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length};
+ return {counterReset,counterResetDetails,referenceCount,concordantCount,concordanceRate,fixedCount:fixed,keptCount:operationalKept.length,discardedCount:discarded.length,windowExcludedCount:windowExcluded.length,importableCount:importable.length,conflictingEligibleRecordCount:conflictingKept.length,factoryTestCount:factoryTestRecords.length,backfillCandidateDiagnostics};
 }
 
 /* Téléchargement de l’historique : on s'arrête au premier relevé déjà connu, puis on coupe la connexion
@@ -680,6 +690,9 @@ function parseDownloadLine(line){
   parseDate:parseCell,
   counter:num,
   parseRecord:recFrom,
+  onCollected:({record,rawDate,counter})=>{
+   if(download.mode==='backfill')download.candidateDiagnostics.push({record,rawDate,counter});
+  },
   classifyIncremental:signature=>classifyHistoryDownloadRow(signature,{
    baselineSignatures:download.sigs,knownSignatures:download.knownSigs,
    partialSignatures:download.partialSigs,seenSignatures:download.seenSigs,bootstrap:download.bootstrap
@@ -697,6 +710,30 @@ function parseDownloadLine(line){
  });
 }
 function armTimer(){armDownloadTimeout(download,finishDownload)}
+function renderBackfillCandidateDiagnostics(candidates){
+ const panel=$('backfillCandidateDiagnostics'),content=$('backfillCandidateDiagnosticsContent');
+ if(!panel||!content)return;
+ if(!Array.isArray(candidates)||!candidates.length){
+  panel.hidden=true;content.textContent='';return;
+ }
+ const outcomes={
+  eligible:'admissible à la fusion',
+  'outside-window':'hors fenêtre corrigée',
+  undated:'date non exploitable',
+  discarded:'écarté par contrôle des dates',
+  conflict:'conflit d’horodatage',
+  'factory-test':'essai d’usine',
+  retained:'retenu hors fusion',
+  unclassified:'non classé — à examiner'
+ };
+ content.textContent=candidates.map((candidate,index)=>{
+  const corrected=Number.isFinite(candidate.correctedTimestamp)
+   ?new Date(candidate.correctedTimestamp).toLocaleString('fr-FR')
+   :'indisponible';
+  return `${index+1}. Date brute : ${candidate.rawDate||'indisponible'} · d=${candidate.counter??'indisponible'} · date après correction : ${corrected} · recalée : ${candidate.fixed?'oui':'non'} · résultat : ${outcomes[candidate.outcome]||outcomes.unclassified}`;
+ }).join('\n');
+ panel.hidden=false;
+}
 async function finishDownload(completeBoundary,timeout=false,interrupted=false){
  if(!download.on)return;
  download.stopReason=download.stopReason||(completeBoundary&&!timeout&&!interrupted&&!download.integrityGap?'complete':timeout?'timeout':interrupted?'interrupted':download.integrityGap?'integrity-gap':'incomplete');
@@ -733,6 +770,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
    // La même tolérance est appliquée jusqu'à la fusion, sans modifier les autres imports.
    futureToleranceMs:30_000,
    timestampWindow:download.backfillWindow||undefined,
+   backfillCandidates:download.mode==='backfill'?download.candidateDiagnostics:undefined,
    metadataToCommit:nextMeta
   });
   else if(nextMeta){
@@ -745,6 +783,7 @@ async function finishDownload(completeBoundary,timeout=false,interrupted=false){
   const message='Synchronisation non validée : sauvegarde IndexedDB impossible ('+(error?.message||error)+').';
   showError(message);log(message);recordError(message);
  }
+ renderBackfillCandidateDiagnostics(download.mode==='backfill'?ingestResult?.backfillCandidateDiagnostics:null);
  $('dlh').disabled=false;(/** @type {HTMLButtonElement} */ ($('backfillHistory'))).disabled=false;setCommandsDisabled(false);
  const completionMessage=persistenceError
   ? ' · échec de sauvegarde, synchronisation non validée'
@@ -797,7 +836,8 @@ async function startDownload(auto=false,backfillOptions=null){
  download={on:true,mode:isBackfill?'backfill':'incremental',startedAt,finishedAt:null,stopReason:null,rows:[],buf:'',...syncContext,got:false,lastPacket:startedAt,timeout:null,backfillDeadlineTimer:null,
   backfillSession:isBackfill?createHistoryBackfillSession({records:hist,fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp,maxRows:backfillOptions.maxRows,maxDurationMs:backfillOptions.maxDurationMs,startedAt}):null,
   backfillWindow:isBackfill?{fromTimestamp:backfillOptions.fromTimestamp,toTimestamp:backfillOptions.toTimestamp}:null,
-  historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics()};
+  historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics(),candidateDiagnostics:[]};
+ if(isBackfill)renderBackfillCandidateDiagnostics(null);
  $('dlh').disabled=true;(/** @type {HTMLButtonElement} */ ($('backfillHistory'))).disabled=true;setCommandsDisabled(true);
  $('dlp').textContent=isBackfill?'Tentative de rattrapage manuel en cours…':auto?'Téléchargement automatique de l’historique…':'Démarrage du téléchargement…';
  setStatus('Synchronisation de l’historique VMI en cours…',true);

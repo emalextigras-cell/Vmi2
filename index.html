@@ -136,6 +136,11 @@
    <label for="backfillMaxMinutes">Durée maximale (minutes)<input id="backfillMaxMinutes" type="number" min="1" max="1440" step="1" required></label>
   </div>
   <button type="button" class="outline" id="backfillHistory">Démarrer le rattrapage manuel</button>
+  <details class="compact" id="backfillCandidateDiagnostics" hidden>
+   <summary>Détail des candidats après correction d’horloge</summary>
+   <p class="note">Pour chaque ligne collectée : date VMI+ brute, compteur de jours, date après correction et résultat du filtrage. Aucune valeur de capteur ni trame Bluetooth brute n’est affichée ou enregistrée dans l’historique.</p>
+   <pre id="backfillCandidateDiagnosticsContent" class="note" style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre>
+  </details>
  </details>
 
 <details class="card compact"><summary>Mesures en direct</summary>

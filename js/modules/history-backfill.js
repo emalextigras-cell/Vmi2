@@ -149,3 +149,51 @@ export function selectHistoryBackfillWindow(records, window) {
   }
   return { inRange, outsideRange, undated };
 }
+
+
+/**
+ * Produit un diagnostic minimal par candidat après correction d'horloge.
+ * Les références d'objet servent uniquement à relier le résultat du pipeline ;
+ * elles ne sont jamais renvoyées ni persistées.
+ *
+ * @param {Array<{record:{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean},rawDate:string,counter:number}>} candidates
+ * @param {{
+ *   discardedRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   windowExcludedRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   selectedRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   importableRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   conflictingRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>,
+ *   factoryTestRecords?:Array<{rk?:string,d?:number,t?:number,fixed?:boolean,factoryTest?:boolean}>
+ * }} outcomes
+ * @returns {Array<{rawDate:string,counter:number|null,correctedTimestamp:number|null,fixed:boolean,outcome:string}>}
+ */
+export function buildHistoryBackfillCandidateDiagnostics(candidates, outcomes = {}) {
+  const asSet = value => new Set(Array.isArray(value) ? value : []);
+  const discarded = asSet(outcomes.discardedRecords);
+  const windowExcluded = asSet(outcomes.windowExcludedRecords);
+  const selected = asSet(outcomes.selectedRecords);
+  const importable = asSet(outcomes.importableRecords);
+  const conflicting = asSet(outcomes.conflictingRecords);
+  const factoryKeys = new Set((Array.isArray(outcomes.factoryTestRecords) ? outcomes.factoryTestRecords : [])
+    .map(record => `${record?.rk ?? ''}|${record?.d ?? ''}|${record?.t ?? ''}`));
+  const factoryKey = record => `${record?.rk ?? ''}|${record?.d ?? ''}|${record?.t ?? ''}`;
+
+  return (Array.isArray(candidates) ? candidates : []).map(candidate => {
+    const record = candidate?.record;
+    let outcome = 'unclassified';
+    if (record?.factoryTest === true || factoryKeys.has(factoryKey(record))) outcome = 'factory-test';
+    else if (discarded.has(record)) outcome = 'discarded';
+    else if (windowExcluded.has(record)) outcome = Number.isFinite(record?.t) ? 'outside-window' : 'undated';
+    else if (conflicting.has(record)) outcome = 'conflict';
+    else if (importable.has(record)) outcome = 'eligible';
+    else if (selected.has(record)) outcome = 'retained';
+
+    return {
+      rawDate: typeof candidate?.rawDate === 'string' ? candidate.rawDate.slice(0, 40) : '',
+      counter: Number.isFinite(candidate?.counter) ? candidate.counter : null,
+      correctedTimestamp: Number.isFinite(record?.t) ? record.t : null,
+      fixed: record?.fixed === true,
+      outcome
+    };
+  });
+}

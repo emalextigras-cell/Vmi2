@@ -178,6 +178,11 @@ export function processHistoryDownloadLine(line, download, handlers) {
   if (record) {
     download.rows.push(record);
     recordHistoryDownloadEvent(download.diagnostics, 'collected');
+    handlers.onCollected?.({
+      record,
+      rawDate: parsedDate.rk,
+      counter: handlers.counter(fields[11])
+    });
   } else {
     download.invalidRows = (download.invalidRows || 0) + 1;
     recordHistoryDownloadEvent(download.diagnostics, 'invalid');

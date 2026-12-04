@@ -194,8 +194,10 @@ test('le traitement réel des lignes trace invalides, ignorées, la borne et le 
     sigs: new Set([baseline]), knownSigs: new Set([baseline]),
     partialSigs: new Set(), seenSigs: new Set(), bootstrap: false
   };
+  const collectedMetadata = [];
   const collectingHandlers = {
     ...handlers,
+    onCollected: metadata => collectedMetadata.push(metadata),
     classifyIncremental: signature => classifyHistoryDownloadRow(signature, {
       baselineSignatures: collectingDownload.sigs, knownSignatures: collectingDownload.knownSigs,
       partialSignatures: collectingDownload.partialSigs, seenSignatures: collectingDownload.seenSigs,
@@ -205,6 +207,11 @@ test('le traitement réel des lignes trace invalides, ignorées, la borne et le 
   assert.equal(processHistoryDownloadLine(row('13/04/2018 07:24:02', 160), collectingDownload, collectingHandlers), 'collected');
   assert.equal(collectingDownload.rows.length, 1);
   assert.equal(collectingDownload.diagnostics.collectedRows, 1);
+  assert.equal(collectedMetadata.length, 1);
+  assert.equal(collectedMetadata[0].rawDate, '13/04/2018 07:24:02');
+  assert.equal(collectedMetadata[0].counter, 160);
+  assert.equal(collectedMetadata[0].record, collectingDownload.rows[0]);
+  assert.deepEqual(Object.keys(collectedMetadata[0]).sort(), ['counter', 'rawDate', 'record']);
 });
 
 test('le résumé distingue la validité structurelle du décodage métier', () => {
