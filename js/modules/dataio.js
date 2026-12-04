@@ -319,6 +319,95 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
   return result;
 }
 
+/**
+ * Détecte une séquence de relevés strictement identique retrouvée à des dates
+ * différentes dans deux archives distinctes. Cette détection ne choisit jamais
+ * la date correcte et ne modifie aucun relevé.
+ * @param {Partial<VmiRecord>[]} incomingRecords Relevés du fichier en cours d'import.
+ * @param {Partial<VmiRecord>[]} existingRecords Historique déjà présent.
+ * @param {{minimumMatches?:number}} [options] Seuil minimal de correspondances.
+ * @returns {Array<{incomingArchiveId:string,existingArchiveId:string,incomingFileName:string|null,existingFileName:string|null,incomingDate:string,existingDate:string,matchingRecordCount:number}>}
+ */
+export function detectCrossArchiveDateConflicts(incomingRecords, existingRecords, options = {}) {
+  const minimumMatches = options.minimumMatches ?? 3;
+  if (!Number.isInteger(minimumMatches) || minimumMatches <= 0) {
+    throw new RangeError('minimumMatches doit être un entier strictement positif.');
+  }
+  const ignoredFields = new Set([
+    't', 'rk', 'sourceRow', 'sourceArchiveId', 'sourceFileName',
+    'fixed', 'factoryTest'
+  ]);
+  const signature = record => JSON.stringify(
+    Object.keys(record).filter(key => !ignoredFields.has(key)).sort()
+      .map(key => [key, record[key] ?? null])
+  );
+  const dayKey = timestamp => {
+    const date = new Date(timestamp);
+    if (!Number.isFinite(date.getTime())) return null;
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')
+    ].join('-');
+  };
+  const clockKey = timestamp => {
+    const date = new Date(timestamp);
+    return [date.getHours(), date.getMinutes(), date.getSeconds()]
+      .map(value => String(value).padStart(2, '0')).join(':');
+  };
+  const groupRecords = records => {
+    const groups = new Map();
+    for (const record of Array.isArray(records) ? records : []) {
+      if (!Number.isFinite(record?.t) || typeof record.sourceArchiveId !== 'string' || !record.sourceArchiveId) continue;
+      const date = dayKey(record.t);
+      if (!date) continue;
+      const key = record.sourceArchiveId + '|' + date;
+      if (!groups.has(key)) groups.set(key, {
+        archiveId: record.sourceArchiveId,
+        fileName: typeof record.sourceFileName === 'string' ? record.sourceFileName : null,
+        date,
+        records: new Map(),
+        ambiguousTimes: new Set()
+      });
+      const group = groups.get(key);
+      const clock = clockKey(record.t);
+      if (group.records.has(clock)) {
+        group.records.delete(clock);
+        group.ambiguousTimes.add(clock);
+      } else if (!group.ambiguousTimes.has(clock)) {
+        group.records.set(clock, record);
+      }
+    }
+    return [...groups.values()];
+  };
+  const incomingGroups = groupRecords(incomingRecords);
+  const existingGroups = groupRecords(existingRecords);
+  const conflicts = [];
+  for (const incoming of incomingGroups) {
+    for (const existing of existingGroups) {
+      if (incoming.archiveId === existing.archiveId || incoming.date === existing.date) continue;
+      const sharedTimes = [...incoming.records.keys()].filter(time => existing.records.has(time));
+      if (sharedTimes.length < minimumMatches) continue;
+      const matchingTimes = sharedTimes.filter(time =>
+        signature(incoming.records.get(time)) === signature(existing.records.get(time))
+      );
+      // Un seul écart parmi les heures communes suffit à rendre la séquence
+      // non concluante : on préfère manquer une alerte plutôt que sursignaler.
+      if (matchingTimes.length !== sharedTimes.length) continue;
+      conflicts.push({
+        incomingArchiveId: incoming.archiveId,
+        existingArchiveId: existing.archiveId,
+        incomingFileName: incoming.fileName,
+        existingFileName: existing.fileName,
+        incomingDate: incoming.date,
+        existingDate: existing.date,
+        matchingRecordCount: matchingTimes.length
+      });
+    }
+  }
+  return conflicts;
+}
+
 /** Sépare les relevés appartenant à des groupes d'horodatages contradictoires.
  * Les groupes contradictoires restent dans l'archive source mais ne doivent pas
  * être fusionnés dans l'historique normalisé.
