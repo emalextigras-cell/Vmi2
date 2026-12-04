@@ -282,3 +282,12 @@ test('écarte une heure répétée isolée lorsque son occurrence ne peut pas ê
   assert.equal(result.unresolvedAmbiguousDateRows, 1);
   assert.equal(result.invalidDateRows, 0);
 });
+
+
+test('une date calendaire impossible reste distincte d’une heure inexistante DST', () => {
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const result = parseVmiImportRows([['31/02/2026 02:30:00', '1', '121']], null, mapping);
+  assert.equal(result.invalidDateRows, 1);
+  assert.equal(result.nonexistentLocalTimeRows, 0);
+  assert.equal(result.records.length, 0);
+});
