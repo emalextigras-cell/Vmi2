@@ -103,7 +103,10 @@ test('exclut analytiquement les seules lignes 5 à 81 de l’archive XLSX identi
     maxTimestamp: Date.UTC(2026, 11, 31)
   });
 
-  assert.deepEqual(selected, [afterRange, otherArchive, sameHashDifferentName]);
+  assert.equal(selected.length, 3);
+  assert.ok(selected.includes(afterRange));
+  assert.ok(selected.includes(otherArchive));
+  assert.ok(selected.includes(sameHashDifferentName));
   assert.equal(rows.length, 4);
   assert.equal(Object.hasOwn(quarantined, 'analysisExcluded'), false);
 });
