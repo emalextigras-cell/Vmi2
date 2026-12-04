@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {
   findNewestCounterRecord,
   classifyHistoryDownloadRow,
-  createHistoryDownloadContext
+  createHistoryDownloadContext,
+  createHistoryDownloadDiagnostics,
+  recordHistoryDownloadEvent,
+  formatHistoryDownloadDiagnostics,
+  processHistoryDownloadLine
 } from '../js/modules/sync.js';
 import { mergeImportedHistory } from '../js/modules/history.js';
 import { markHistoryRows } from '../js/modules/bluetooth-history-stream.js';
@@ -131,3 +135,83 @@ test('une synchronisation suivante confirme une ligne partielle avant la borne c
   assert.equal(history.find(row => row.t === baselineTimestamp).sh, 44);
 });
 
+
+test('trace séparément les lignes examinées, rejetées, ignorées, coupées et collectées', () => {
+  const diagnostics = createHistoryDownloadDiagnostics();
+  for (const event of ['line', 'header', 'line', 'valid', 'invalid', 'skipped', 'cut', 'collected', 'parseFailure']) {
+    recordHistoryDownloadEvent(diagnostics, event);
+  }
+  assert.deepEqual(diagnostics, {
+    linesSeen: 2, headerLines: 1, validRows: 1, invalidRows: 1, skippedRows: 1,
+    cutRows: 1, collectedRows: 1, parseFailures: 1
+  });
+  assert.equal(formatHistoryDownloadDiagnostics(diagnostics),
+    'lignes examinées 2 · en-têtes 1 · structurellement valides 1 · rejetées 1 · ignorées 1 · borne 1 · collectées 1 · échecs de décodage 1');
+});
+
+
+test('le traitement réel des lignes trace invalides, ignorées, la borne et le garde-fou reachedCut', () => {
+  const baseline = '12/04/2018 07:24:02|159';
+  const diagnostics = createHistoryDownloadDiagnostics();
+  const download = {
+    on: true, reachedCut: false, dataStarted: true, mode: 'incremental',
+    rows: [], diagnostics, invalidRows: 0,
+    sigs: new Set([baseline]), knownSigs: new Set([baseline]),
+    partialSigs: new Set(), seenSigs: new Set(), bootstrap: false
+  };
+  const handlers = {
+    validateRow: line => line === 'invalid'
+      ? { valid: false, reason: 'ligne invalide' }
+      : { valid: true, fields: line.split('|') },
+    parseDate: value => value ? { rk: value } : null,
+    counter: Number,
+    parseRecord: fields => ({ rk: fields[0], d: Number(fields[11]) }),
+    classifyIncremental: signature => classifyHistoryDownloadRow(signature, {
+      baselineSignatures: download.sigs, knownSignatures: download.knownSigs,
+      partialSignatures: download.partialSigs, seenSignatures: download.seenSigs,
+      bootstrap: download.bootstrap
+    })
+  };
+  const row = (date, d) => [date, '', '', '', '', '', '', '', '', '', '', String(d)].join('|');
+
+  assert.equal(processHistoryDownloadLine('invalid', download, handlers), 'invalid');
+  download.knownSigs.add('12/04/2018 08:24:02|158');
+  assert.equal(processHistoryDownloadLine(row('12/04/2018 08:24:02', 158), download, handlers), 'skipped');
+  assert.equal(processHistoryDownloadLine(row('12/04/2018 07:24:02', 159), download, handlers), 'cut');
+  assert.equal(download.reachedCut, true);
+  assert.equal(processHistoryDownloadLine(row('13/04/2018 07:24:02', 160), download, handlers), 'ignored');
+  assert.equal(download.rows.length, 0);
+  assert.equal(diagnostics.linesSeen, 3);
+  assert.equal(diagnostics.validRows, 2);
+  assert.equal(diagnostics.invalidRows, 1);
+  assert.equal(diagnostics.skippedRows, 1);
+  assert.equal(diagnostics.cutRows, 1);
+  assert.equal(diagnostics.collectedRows, 0);
+
+  const collectingDownload = {
+    on: true, reachedCut: false, dataStarted: true, mode: 'incremental',
+    rows: [], diagnostics: createHistoryDownloadDiagnostics(), invalidRows: 0,
+    sigs: new Set([baseline]), knownSigs: new Set([baseline]),
+    partialSigs: new Set(), seenSigs: new Set(), bootstrap: false
+  };
+  const collectingHandlers = {
+    ...handlers,
+    classifyIncremental: signature => classifyHistoryDownloadRow(signature, {
+      baselineSignatures: collectingDownload.sigs, knownSignatures: collectingDownload.knownSigs,
+      partialSignatures: collectingDownload.partialSigs, seenSignatures: collectingDownload.seenSigs,
+      bootstrap: collectingDownload.bootstrap
+    })
+  };
+  assert.equal(processHistoryDownloadLine(row('13/04/2018 07:24:02', 160), collectingDownload, collectingHandlers), 'collected');
+  assert.equal(collectingDownload.rows.length, 1);
+  assert.equal(collectingDownload.diagnostics.collectedRows, 1);
+});
+
+test('le résumé distingue la validité structurelle du décodage métier', () => {
+  const diagnostics = createHistoryDownloadDiagnostics();
+  recordHistoryDownloadEvent(diagnostics, 'valid');
+  recordHistoryDownloadEvent(diagnostics, 'invalid');
+  recordHistoryDownloadEvent(diagnostics, 'parseFailure');
+  assert.match(formatHistoryDownloadDiagnostics(diagnostics), /structurellement valides 1/);
+  assert.match(formatHistoryDownloadDiagnostics(diagnostics), /rejetées 1/);
+});
