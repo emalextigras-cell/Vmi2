@@ -1384,8 +1384,8 @@ function renderIntelligentDiagnosis(result, data = []){
   .map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
  if(period){
   period.textContent=timestamps.length
-   ? 'Période analysée : '+fmtLocal(Math.min(...timestamps))+' → '+fmtLocal(Math.max(...timestamps))+' · '+timestamps.length+' relevé(s) transmis au diagnostic.'
-   : 'Période analysée : aucune date exploitable dans la sélection.';
+   ? 'Périmètre du diagnostic (sélection Analyses) : '+fmtLocal(Math.min(...timestamps))+' → '+fmtLocal(Math.max(...timestamps))+' · '+timestamps.length+' relevé(s) transmis au diagnostic.'
+   : 'Périmètre du diagnostic : aucune date exploitable dans la sélection.';
  }
 
  const box=$('diagnosisStatus'), evidence=$('diagnosisEvidence'), limits=$('diagnosisLimits');
@@ -1404,7 +1404,7 @@ function renderIntelligentDiagnosis(result, data = []){
  const quality=result.inputQuality;
  const inputSummary='Entrée : '+quality.inputSampleCount+' lignes · '+quality.acceptedSampleCount+' retenues après contrôle et dédoublonnage · '+quality.excludedSampleCount+' écartées ou regroupées ('+quality.missingTimestampCount+' sans horodatage, '+quality.incompleteSensorRecordCount+' incomplètes, '+quality.implausibleSensorRecordCount+' avec valeurs hors plage, '+quality.placeholderSensorRecordCount+' relevés de remplacement, '+quality.transientSpikeRecordCount+' pics isolés, '+quality.duplicateTimestampCount+' doublons). Les catégories peuvent se chevaucher.';
  box.className=available?'advice good':'advice warn';
- box.textContent=(available?'Analyse possible avec les données disponibles. ':'Diagnostic non concluant pour le moment. ')+confidence+'. '+inputSummary;
+ box.textContent=(available?'Analyse possible avec les données disponibles. ':'Diagnostic non concluant pour le moment. ')+confidence+' '+inputSummary;
  if(result.medianSampleIntervalMinutes!=null){
   box.textContent+=' Intervalle médian entre relevés : '+fmt(result.medianSampleIntervalMinutes)+' min.';
  }
