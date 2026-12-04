@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { decodeVmiNotification } from '../js/modules/bluetooth-decoder.js';
 import { parseCell, recFrom } from '../js/modules/dataio.js';
 import { validateBluetoothHistoryRow } from '../js/modules/bluetooth-history-row.js';
-import { classifyHistoryDownloadRow, createHistoryDownloadContext } from '../js/modules/sync.js';
+import { classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, processHistoryDownloadLine } from '../js/modules/sync.js';
+import { createHistoryBackfillSession, selectHistoryBackfillWindow } from '../js/modules/history-backfill.js';
+import { fixClock } from '../js/modules/clock-correction.js';
 
 const fixture = JSON.parse(readFileSync(
   new URL('./fixtures/history-backfill-hci-capture.json', import.meta.url),
@@ -92,4 +94,104 @@ test('ne reconstruit pas la séquence 149 dont le fragment initial manque', () =
   assert.deepEqual(fragments, [10, 20, 30, 40]);
   assert.equal(reconstructHistoryLine(149), null);
   assert.equal(recordFromCapture(149), null);
+});
+
+
+test('le chemin réel de parsing coupe en incrémental puis collecte 148 en backfill et recale sa date', () => {
+  const baselineLine = reconstructHistoryLine(25);
+  const targetLine = reconstructHistoryLine(148);
+  const baseline = recordFromCapture(25);
+  assert.ok(baselineLine);
+  assert.ok(targetLine);
+  assert.ok(baseline);
+
+  const context = createHistoryDownloadContext([baseline]);
+  const handlersFor = backfillSession => ({
+    validateRow: validateBluetoothHistoryRow,
+    parseDate: parseCell,
+    counter: value => Number(value),
+    parseRecord: fields => {
+      const parsedDate = parseCell(fields[0]);
+      const record = recFrom(fields);
+      return parsedDate && record ? { ...record, rk: parsedDate.rk } : null;
+    },
+    classifyIncremental: signature => classifyHistoryDownloadRow(signature, {
+      baselineSignatures: context.sigs,
+      knownSignatures: context.knownSigs,
+      partialSignatures: context.partialSigs,
+      seenSignatures: context.seenSigs,
+      bootstrap: context.bootstrap
+    }),
+    classifyBackfill: record => backfillSession.classify(record, 1_000),
+    getBackfillStopReason: () => backfillSession.snapshot().stopReason
+  });
+  const makeDownload = mode => ({
+    on: true,
+    reachedCut: false,
+    dataStarted: true,
+    mode,
+    rows: [],
+    diagnostics: createHistoryDownloadDiagnostics(),
+    invalidRows: 0,
+    sigs: context.sigs,
+    knownSigs: context.knownSigs,
+    partialSigs: context.partialSigs,
+    seenSigs: new Set(),
+    bootstrap: false
+  });
+
+  // Le transfert incrémental s'arrête sur la première signature complète connue.
+  const incremental = makeDownload('incremental');
+  const incrementalHandlers = handlersFor(null);
+  assert.equal(processHistoryDownloadLine(baselineLine, incremental, incrementalHandlers), 'cut');
+  assert.equal(incremental.reachedCut, true);
+  assert.equal(processHistoryDownloadLine(targetLine, incremental, incrementalHandlers), 'ignored');
+  assert.deepEqual(incremental.rows, []);
+
+  // Le rattrapage possède son propre classifieur : la borne est ignorée,
+  // puis la ligne 148 inconnue est collectée dans les limites explicites.
+  const backfillSession = createHistoryBackfillSession({
+    records: [baseline],
+    fromTimestamp: new Date(2026, 10, 10).getTime(),
+    toTimestamp: new Date(2026, 10, 13).getTime(),
+    maxRows: 30,
+    maxDurationMs: 10 * 60_000,
+    startedAt: 0
+  });
+  const backfill = makeDownload('backfill');
+  const backfillHandlers = handlersFor(backfillSession);
+  assert.equal(processHistoryDownloadLine(baselineLine, backfill, backfillHandlers), 'skipped');
+  assert.equal(processHistoryDownloadLine(targetLine, backfill, backfillHandlers), 'collected');
+  assert.equal(backfill.rows.length, 1);
+  assert.equal(backfill.rows[0].rk, '09/05/2018 07:00:50');
+  assert.equal(backfill.rows[0].d, 186);
+  assert.equal(backfill.diagnostics.skippedRows, 1);
+  assert.equal(backfill.diagnostics.collectedRows, 1);
+
+  // Vérifie le contrat de correction d'horloge utilisé par finishDownload en backfill.
+  const historyReferences = [
+    { t: new Date(2026, 10, 10, 10, 0).getTime(), rk: '10/11/2026 10:00:00', d: 186 },
+    { t: new Date(2026, 10, 11, 10, 0).getTime(), rk: '11/11/2026 10:00:00', d: 187 }
+  ];
+  const corrected = fixClock(
+    backfill.rows,
+    historyReferences,
+    new Date(2025, 0, 1).getTime(),
+    new Date(2026, 11, 3).getTime(),
+    { allowPre2020RawDates: true, counterPreviousDays: 209, skipCounterResetDetection: true }
+  );
+  assert.equal(corrected.counterReset, false);
+  assert.equal(corrected.fixed, 1);
+  assert.equal(new Date(backfill.rows[0].t).getFullYear(), 2026);
+  assert.equal(new Date(backfill.rows[0].t).getMonth(), 10);
+  assert.equal(new Date(backfill.rows[0].t).getDate(), 10);
+  assert.equal(new Date(backfill.rows[0].t).getHours(), 7);
+
+  const window = selectHistoryBackfillWindow(corrected.kept, {
+    fromTimestamp: new Date(2026, 10, 10).getTime(),
+    toTimestamp: new Date(2026, 10, 11).getTime()
+  });
+  assert.equal(window.inRange.length, 1);
+  assert.equal(window.outsideRange.length, 0);
+  assert.equal(window.undated.length, 0);
 });
