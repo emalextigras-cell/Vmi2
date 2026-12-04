@@ -161,37 +161,62 @@ test('le chemin réel de parsing coupe en incrémental puis collecte 148 en back
   const backfill = makeDownload('backfill');
   const backfillHandlers = handlersFor(backfillSession);
   assert.equal(processHistoryDownloadLine(baselineLine, backfill, backfillHandlers), 'skipped');
-  assert.equal(processHistoryDownloadLine(targetLine, backfill, backfillHandlers), 'collected');
-  assert.equal(backfill.rows.length, 1);
-  assert.equal(backfill.rows[0].rk, '09/05/2018 07:00:50');
-  assert.equal(backfill.rows[0].d, 186);
-  assert.equal(backfill.diagnostics.skippedRows, 1);
-  assert.equal(backfill.diagnostics.collectedRows, 1);
 
-  // Vérifie le contrat de correction d'horloge utilisé par finishDownload en backfill.
+  // La ligne de 07 h ne suffit pas seule : l'épisode doit aussi contenir un repère >= 10 h.
+  const targetOnly = recordFromCapture(148);
+  const targetOnlyCopy = { ...targetOnly };
   const historyReferences = [
     { t: new Date(2026, 10, 10, 10, 0).getTime(), rk: '10/11/2026 10:00:00', d: 186 },
     { t: new Date(2026, 10, 11, 10, 0).getTime(), rk: '11/11/2026 10:00:00', d: 187 }
   ];
+  const clockOptions = {
+    allowPre2020RawDates: true,
+    counterPreviousDays: 209,
+    skipCounterResetDetection: true
+  };
+  const isolated = fixClock(
+    [targetOnlyCopy],
+    historyReferences,
+    new Date(2025, 0, 1).getTime(),
+    new Date(2026, 11, 3).getTime(),
+    clockOptions
+  );
+  assert.equal(isolated.fixed, 0);
+  assert.deepEqual(isolated.kept, []);
+
+  // Un ancrage du même épisode (10/05/2018, 10 h, d=187) permet de recaler la ligne 148.
+  const anchorFields = targetLine.split(';');
+  anchorFields[0] = '10/05/2018 10:00:00';
+  anchorFields[11] = '187';
+  const anchorLine = anchorFields.join(';');
+  assert.equal(processHistoryDownloadLine(anchorLine, backfill, backfillHandlers), 'collected');
+  assert.equal(processHistoryDownloadLine(targetLine, backfill, backfillHandlers), 'collected');
+  assert.equal(backfill.rows.length, 2);
+  assert.equal(backfill.rows.find(record => record.rk === '09/05/2018 07:00:50')?.d, 186);
+  assert.equal(backfill.diagnostics.skippedRows, 1);
+  assert.equal(backfill.diagnostics.collectedRows, 2);
+
   const corrected = fixClock(
     backfill.rows,
     historyReferences,
     new Date(2025, 0, 1).getTime(),
     new Date(2026, 11, 3).getTime(),
-    { allowPre2020RawDates: true, counterPreviousDays: 209, skipCounterResetDetection: true }
+    clockOptions
   );
   assert.equal(corrected.counterReset, false);
-  assert.equal(corrected.fixed, 1);
-  assert.equal(new Date(backfill.rows[0].t).getFullYear(), 2026);
-  assert.equal(new Date(backfill.rows[0].t).getMonth(), 10);
-  assert.equal(new Date(backfill.rows[0].t).getDate(), 10);
-  assert.equal(new Date(backfill.rows[0].t).getHours(), 7);
+  assert.equal(corrected.fixed, 2);
+  const correctedTarget = backfill.rows.find(record => record.rk === '09/05/2018 07:00:50');
+  assert.ok(correctedTarget);
+  assert.equal(new Date(correctedTarget.t).getFullYear(), 2026);
+  assert.equal(new Date(correctedTarget.t).getMonth(), 10);
+  assert.equal(new Date(correctedTarget.t).getDate(), 10);
+  assert.equal(new Date(correctedTarget.t).getHours(), 7);
 
   const window = selectHistoryBackfillWindow(corrected.kept, {
     fromTimestamp: new Date(2026, 10, 10).getTime(),
-    toTimestamp: new Date(2026, 10, 11).getTime()
+    toTimestamp: new Date(2026, 10, 12).getTime()
   });
-  assert.equal(window.inRange.length, 1);
+  assert.equal(window.inRange.length, 2);
   assert.equal(window.outsideRange.length, 0);
   assert.equal(window.undated.length, 0);
 });
