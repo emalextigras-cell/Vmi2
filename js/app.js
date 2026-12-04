@@ -960,11 +960,11 @@ $('fx').onchange=async e=>{
      (conflict.existingFileName||'archive existante')+' ('+conflict.existingDate+') ↔ '+
      sourceArchive.fileName+' ('+conflict.incomingDate+') : '+
      conflict.matchingRecordCount+' relevé(s) strictement identique(s)'
-    ).join('\\n');
-    const warning='Conflit de dates probable entre archives :\\n'+evidence+
-     '\\n\\nLes mesures et heures correspondent exactement, mais les dates calendaires diffèrent. '+
+    ).join('\n');
+    const warning='Conflit de dates probable entre archives :\n'+evidence+
+     '\n\nLes mesures et heures correspondent exactement, mais les dates calendaires diffèrent. '+
      'VMI2 ne sait pas déterminer automatiquement quelle date est correcte. Aucune date ne sera corrigée automatiquement. '+
-     'Le fichier original vient d’être archivé.\\n\\nContinuer à intégrer les relevés avec leurs dates d’origine ? '+
+     'Le fichier original vient d’être archivé.\n\nContinuer à intégrer les relevés avec leurs dates d’origine ? '+
      'Choisis Annuler pour conserver uniquement l’archive et ne rien ajouter à l’historique.';
     if(!window.confirm(warning)){
      return {...parsed,records,ingestion:null,installDate,installDateDetected:Boolean(parsedInstallDate),
