@@ -15,7 +15,7 @@ import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
-import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, recordHistoryDownloadEvent, formatHistoryDownloadDiagnostics } from './modules/sync.js';
+import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, recordHistoryDownloadEvent, formatHistoryDownloadDiagnostics, processHistoryDownloadLine } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
@@ -675,38 +675,26 @@ async function ingest(recs,label,maxTimestamp=Date.now(),options={}){
    pour interrompre le flux de la VMI (elle ne sait pas s'arrêter seule). */
 
 function parseDownloadLine(line){
- if(!download.on||download.reachedCut)return;
- recordHistoryDownloadEvent(download.diagnostics,'line');
- if(!download.dataStarted){
-  if(String(line).trimStart().startsWith('Date;Event;')){download.dataStarted=true;recordHistoryDownloadEvent(download.diagnostics,'header')}
-  return;
- }
- const validation=validateBluetoothHistoryRow(line);
- if(!validation.valid){download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');const reason='reason' in validation?validation.reason:'motif non précisé';log('Ligne historique Bluetooth rejetée ('+reason+') · date brute : '+String(line).split(';',1)[0]);return}
- recordHistoryDownloadEvent(download.diagnostics,'valid');
- const f=validation.fields,p=parseCell(f[0]);if(!p){download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');recordHistoryDownloadEvent(download.diagnostics,'parseFailure');return}
- const signature=p.rk+'|'+num(f[11]);
- let decision;
- if(download.mode==='backfill'){
-  decision=download.backfillSession.classify({rk:p.rk,d:num(f[11])},Date.now());
-  if(decision==='stop'){
-   download.stopReason=download.backfillSession.snapshot().stopReason;
-   void finishDownload(false,false,false);
-   return;
-  }
- }else{
-  decision=classifyHistoryDownloadRow(signature,{
+ processHistoryDownloadLine(line,download,{
+  validateRow:validateBluetoothHistoryRow,
+  parseDate:parseCell,
+  counter:num,
+  parseRecord:recFrom,
+  classifyIncremental:signature=>classifyHistoryDownloadRow(signature,{
    baselineSignatures:download.sigs,knownSignatures:download.knownSigs,
    partialSignatures:download.partialSigs,seenSignatures:download.seenSigs,bootstrap:download.bootstrap
-  });
-  if(decision==='cut'){recordHistoryDownloadEvent(download.diagnostics,'cut');download.stopReason='known-boundary';download.reachedCut=true;return}
- }
- if(decision==='skip'){recordHistoryDownloadEvent(download.diagnostics,'skipped');return}
- const rec=recFrom(f);if(rec){download.rows.push(rec);recordHistoryDownloadEvent(download.diagnostics,'collected')}else{download.invalidRows=(download.invalidRows||0)+1;recordHistoryDownloadEvent(download.diagnostics,'invalid');recordHistoryDownloadEvent(download.diagnostics,'parseFailure')}
- if(download.mode==='backfill'&&download.backfillSession.snapshot().stopReason){
-  download.stopReason=download.backfillSession.snapshot().stopReason;
-  void finishDownload(false,false,false);
- }
+  }),
+  classifyBackfill:record=>{
+   const decision=download.backfillSession.classify(record,Date.now());
+   return {decision,stopReason:download.backfillSession.snapshot().stopReason};
+  },
+  getBackfillStopReason:()=>download.backfillSession.snapshot().stopReason,
+  onRejected:(reason,rawLine)=>log('Ligne historique Bluetooth rejetée ('+reason+') · date brute : '+String(rawLine).split(';',1)[0]),
+  onStop:()=>{
+   download.stopReason=download.stopReason||download.backfillSession.snapshot().stopReason;
+   void finishDownload(false,false,false);
+  }
+ });
 }
 function armTimer(){armDownloadTimeout(download,finishDownload)}
 async function finishDownload(completeBoundary,timeout=false,interrupted=false){
