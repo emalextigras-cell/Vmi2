@@ -191,8 +191,12 @@ export function summarizeDataQuality(records) {
   ).length;
   // Les paires exploitables excluent les trames de remplacement, mais celles-ci
   // ne sont pas des mesures absentes : les deux compteurs restent distincts.
+  const hygrometricSpikeTimestamps = new Set(transientSpikes.candidates
+    .filter(candidate => coreKeys.includes(candidate.key))
+    .map(candidate => candidate.timestamp));
   const completeHygrometricRecords = rows.filter(row =>
     !isPlaceholderSensorRecord(row) &&
+    !hygrometricSpikeTimestamps.has(row.t) &&
     Number.isFinite(row?.sh) && isPlausibleHumidity(row.sh) &&
     Number.isFinite(row?.he) && isPlausibleHumidity(row.he) &&
     Number.isFinite(row?.st) && isPlausibleTemperature(row.st) &&
