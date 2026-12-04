@@ -72,6 +72,7 @@ test('les gestionnaires contrôlent la taille avant archivage, lecture ou parsin
   const sourceCheck = app.indexOf("assertImportFileSize(file,'source')");
   const archiveCall = app.indexOf('archiveAndImportSource(file', importStart);
   const xlsxBudget = app.indexOf('assertXlsxArchiveBudget(xlsxBuffer)');
+  const loadXlsx = app.indexOf('await loadXLSX()', xlsxBudget);
   const xlsxParse = app.indexOf('XLSX.read(xlsxBuffer', xlsxBudget);
   const restoreStart = app.indexOf("$('restoreFile').onchange");
   const backupCheck = app.indexOf("assertImportFileSize(file,'backup')", restoreStart);
@@ -82,7 +83,7 @@ test('les gestionnaires contrôlent la taille avant archivage, lecture ou parsin
 
   assert.ok(importStart >= 0 && sourceCheck > importStart && sourceCheck < archiveCall);
   assert.ok(restoreStart >= 0 && backupCheck > restoreStart && backupCheck < jsonParse);
-  assert.ok(xlsxBudget >= 0 && xlsxParse > xlsxBudget);
+  assert.ok(xlsxBudget >= 0 && loadXlsx > xlsxBudget && xlsxParse > loadXlsx);
   assert.ok(lossGuard >= 0 && databaseWrite > lossGuard);
 });
 
