@@ -155,18 +155,18 @@ export function validateBackupPayload(backup) {
   if (version !== 1 && version !== 2 && version !== 3) {
     throw new Error('Version de sauvegarde non prise en charge.');
   }
-  if (backup.exportedAt !== undefined &&
+  if (backup.exportedAt != null &&
       (typeof backup.exportedAt !== 'string' || !Number.isFinite(Date.parse(backup.exportedAt)))) {
     throw new TypeError('Date d’export de la sauvegarde invalide.');
   }
-  if (backup.meta !== undefined &&
-      (!backup.meta || typeof backup.meta !== 'object' || Array.isArray(backup.meta))) {
+  if (backup.meta != null &&
+      (typeof backup.meta !== 'object' || Array.isArray(backup.meta))) {
     throw new TypeError('Les métadonnées de sauvegarde doivent être un objet.');
   }
-  if (backup.live !== undefined && !Array.isArray(backup.live)) {
+  if (backup.live != null && !Array.isArray(backup.live)) {
     throw new TypeError('La liste des relevés directs de la sauvegarde est invalide.');
   }
-  if (backup.stateTelemetry !== undefined && !Array.isArray(backup.stateTelemetry)) {
+  if (backup.stateTelemetry != null && !Array.isArray(backup.stateTelemetry)) {
     throw new TypeError('La liste de télémétrie Bluetooth de la sauvegarde est invalide.');
   }
   if (version === 1 && (backup.sourceArchives !== undefined || backup.liveSamples !== undefined)) {
@@ -178,7 +178,7 @@ export function validateBackupPayload(backup) {
   if (version === 3 && !Array.isArray(backup.liveSamples)) {
     throw new TypeError('La sauvegarde v3 ne contient pas de liste de captures Bluetooth valide.');
   }
-  if (backup.sourceArchives !== undefined && !Array.isArray(backup.sourceArchives)) {
+  if (backup.sourceArchives != null && !Array.isArray(backup.sourceArchives)) {
     throw new TypeError('La liste des archives source de la sauvegarde est invalide.');
   }
   if (backup.liveSamples !== undefined && !Array.isArray(backup.liveSamples)) {
