@@ -19,7 +19,7 @@ import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js'
 import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, formatHistoryDownloadStopReason, processHistoryDownloadLine } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics, bindHistoryBackfillCandidateRecords } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, detectCrossArchiveDateConflicts, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
-import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
+import { archiveAndImportSource, enqueueSourceImportOperation, SourceImportError } from './modules/source-import.js';
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { isPlausibleHumidity, isPlausibleTemperature, buildDataQualityMessage } from './modules/data-quality.js';
@@ -1153,31 +1153,33 @@ function histToCsv(rows){
 
 /** @param {UnknownRecord} obj Sauvegarde JSON validée comme objet. */
 async function restoreBackup(obj){
- validateBackupPayload(obj);
- await stateTelemetryWrite;
- await liveSampleWrite;
- const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentLiveSamples:liveSamples,currentMeta:meta,minValid:MIN_VALID});
- const prunedHistory=pruneHistory(markFactoryTestRecords(result.hist,result.meta.vmiInstallDate),HIST_MAX);
- if(prunedHistory.records.length!==result.hist.length){
-  const rejected=result.hist.length-prunedHistory.records.length;
-  throw new Error('Restauration annulée : '+rejected+' relevé(s) seraient écartés par les règles de conservation ou dépasseraient la capacité existante de '+HIST_MAX+'. Aucune donnée n’a été écrite et aucun historique n’a été tronqué.');
- }
- const nextHist=prunedHistory.records;
- const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
- const nextLiveSamples=Array.isArray(result.liveSamples)?result.liveSamples:liveSamples;
- const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
- if((obj.version??1)===3)entries.push(['liveSamples',nextLiveSamples]);
- if(JSON.stringify(result.meta)!==JSON.stringify(meta))entries.push(['meta',result.meta]);
- const hasSourceArchives=(obj.version??1)===2||(obj.version??1)===3&&Array.isArray(obj.sourceArchives);
- const sourceRestore=hasSourceArchives
-  ? await prepareSourceArchiveRestoreEntries(obj.sourceArchives,dbStore)
-  : {entries:[],archiveCount:0};
- // Toutes les archives sont décodées et vérifiées avant cette transaction unique.
- // Une archive invalide empêche donc aussi la fusion de l'historique et des captures.
- await dbSetMany([...entries,...sourceRestore.entries]);
- hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;liveSamples=nextLiveSamples;
- refreshLiveCaptureControls();
- return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount,liveSamplesRestored:(obj.version??1)===3?nextLiveSamples.length:0};
+ return enqueueSourceImportOperation(dbStore, async () => {
+  validateBackupPayload(obj);
+  await stateTelemetryWrite;
+  await liveSampleWrite;
+  const result=mergeBackupData({backup:obj,currentHist:hist,currentStateTelemetry:stateTelemetry,currentLiveSamples:liveSamples,currentMeta:meta,minValid:MIN_VALID});
+  const prunedHistory=pruneHistory(markFactoryTestRecords(result.hist,result.meta.vmiInstallDate),HIST_MAX);
+  if(prunedHistory.records.length!==result.hist.length){
+   const rejected=result.hist.length-prunedHistory.records.length;
+   throw new Error('Restauration annulée : '+rejected+' relevé(s) seraient écartés par les règles de conservation ou dépasseraient la capacité existante de '+HIST_MAX+'. Aucune donnée n’a été écrite et aucun historique n’a été tronqué.');
+  }
+  const nextHist=prunedHistory.records;
+  const nextStateTelemetry=Array.isArray(result.stateTelemetry)?result.stateTelemetry:stateTelemetry;
+  const nextLiveSamples=Array.isArray(result.liveSamples)?result.liveSamples:liveSamples;
+  const entries=/** @type {Array<[IDBValidKey, unknown]>} */ ([['hist',nextHist],['live',[]],['stateTelemetry',nextStateTelemetry]]);
+  if((obj.version??1)===3)entries.push(['liveSamples',nextLiveSamples]);
+  if(JSON.stringify(result.meta)!==JSON.stringify(meta))entries.push(['meta',result.meta]);
+  const hasSourceArchives=(obj.version??1)===2||(obj.version??1)===3&&Array.isArray(obj.sourceArchives);
+  const sourceRestore=hasSourceArchives
+   ? await prepareSourceArchiveRestoreEntries(obj.sourceArchives,dbStore)
+   : {entries:[],archiveCount:0};
+  // Toutes les archives sont décodées et vérifiées avant cette transaction unique.
+  // Une archive invalide empêche donc aussi la fusion de l'historique et des captures.
+  await dbSetMany([...entries,...sourceRestore.entries]);
+  hist=nextHist;meta=result.meta;stateTelemetry=nextStateTelemetry;liveSamples=nextLiveSamples;
+  refreshLiveCaptureControls();
+  return {add:result.addedHistory,enriched:result.enrichedHistory,sourceArchivesRestored:sourceRestore.archiveCount,liveSamplesRestored:(obj.version??1)===3?nextLiveSamples.length:0};
+ });
 }
 $('expHist').onclick=()=>{
  const rows=filterRawDateHistory(hist,MIN_VALID);
