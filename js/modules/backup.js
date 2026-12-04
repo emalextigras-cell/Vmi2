@@ -159,7 +159,7 @@ export function validateBackupPayload(backup) {
     throw new Error('Version de sauvegarde non prise en charge.');
   }
   if (source.exportedAt != null &&
-      (typeof source.exportedAt !== 'string' || !Number.isFinite(Date.parse(source.exportedAt))) {
+      (typeof source.exportedAt !== 'string' || !Number.isFinite(Date.parse(source.exportedAt)))) {
     throw new TypeError('Date d’export de la sauvegarde invalide.');
   }
   if (source.meta != null &&
