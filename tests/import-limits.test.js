@@ -73,9 +73,13 @@ test('les gestionnaires contrôlent la taille avant archivage, lecture ou parsin
   const restoreStart = app.indexOf("$('restoreFile').onchange");
   const backupCheck = app.indexOf("assertImportFileSize(file,'backup')", restoreStart);
   const jsonParse = app.indexOf('JSON.parse(await file.text())', restoreStart);
+  const restoreCore = app.slice(app.indexOf('async function restoreBackup'), app.indexOf("$('expHist').onclick"));
+  const lossGuard = restoreCore.indexOf('prunedHistory.records.length!==result.hist.length');
+  const databaseWrite = restoreCore.indexOf('await dbSetMany(');
 
   assert.ok(importStart >= 0 && sourceCheck > importStart && sourceCheck < archiveCall);
   assert.ok(restoreStart >= 0 && backupCheck > restoreStart && backupCheck < jsonParse);
+  assert.ok(lossGuard >= 0 && databaseWrite > lossGuard);
 });
 
 test('le nouveau module de limites reste disponible dans le précache hors ligne', async () => {
