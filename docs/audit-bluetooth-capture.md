@@ -60,6 +60,26 @@ Sur le handle 0x0013, les 39 trames sortantes se répartissent ainsi :
 
 Cela correspond aux séquences d'interrogation périodique, de mise à l'heure et de lancement du téléchargement présentes dans le code. La capture ne démontre pas la sémantique exacte de chaque registre : les registres 0x03, 0x06, 0x07, 0x2C, 0x20 et 0x22 ne doivent donc pas être renommés ou réinterprétés sans preuve supplémentaire.
 
+## Intégrité du flux d'historique — contrôle complémentaire du 4 décembre 2026
+
+Un décodage indépendant des notifications ATT de type 0x30 a complété l'audit du fichier BTSnoop :
+
+- 1 880 trames de type 0x30 observées, avec 400 identifiants de séquence consécutifs (0 à 399).
+- Le compteur de lignes annoncé par la trame 0x04 vaut 824. La capture s'arrête pourtant au premier fragment de la séquence 399 ; elle ne documente donc pas la réception complète des 824 lignes annoncées.
+- Parmi les 375 séquences de données datées (25 à 399), 356 présentent les cinq fragments valides attendus.
+- 19 séquences de données sont incomplètes : 10 disposent de quatre fragments valides, 8 de trois fragments valides et la dernière (399) d'un seul fragment.
+- 10 trames de type 0x30 ont un XOR invalide. D'autres fragments manquants ne sont pas présents dans le fichier de capture.
+
+### Conséquence pour la synchronisation
+
+Le code actuel de `bluetooth-runtime.js` traite une trame historique invalide comme une rupture d'intégrité, marque le transfert incomplet et demande une nouvelle synchronisation. `acceptHistoryFragment()` suit également les lacunes et l'ordre des fragments. Cette protection est cohérente avec les anomalies observées dans la capture.
+
+Les tests existants couvrent une trame réelle avec XOR invalide dans `tests/bluetooth-capture-regression.test.js` et un cas de fragment manquant dans `bluetooth-history-stream.test.js`. Ils ne constituent pas un rejeu automatisé intégral des 1 880 trames du fichier.
+
+**Limite de preuve :** l'analyse du fichier HCI ne prouve pas que la synchronisation applicative s'est terminée avec succès ou en échec. La capture est elle-même partielle ; il faudrait comparer une sauvegarde exportée après une nouvelle synchronisation pour conclure sur l'historique effectivement récupéré. Aucun essai navigateur, Android ou VMI physique n'a été effectué pendant ce contrôle.
+
+Aucun code Bluetooth, protocole, UUID, CRC ou comportement de commande n'a été modifié.
+ 
 ## Points de vigilance
 
 1. **L'application n'est pas strictement passive lors d'une connexion.** Après connexion, elle lance automatiquement le téléchargement d'historique. Cette séquence appelle d'abord `setClock()`, qui envoie l'heure du téléphone à la VMI, puis envoie les trames 0x2C, 0x20 et 0x22. La mise à l'heure modifie donc bien l'horloge de la VMI ; ce n'est pas une simple lecture.
