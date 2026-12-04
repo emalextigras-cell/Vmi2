@@ -193,10 +193,18 @@ function getCellDateParts(value, spreadsheet) {
   if (typeof value !== 'string') return null;
   const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (!match) return null;
-  return {
+  const parts = {
     day: Number(match[1]), month: Number(match[2]), year: Number(match[3]),
     hour: Number(match[4]), minute: Number(match[5]), second: Number(match[6] || 0)
   };
+  const wall = wallClockUtc(parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second);
+  const calendar = new Date(wall);
+  if (![parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second].every(Number.isInteger) ||
+      parts.month < 1 || parts.month > 12 || parts.day < 1 || parts.day > 31 ||
+      parts.hour < 0 || parts.hour > 23 || parts.minute < 0 || parts.minute > 59 ||
+      parts.second < 0 || parts.second > 59 || calendar.getUTCFullYear() !== parts.year ||
+      calendar.getUTCMonth() !== parts.month - 1 || calendar.getUTCDate() !== parts.day) return null;
+  return parts;
 }
 
 /** Indique si une cellule représente une heure civile inexistante lors du saut DST. */
