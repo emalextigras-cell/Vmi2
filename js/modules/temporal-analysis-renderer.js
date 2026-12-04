@@ -22,12 +22,34 @@ function valueWithUnit(value, format, unit) {
 
 /**
  * @param {Document} documentRef
+ * @param {import('../types/vmi-types.js').HygrometricTemporalCoverage|null|undefined} coverage
+ * @param {(value:number)=>string} format
+ */
+function renderCoverageSummary(documentRef, coverage, format) {
+  if (!coverage || coverage.sampleCount === 0 || coverage.firstAt == null || coverage.lastAt == null) {
+    return element(documentRef, 'p', 'Aucune période hygrométrique appariée exploitable.');
+  }
+  const first = new Date(coverage.firstAt).toLocaleString('fr-FR');
+  const last = new Date(coverage.lastAt).toLocaleString('fr-FR');
+  const percent = Number.isFinite(coverage.coveragePercent)
+    ? format(coverage.coveragePercent) + ' %'
+    : 'indisponible';
+  return element(documentRef, 'p',
+    'Période commune : ' + first + ' → ' + last +
+    ' · ' + coverage.sampleCount + ' relevé(s) apparié(s) sur ' + coverage.dayCount + ' jour(s)' +
+    ' · ' + format(coverage.observedHours) + ' h couvertes sur ' + format(coverage.spanHours) + ' h (' + percent + ')' +
+    ' · ' + coverage.excludedGapCount + ' interruption(s) de plus de ' + coverage.maxGapHours + ' h exclue(s).');
+}
+
+/**
+ * @param {Document} documentRef
  * @param {HTMLElement} container
  * @param {import('../types/vmi-types.js').HourlyProfile24hResult} profile
  * @param {(value:number)=>string} format
  */
 function renderHourlyProfile(documentRef, container, profile, format) {
   clear(container);
+  container.append(renderCoverageSummary(documentRef, profile.coverage, format));
   const finite = profile.buckets.filter(bucket => Number.isFinite(bucket.medianDeltaHA));
   if (!finite.length) {
     container.append(element(documentRef, 'p',
@@ -137,8 +159,9 @@ function createTable(documentRef, headings, rows) {
  * @param {import('../types/vmi-types.js').DailyPairedHygrometryResult} daily
  * @param {(value:number)=>string} format
  */
-function renderDailyPaired(documentRef, container, daily, format) {
+function renderDailyPaired(documentRef, container, daily, coverage, format) {
   clear(container);
+  container.append(renderCoverageSummary(documentRef, coverage, format));
   if (!daily.days.length) {
     container.append(element(documentRef, 'p', 'Aucun jour ne contient de mesure appariée exploitable.'));
     return;
@@ -166,8 +189,9 @@ function renderDailyPaired(documentRef, container, daily, format) {
  * @param {import('../types/vmi-types.js').SeasonalPairedHygrometryResult} seasonal
  * @param {(value:number)=>string} format
  */
-function renderSeasonalPaired(documentRef, container, seasonal, format) {
+function renderSeasonalPaired(documentRef, container, seasonal, coverage, format) {
   clear(container);
+  container.append(renderCoverageSummary(documentRef, coverage, format));
   const rows = seasonal.seasons.map(season => [
     season.season,
     String(season.sampleCount),
@@ -197,7 +221,8 @@ export function renderTemporalAnalysisDetails(context, {
   const hourly = documentRef.getElementById('hourlyProfile24h');
   const daily = documentRef.getElementById('dailyPairedHygrometry');
   const seasonal = documentRef.getElementById('seasonalPairedHygrometry');
+  const coverage = context.hourlyProfile24h?.coverage ?? null;
   if (hourly && context.hourlyProfile24h) renderHourlyProfile(documentRef, hourly, context.hourlyProfile24h, format);
-  if (daily && context.dailyPairedHygrometry) renderDailyPaired(documentRef, daily, context.dailyPairedHygrometry, format);
-  if (seasonal && context.seasonalPairedHygrometry) renderSeasonalPaired(documentRef, seasonal, context.seasonalPairedHygrometry, format);
+  if (daily && context.dailyPairedHygrometry) renderDailyPaired(documentRef, daily, context.dailyPairedHygrometry, coverage, format);
+  if (seasonal && context.seasonalPairedHygrometry) renderSeasonalPaired(documentRef, seasonal, context.seasonalPairedHygrometry, coverage, format);
 }
