@@ -5,7 +5,8 @@ import { decodeVmiNotification } from '../js/modules/bluetooth-decoder.js';
 import { parseCell, recFrom } from '../js/modules/dataio.js';
 import { validateBluetoothHistoryRow } from '../js/modules/bluetooth-history-row.js';
 import { classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, processHistoryDownloadLine } from '../js/modules/sync.js';
-import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics } from '../js/modules/history-backfill.js';
+import { createHistoryBackfillSession, selectHistoryBackfillWindow, buildHistoryBackfillCandidateDiagnostics, bindHistoryBackfillCandidateRecords } from '../js/modules/history-backfill.js';
+import { markHistoryRows } from '../js/modules/bluetooth-history-stream.js';
 import { fixClock } from '../js/modules/clock-correction.js';
 
 const fixture = JSON.parse(readFileSync(
@@ -251,4 +252,42 @@ test('expose un diagnostic minimal par candidat après correction sans valeurs d
   assert.equal(JSON.stringify(result).includes('"sh"'), false);
   assert.equal(JSON.stringify(result).includes('"te"'), false);
   assert.equal(JSON.stringify(result).includes('"st"'), false);
+});
+
+
+test('relie les candidats aux objets clonés réellement corrigés par ingest', () => {
+  const rawRecord = {
+    rk: '09/05/2018 07:00:50',
+    d: 186,
+    t: Date.UTC(2018, 4, 9, 5),
+    fixed: false,
+    sh: 45
+  };
+  const collectedCandidates = [{
+    record: rawRecord,
+    rawDate: rawRecord.rk,
+    counter: rawRecord.d
+  }];
+  const incomingRows = markHistoryRows([rawRecord], true);
+
+  assert.notEqual(incomingRows[0], rawRecord);
+  const boundCandidates = bindHistoryBackfillCandidateRecords(collectedCandidates, incomingRows);
+  assert.equal(boundCandidates[0].record, incomingRows[0]);
+
+  // Simule les mutations effectuées par fixClock() sur l'objet réellement ingéré.
+  incomingRows[0].t = Date.UTC(2026, 10, 10, 6);
+  incomingRows[0].fixed = true;
+  const result = buildHistoryBackfillCandidateDiagnostics(boundCandidates, {
+    selectedRecords: incomingRows,
+    importableRecords: incomingRows
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].outcome, 'eligible');
+  assert.equal(result[0].rawDate, '09/05/2018 07:00:50');
+  assert.equal(result[0].counter, 186);
+  assert.equal(result[0].correctedTimestamp, Date.UTC(2026, 10, 10, 6));
+  assert.equal(result[0].fixed, true);
+  assert.equal(JSON.stringify(result).includes('"sh"'), false);
+  assert.deepEqual(bindHistoryBackfillCandidateRecords(collectedCandidates, []), []);
 });
