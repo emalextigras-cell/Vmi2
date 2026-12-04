@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex } from '../js/modules/dataio.js';
+import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, detectCrossArchiveDateConflicts } from '../js/modules/dataio.js';
 
 test('parseCell lit une date CSV VMI+ au format français', () => {
   const parsed = parseCell('10/11/2026 16:45:35', null);
@@ -379,4 +379,67 @@ test('parseCell rejette une heure locale inexistante lors du passage à l’heur
     if(previousTZ===undefined)delete process.env.TZ;
     else process.env.TZ=previousTZ;
   }
+});
+
+
+test('détecte une séquence identique entre archives lorsque les dates diffèrent', () => {
+  const makeDay = (day, archiveId, fileName) => [0, 5, 10, 15].map((minute, index) => ({
+    t: new Date(2026, 10, day, 16, minute, 0).getTime(),
+    rk: 'date source',
+    sourceArchiveId: archiveId,
+    sourceFileName: fileName,
+    sourceRow: index + 5,
+    vmiModeRaw: 1,
+    d: 184 + index,
+    st: 20 + index / 10,
+    sh: 50 + index,
+    te: 9,
+    he: 60,
+    debit: 121 + index,
+    rpm: 1360 + index
+  }));
+  const incoming = makeDay(3, 'csv-archive', 'novembre.csv');
+  const existing = makeDay(11, 'xlsx-archive', 'export.xlsx');
+  const beforeIncoming = structuredClone(incoming);
+  const beforeExisting = structuredClone(existing);
+  const result = detectCrossArchiveDateConflicts(incoming, existing);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].incomingDate, '2026-11-03');
+  assert.equal(result[0].existingDate, '2026-11-11');
+  assert.equal(result[0].matchingRecordCount, 4);
+  assert.equal(result[0].incomingFileName, 'novembre.csv');
+  assert.equal(result[0].existingFileName, 'export.xlsx');
+  assert.deepEqual(incoming, beforeIncoming);
+  assert.deepEqual(existing, beforeExisting);
+});
+
+test('ne signale pas une séquence si une mesure commune diffère', () => {
+  const makeDay = (day, archiveId) => [0, 5, 10].map((minute, index) => ({
+    t: new Date(2026, 10, day, 16, minute).getTime(),
+    sourceArchiveId: archiveId,
+    vmiModeRaw: 1,
+    d: 184,
+    st: 20,
+    sh: 50,
+    te: 9,
+    he: 60,
+    debit: 121 + index
+  }));
+  const incoming = makeDay(3, 'csv');
+  const existing = makeDay(11, 'xlsx');
+  existing[1].debit += 1;
+  assert.deepEqual(detectCrossArchiveDateConflicts(incoming, existing), []);
+});
+
+test('ne signale pas les mêmes mesures d’une archive unique ou une séquence trop courte', () => {
+  const make = (day, archiveId) => [0, 5].map(minute => ({
+    t: new Date(2026, 10, day, 16, minute).getTime(),
+    sourceArchiveId: archiveId,
+    debit: 121,
+    st: 20,
+    sh: 50
+  }));
+  assert.deepEqual(detectCrossArchiveDateConflicts(make(3, 'same'), make(11, 'same')), []);
+  assert.deepEqual(detectCrossArchiveDateConflicts(make(3, 'new'), make(11, 'old')), []);
+  assert.throws(() => detectCrossArchiveDateConflicts([], [], { minimumMatches: 0 }), RangeError);
 });
