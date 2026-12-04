@@ -15,7 +15,7 @@ import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
 import { validateBluetoothHistoryRow } from './modules/bluetooth-history-row.js';
-import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, recordHistoryDownloadEvent, formatHistoryDownloadDiagnostics, processHistoryDownloadLine } from './modules/sync.js';
+import { armDownloadTimeout, findNewestCounterRecord, classifyHistoryDownloadRow, createHistoryDownloadContext, createHistoryDownloadDiagnostics, formatHistoryDownloadDiagnostics, processHistoryDownloadLine } from './modules/sync.js';
 import { createHistoryBackfillSession, selectHistoryBackfillWindow } from './modules/history-backfill.js';
 import { parseCell, recFrom, getColumnMapping, findVmiHeaderRowIndex, parseCsvRows, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from './modules/dataio.js';
 import { archiveAndImportSource, SourceImportError } from './modules/source-import.js';
