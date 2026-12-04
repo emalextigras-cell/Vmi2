@@ -2,7 +2,7 @@ import { DAY, pad, localDay, dayStart, shiftDay, fmt, num, formatDuration, MIN_V
 import { pruneHistory, mergeImportedHistory, filterRawDateHistory, markFactoryTestRecords } from './modules/history.js';
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData, validateBackupPayload } from './modules/backup.js';
-import { assertImportFileSize } from './modules/import-limits.js';
+import { assertImportFileSize, assertXlsxArchiveBudget } from './modules/import-limits.js';
 import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
@@ -941,7 +941,9 @@ $('fx').onchange=async e=>{
    }else{
     $('importInfo').textContent='Source archivée. Chargement de la bibliothèque Excel…';
     await loadXLSX();spreadsheet=XLSX;
-    const wb=XLSX.read(await sourceFile.arrayBuffer(),{type:'array',cellDates:false});
+    const xlsxBuffer=await sourceFile.arrayBuffer();
+    assertXlsxArchiveBudget(xlsxBuffer);
+    const wb=XLSX.read(xlsxBuffer,{type:'array',cellDates:false});
     const sheet=wb.Sheets[wb.SheetNames[0]];
     if(!sheet)throw new Error('Aucune feuille trouvée.');
     rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});
