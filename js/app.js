@@ -959,7 +959,7 @@ $('fx').onchange=async e=>{
     const evidence=dateConflicts.slice(0,4).map(conflict=>
      (conflict.existingFileName||'archive existante')+' ('+conflict.existingDate+') ↔ '+
      sourceArchive.fileName+' ('+conflict.incomingDate+') : '+
-     conflict.matchingRecordCount+' relevé(s) strictement identique(s)'
+     conflict.matchingRecordCount+' relevé(s) strictement identique(s) aux heures '+conflict.matchingTimes.slice(0,6).join(', ')+(conflict.matchingTimes.length>6?'…':'')
     ).join('\n');
     const warning='Conflit de dates probable entre archives :\n'+evidence+
      '\n\nLes mesures et heures correspondent exactement, mais les dates calendaires diffèrent. '+
@@ -984,7 +984,7 @@ $('fx').onchange=async e=>{
   }else{
    const installDateLabel=imported.installDate?new Date(imported.installDate+'T00:00:00').toLocaleDateString('fr-FR'):'non renseignée';
    const installDateStatus=imported.installDateDetected?'date d’installation détectée dans le fichier':meta.vmiInstallDate?'date d’installation mémorisée réutilisée':'aucune date d’installation disponible';
-   const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.factoryTestCount} essai(s) d’usine conservé(s) hors analyses (${installDateStatus} : ${installDateLabel}), ${imported.ingestion.keptCount} relevé(s) opérationnel(s) admissible(s), ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s)).`;
+   const details=`Source originale archivée : ${archive.metadata.fileName} (${archive.metadata.size} octets, SHA-256 ${archive.id.slice(0,12)}…). Analyse du fichier : ${imported.rowCount} ligne(s) après l’en-tête, ${imported.records.length} relevé(s) parsé(s), ${imported.ingestion.factoryTestCount} essai(s) d’usine conservé(s) hors analyses (${installDateStatus} : ${installDateLabel}), ${imported.ingestion.keptCount} relevé(s) opérationnel(s) admissible(s), ${imported.ingestion.importableCount} transmis à l’historique, ${imported.ingestion.discardedCount} écarté(s) pour date invalide, ancienne ou future, ${imported.blankRows} ligne(s) vide(s), ${imported.invalidDateRows} date(s) invalide(s), ${imported.noMeasurementRows} ligne(s) sans mesure, ${imported.duplicateTimestampCount} groupe(s) d’horodatage répété(s) dont ${imported.conflictingTimestampCount} contradictoire(s) (${imported.conflictingRecordCount} ligne(s) concernée(s), ${imported.ingestion.conflictingEligibleRecordCount} admissible(s) mais bloquée(s), ${imported.dateConflicts.length} séquence(s) de dates inter-archives détectée(s) et acceptée(s) explicitement).`;
    $('importInfo').textContent=details;
    log(details);
   }
