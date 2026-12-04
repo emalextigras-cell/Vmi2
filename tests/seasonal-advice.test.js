@@ -85,3 +85,62 @@ test('regroupe une nuit d’été commencée avant minuit avec ses relevés apr�
   assert.equal(summer.dayCount, 1);
   assert.equal(summer.opportunityDayCount, 0);
 });
+
+
+test('distingue une couverture thermique insuffisante en été', () => {
+  const rows = [0, 20, 40].map(minute => ({
+    t: new Date(2026, 6, 10, 23, minute).getTime(),
+    st: 25, tExt: 18
+  }));
+  const result = analyzeSeasonalVentilation(rows);
+  const summer = result.seasons.find(item => item.season === 'été');
+  assert.equal(summer.enough, false);
+  assert.match(result.advice, /ne couvrent pas encore le minimum requis/);
+});
+
+test('distingue une couverture suffisante sans nuit favorable en été', () => {
+  const rows = [];
+  for (const day of [10, 11]) {
+    for (const minute of [0, 20, 40]) {
+      rows.push({
+        t: new Date(2026, 6, day, 23, minute).getTime(),
+        st: 25, tExt: 24
+      });
+    }
+  }
+  const result = analyzeSeasonalVentilation(rows);
+  const summer = result.seasons.find(item => item.season === 'été');
+  assert.equal(summer.enough, true);
+  assert.equal(summer.opportunityDayCount, 0);
+  assert.match(result.advice, /suffisants selon les seuils de l’analyse/);
+  assert.match(result.advice, /aucune nuit analysée/);
+});
+
+test('distingue une couverture thermique insuffisante en hiver', () => {
+  const rows = [0, 20, 40].map(minute => ({
+    t: new Date(2026, 0, 10, 12, minute).getTime(),
+    st: 16, tExt: 20
+  }));
+  const result = analyzeSeasonalVentilation(rows);
+  const winter = result.seasons.find(item => item.season === 'hiver');
+  assert.equal(winter.enough, false);
+  assert.match(result.advice, /ne couvrent pas encore le minimum requis/);
+});
+
+test('distingue une couverture suffisante sans période favorable en hiver', () => {
+  const rows = [];
+  for (const day of [10, 11]) {
+    for (const minute of [0, 20, 40]) {
+      rows.push({
+        t: new Date(2026, 0, day, 12, minute).getTime(),
+        st: 16, tExt: 17
+      });
+    }
+  }
+  const result = analyzeSeasonalVentilation(rows);
+  const winter = result.seasons.find(item => item.season === 'hiver');
+  assert.equal(winter.enough, true);
+  assert.equal(winter.opportunityDayCount, 0);
+  assert.match(result.advice, /suffisants selon les seuils de l’analyse/);
+  assert.match(result.advice, /aucune période diurne analysée/);
+});
