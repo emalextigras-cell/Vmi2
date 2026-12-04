@@ -414,7 +414,7 @@ test('la restauration refuse un champ inconnu dans un relevé au lieu de le perd
       },
       minValid: MIN_VALID
     }),
-    /hist\\[0\\].*champ non reconnu/
+    /hist\[0\].*champ non reconnu/
   );
 });
 
@@ -424,7 +424,7 @@ test('la restauration refuse les types incohérents dans les relevés et la tél
       backup: { app: 'vmi-purevent', hist: [{ t: MIN_VALID, sh: '50' }] },
       minValid: MIN_VALID
     }),
-    /hist\\[0\\]\\.sh/
+    /hist\[0\]\.sh/
   );
   assert.throws(
     () => mergeBackupData({
@@ -438,7 +438,7 @@ test('la restauration refuse les types incohérents dans les relevés et la tél
       },
       minValid: MIN_VALID
     }),
-    /stateTelemetry\\[0\\].*champ non reconnu/
+    /stateTelemetry\[0\].*champ non reconnu/
   );
 });
 
