@@ -67,7 +67,7 @@ test('refuse une archive individuelle trop volumineuse et les empreintes incohé
 
 test('les gestionnaires contrôlent la taille avant archivage, lecture ou parsing JSON', async () => {
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  const importStart = app.indexOf(" $('fx').onchange");
+  const importStart = app.indexOf("$('fx').onchange");
   const sourceCheck = app.indexOf("assertImportFileSize(file,'source')");
   const archiveCall = app.indexOf('archiveAndImportSource(file', importStart);
   const restoreStart = app.indexOf("$('restoreFile').onchange");
