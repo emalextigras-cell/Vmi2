@@ -5,13 +5,12 @@ on:
   push:
     branches:
       - main
-      - feat/vmi-20-browser-smoke
   pull_request:
     branches:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   node-tests:
@@ -23,16 +22,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Générer et intégrer le lockfile npm
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "build: verrouiller ESLint 9.39.1"
-            git push
-          fi
       - name: Installer les dépendances verrouillées
         run: npm ci
       - name: Vérifier la syntaxe de l’application
