@@ -130,7 +130,8 @@ export function assertXlsxArchiveBudget(input) {
   const minEocd = Math.max(0, bytes.byteLength - 22 - 65535);
   let eocdOffset = -1;
   for (let offset = bytes.byteLength - 22; offset >= minEocd; offset -= 1) {
-    if (view.getUint32(offset, true) === 0x06054b50) {
+    if (view.getUint32(offset, true) === 0x06054b50 &&
+        offset + 22 + view.getUint16(offset + 20, true) === bytes.byteLength) {
       eocdOffset = offset;
       break;
     }
@@ -144,7 +145,7 @@ export function assertXlsxArchiveBudget(input) {
   const directorySize = view.getUint32(eocdOffset + 12, true);
   const directoryOffset = view.getUint32(eocdOffset + 16, true);
   const commentLength = view.getUint16(eocdOffset + 20, true);
-  if (eocdOffset + 22 + commentLength > bytes.byteLength) {
+  if (eocdOffset + 22 + commentLength !== bytes.byteLength) {
     throw new TypeError('Archive XLSX ZIP invalide : commentaire tronqué.');
   }
   if (diskNumber !== 0 || directoryDisk !== 0 || entriesOnDisk !== entryCount) {
