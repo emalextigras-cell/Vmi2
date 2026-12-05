@@ -258,11 +258,12 @@ function summarizePairedHygrometryGroup(rows, minSamples) {
  * @param {number} minSamples Minimum de relevés par heure.
  * @returns {import('../types/vmi-types.js').HourlyProfile24hResult}
  */
-export function analyzeHourlyProfile24h(data, minSamples = 3) {
+/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
+export function analyzeHourlyProfile24h(data, minSamples = 3, preparedRows = null) {
   if (!Number.isInteger(minSamples) || minSamples <= 0) {
     throw new RangeError('minSamples doit être un entier strictement positif.');
   }
-  const rows = preparePairedHygrometricRows(data);
+  const rows = Array.isArray(preparedRows) ? preparedRows : preparePairedHygrometricRows(data);
   const groups = Array.from({ length: 24 }, () => []);
   const dailyCounts = new Map();
   for (const row of rows) {
@@ -314,12 +315,13 @@ export function analyzeHourlyProfile24h(data, minSamples = 3) {
  * @param {number} minSamples Minimum de relevés appariés par jour.
  * @returns {import('../types/vmi-types.js').DailyPairedHygrometryResult}
  */
-export function summarizeDailyPairedHygrometry(data, minSamples = 3) {
+/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
+export function summarizeDailyPairedHygrometry(data, minSamples = 3, preparedRows = null) {
   if (!Number.isInteger(minSamples) || minSamples <= 0) {
     throw new RangeError('minSamples doit être un entier strictement positif.');
   }
   const days = new Map();
-  for (const row of preparePairedHygrometricRows(data)) {
+  for (const row of (Array.isArray(preparedRows) ? preparedRows : preparePairedHygrometricRows(data))) {
     const date = new Date(row.t);
     const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') +
       '-' + String(date.getDate()).padStart(2, '0');
@@ -351,13 +353,14 @@ function meteorologicalSeason(timestamp) {
  * @param {{minSamplesPerDay?:number,minDays?:number}} [options]
  * @returns {import('../types/vmi-types.js').SeasonalPairedHygrometryResult}
  */
-export function summarizeSeasonalPairedHygrometry(data, { minSamplesPerDay = 3, minDays = 2 } = {}) {
+/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
+export function summarizeSeasonalPairedHygrometry(data, { minSamplesPerDay = 3, minDays = 2 } = {}, preparedRows = null) {
   for (const [name, value] of Object.entries({ minSamplesPerDay, minDays })) {
     if (!Number.isInteger(value) || value <= 0) {
       throw new RangeError(name + ' doit être un entier strictement positif.');
     }
   }
-  const daily = summarizeDailyPairedHygrometry(data, minSamplesPerDay).days;
+  const daily = summarizeDailyPairedHygrometry(data, minSamplesPerDay, preparedRows).days;
   const seasonDays = new Map(['hiver', 'printemps', 'été', 'automne'].map(season => [season, []]));
   for (const day of daily) {
     const [year, month, date] = day.date.split('-').map(Number);
@@ -450,9 +453,10 @@ function detectPreparedRapidChanges(rows, {
  * @param {Array<VmiRecord>} data Historique brut.
  * @returns {object} Résultats des analyses hygrométriques des panneaux.
  */
-export function buildHygrometricPanelContext(data) {
+/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
+export function buildHygrometricPanelContext(data, preparedRows = null) {
   const indoorRows = prepareIndoorHygrometricRows(data);
-  const pairedRows = preparePairedHygrometricRows(data);
+  const pairedRows = Array.isArray(preparedRows) ? preparedRows : preparePairedHygrometricRows(data);
   return {
     hygrometricPeriods: summarizePreparedHygrometricPeriods(pairedRows, { threshold: 1, maxGapHours: 2 }),
     dailyTrends: summarizePreparedDailyTrends(indoorRows),
@@ -656,8 +660,9 @@ function assessHygrometricCoverage({
  * Prépare les relevés hygrométriques valides et mesure la qualité des entrées.
  * Les doublons identiques sont regroupés ; les horodatages contradictoires sont exclus.
  * @param {VmiRecord[]} inputRows Historique brut à analyser.
+ * @returns {{rows:Array<object>,missingTimestampCount:number,incompleteSensorRecordCount:number,implausibleSensorRecordCount:number,placeholderSensorRecordCount:number,transientSpikeRecordCount:number,duplicateTimestampCount:number,conflictingTimestampCount:number}}
  */
-function prepareHygrometricRows(inputRows) {
+export function prepareHygrometricRows(inputRows) {
   const byTimestamp = new Map();
   let missingTimestampCount = 0;
   let incompleteSensorRecordCount = 0;
@@ -731,12 +736,13 @@ function prepareHygrometricRows(inputRows) {
   };
 }
 
+/** @param {ReturnType<typeof prepareHygrometricRows>|null} [preparedInput] Préparation complète réutilisable pour éviter une seconde détection des pics. */
 export function buildHygrometricDiagnosis(data, {
   dryDelta = 1,
   trendDelta = 0.8,
   minSamples = 12,
   maxGapHours = 2
-} = {}) {
+} = {}, preparedInput = null) {
   if (!Number.isFinite(trendDelta) || trendDelta <= 0) {
     throw new RangeError('trendDelta doit être un nombre fini strictement positif.');
   }
@@ -753,7 +759,9 @@ export function buildHygrometricDiagnosis(data, {
     transientSpikeRecordCount,
     duplicateTimestampCount,
     conflictingTimestampCount
-  } = prepareHygrometricRows(inputRows);
+  } = preparedInput && Array.isArray(preparedInput.rows)
+    ? preparedInput
+    : prepareHygrometricRows(inputRows);
   const dayKey=t=>{
     const d=new Date(t);
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
