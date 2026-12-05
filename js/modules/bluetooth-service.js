@@ -70,13 +70,14 @@ export function createBluetoothService(deps) {
     isConnected: connected,
     getCharacteristic: () => characteristicCommand,
     getConnectionToken: () => generation,
+    getSessionIdentity: () => device,
     sleep: deps.sleep,
     writeTimeoutMs: deps.writeTimeoutMs ?? 5000,
     setTimeoutFn,
     clearTimeoutFn,
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
-    onWriteTimeout: (error, writeToken) => {
-      if (writeToken !== generation) return;
+    onWriteTimeout: (error, writeToken, writeDevice) => {
+      if (writeDevice !== device) return;
       const failedDevice = device;
       writeTimeoutRequiresManualConnect = true;
       try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
