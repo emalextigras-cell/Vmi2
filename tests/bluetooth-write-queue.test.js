@@ -216,13 +216,23 @@ test('la file reprend uniquement après une nouvelle session explicite', async (
   let generation = 1;
   let connected = true;
   let timeoutCallback;
+  let releaseFirstWrite;
+  let writeStarted;
   let callCount = 0;
+  const started = new Promise(resolve => { writeStarted = resolve; });
   const queue = createBleWriteQueue({
     isConnected: () => connected,
     getConnectionToken: () => generation,
     getCharacteristic: () => ({
       properties: { write: true },
-      async writeValueWithResponse() { callCount++; }
+      writeValueWithResponse() {
+        callCount++;
+        if (callCount === 1) {
+          writeStarted();
+          return new Promise(resolve => { releaseFirstWrite = resolve; });
+        }
+        return Promise.resolve();
+      }
     }),
     sleep: immediate,
     writeTimeoutMs: 1000,
@@ -231,23 +241,20 @@ test('la file reprend uniquement après une nouvelle session explicite', async (
     onWriteTimeout: () => { generation++; connected = false; }
   });
 
-  // La première écriture reste bloquée jusqu'à l'expiration.
-  let releaseWrite;
-  const started = new Promise(resolve => {
-    queue.write(new Uint8Array([1])).then(resolve);
-  });
-  // Le callback de timeout est disponible dès que la file démarre.
-  await Promise.resolve();
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await started;
   timeoutCallback();
-  assert.equal(await started, false);
+  assert.equal(await first, false);
+  assert.equal(await second, false);
   assert.equal(callCount, 1);
 
-  // La reconnexion explicite change le jeton et rétablit l'état connecté.
+  releaseFirstWrite();
+  await Promise.resolve();
   generation++;
   connected = true;
-  assert.equal(await queue.write(new Uint8Array([2])), true);
+  assert.equal(await queue.write(new Uint8Array([3])), true);
   assert.equal(callCount, 2);
-  void releaseWrite;
 });
 
 test('refuse une durée de timeout GATT nulle, négative ou non finie', () => {
