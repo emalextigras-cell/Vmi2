@@ -24,6 +24,7 @@ import { archiveAndImportSource, enqueueSourceImportOperation, SourceImportError
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { isPlausibleHumidity, isPlausibleTemperature, buildDataQualityMessage } from './modules/data-quality.js';
+import { buildDataOverview } from './modules/data-overview.js';
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
@@ -1637,6 +1638,48 @@ function analyzeSpeeds(data,analysisContext){
 
 
 
+function formatDataAge(timestamp){
+ const age=Date.now()-timestamp;
+ if(age<0)return 'horodatage futur à vérifier';
+ const minutes=Math.floor(age/60000);
+ if(minutes<1)return 'à l’instant';
+ if(minutes<60)return 'il y a '+minutes+' min';
+ const hours=Math.floor(minutes/60);
+ if(hours<24)return 'il y a '+hours+' h';
+ return 'il y a '+Math.floor(hours/24)+' j';
+}
+function renderDataOverview(){
+ const overview=buildDataOverview({
+  history:hist,
+  analysisHistory:filterRawDateHistory(hist,MIN_VALID),
+  sourceArchives,
+  liveSamples,
+  stateTelemetry,
+  formatNumber:fmt,
+  formatTimestamp:fmtLocal
+ });
+ $('dataAvailabilityStatus').textContent=overview.storedCount
+  ? overview.eligibleCount+' relevé(s) admissible(s) à l’analyse sur '+overview.storedCount+' stocké(s).'+
+    (overview.excludedCount?' '+overview.excludedCount+' relevé(s) conservé(s) mais non retenu(s) par le filtre d’éligibilité.':'')
+  : 'Aucun relevé historique local disponible.';
+ $('dataStoredCount').textContent=String(overview.storedCount);
+ $('dataStoredDetail').textContent=overview.eligibleCount+' admissible(s) à l’analyse · '+overview.excludedCount+' non retenu(s)';
+ $('dataPeriod').textContent=overview.periodStart==null?'–':fmtLocal(overview.periodStart)+' → '+fmtLocal(overview.periodEnd);
+ $('dataLatest').textContent=overview.latestTimestamp==null?'–':fmtLocal(overview.latestTimestamp);
+ $('dataLatest').parentElement.querySelector('small').textContent=overview.latestTimestamp==null
+  ? 'Aucun horodatage admissible.'
+  : 'Mis à jour '+formatDataAge(overview.latestTimestamp)+'.';
+ const quality=$('dataQualityOverview');
+ quality.className=overview.qualityMessage.hasWarnings?'note warn':'note';
+ quality.textContent=overview.qualityMessage.text;
+ $('dataSourceArchiveCount').textContent=String(overview.sourceArchiveCount);
+ $('dataArchiveLinkedCount').textContent=String(overview.recordsWithAvailableArchiveCount);
+ $('dataArchiveMissingCount').textContent=String(overview.recordsWithMissingArchiveCount);
+ $('dataNoArchiveLinkCount').textContent=String(overview.recordsWithoutArchiveReferenceCount);
+ $('dataSourceRowCount').textContent=String(overview.recordsWithSourceRowCount);
+ $('dataLiveCounts').textContent=overview.liveSampleCount+' capture(s) · '+overview.stateTelemetryCount+' transition(s)';
+}
+
 function render(){
  const data=selectedData();
  const historyBounds=selectedHistoryPeriodBounds(data);
@@ -1645,6 +1688,7 @@ function render(){
   sourceFilter:historySourceFilter,...historyBounds
  });
  renderHistoryChronologyView(chronology,{formatDate:fmtLocal,formatNumber:fmt});
+ renderDataOverview();
  const analysisData=selectedHistoricalData();
  const analysisPeriodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
  Array.from(document.getElementsByTagName('button'))
