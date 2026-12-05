@@ -170,6 +170,7 @@ test('un timeout GATT invalide la session et annule les écritures suivantes', a
   let releaseWrite;
   let writeStarted;
   let timeoutError = null;
+  let successes = 0;
   const started = new Promise(resolve => { writeStarted = resolve; });
   const queue = createBleWriteQueue({
     isConnected: () => connected,
@@ -191,7 +192,8 @@ test('un timeout GATT invalide la session et annule les écritures suivantes', a
       timeoutError = error;
       generation++;
       connected = false;
-    }
+    },
+    onSuccess: () => successes++
   });
 
   const first = queue.write(new Uint8Array([1]));
@@ -202,9 +204,12 @@ test('un timeout GATT invalide la session et annule les écritures suivantes', a
   assert.equal(await second, false);
   assert.equal(calls, 1);
 
+  generation++;
+  connected = true; // Une nouvelle session ne doit pas valider l'ancienne écriture.
   releaseWrite();
   await Promise.resolve();
   assert.equal(calls, 1);
+  assert.equal(successes, 0);
 });
 
 test('une déconnexion annule immédiatement une écriture GATT encore en attente', async () => {
