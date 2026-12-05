@@ -56,7 +56,8 @@ function syntheticHistoryFrame(record) {
     const hour = String(sequence % 24).padStart(2, '0');
     const minute = String(sequence % 60).padStart(2, '0');
     const date = `01/12/2026 ${hour}:${minute}:00`;
-    const row = `${date};1;2;3;4;5;6;7;8;9;10;0`.padEnd(347, 'X');
+    const prefix = `${date};1;2;3;4;5;6;7;8;9;10;0`;
+    const row = prefix + ';' + 'X'.repeat(347 - prefix.length - 1);
     const syntheticLine = '\n' + row;
     const start = (chunkIndex / 10) * 85;
     payload = syntheticLine.slice(start, start + payloadLength).padEnd(payloadLength, 'X');
