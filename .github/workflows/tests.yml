@@ -51,9 +51,7 @@ jobs:
           path: analysis-profile.json
           retention-days: 7
       - name: Installer Chromium pour le smoke test
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
+        run: npx --yes playwright@1.56.1 install chromium --with-deps
       - name: Vérifier le démarrage et la navigation dans Chromium
         run: npm run test:browser
       - name: Vérifier les types JSDoc
