@@ -325,6 +325,7 @@ export function createBluetoothService(deps) {
       }
       responseGate.reset();
       connectedAt = now();
+      writeTimeoutRequiresManualConnect = false;
       staleDisconnectRequested = false;
       deps.setStatus('Connecté à ' + (device.name || 'la VMI') + '. Synchronisation des données…', true);
       deps.onConnected({ token, device: targetDevice });
@@ -407,7 +408,6 @@ export function createBluetoothService(deps) {
       });
       if (intent !== connectionIntent) return;
       rememberDevice(selected);
-      writeTimeoutRequiresManualConnect = false;
       await connectDevice(selected, intent);
     } catch (error) {
       if (intent === connectionIntent) {
