@@ -39,6 +39,8 @@ jobs:
         run: npm run lint
       - name: Exécuter les tests
         run: npm test
+      - name: Profiler les contextes analytiques (jeu synthétique)
+        run: node tools/profile-analysis-context.mjs --synthetic
       - name: Installer Chromium pour le smoke test
         run: npx --yes playwright@1.56.1 install chromium --with-deps
       - name: Vérifier le démarrage et la navigation dans Chromium
