@@ -205,7 +205,7 @@ test('une réponse tardive après timeout de corrélation ne déclenche pas de r
 
   await h.service.connectBLE();
   const result = await h.service.sendAndWait(0x03, 0, 'state', 5);
-  assert.deepEqual(result, { written: true, responded: false });
+  assert.deepEqual(result, { written: true, responded: false, response: null });
   assert.equal(h.service.connected(), false);
   assert.equal(h.scheduledDelays.includes(4000), false);
   await h.service.autoConnectAuthorizedDevice();
