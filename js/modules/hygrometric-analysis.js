@@ -256,9 +256,9 @@ function summarizePairedHygrometryGroup(rows, minSamples) {
  * Les 24 heures restent visibles ; une heure avec moins de 3 relevés conserve son effectif mais pas de médiane.
  * @param {VmiRecord[]} data Historique normalisé.
  * @param {number} minSamples Minimum de relevés par heure.
+ * @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows().
  * @returns {import('../types/vmi-types.js').HourlyProfile24hResult}
  */
-/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
 export function analyzeHourlyProfile24h(data, minSamples = 3, preparedRows = null) {
   if (!Number.isInteger(minSamples) || minSamples <= 0) {
     throw new RangeError('minSamples doit être un entier strictement positif.');
@@ -313,9 +313,9 @@ export function analyzeHourlyProfile24h(data, minSamples = 3, preparedRows = nul
  * Médianes journalières des mesures appariées. Les jours incomplets restent visibles avec leur effectif.
  * @param {VmiRecord[]} data Historique normalisé.
  * @param {number} minSamples Minimum de relevés appariés par jour.
+ * @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows().
  * @returns {import('../types/vmi-types.js').DailyPairedHygrometryResult}
  */
-/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
 export function summarizeDailyPairedHygrometry(data, minSamples = 3, preparedRows = null) {
   if (!Number.isInteger(minSamples) || minSamples <= 0) {
     throw new RangeError('minSamples doit être un entier strictement positif.');
@@ -351,9 +351,9 @@ function meteorologicalSeason(timestamp) {
  * Ces minima réutilisent les règles quotidiennes et saisonnières déjà présentes.
  * @param {VmiRecord[]} data Historique normalisé.
  * @param {{minSamplesPerDay?:number,minDays?:number}} [options]
+ * @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows().
  * @returns {import('../types/vmi-types.js').SeasonalPairedHygrometryResult}
  */
-/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
 export function summarizeSeasonalPairedHygrometry(data, { minSamplesPerDay = 3, minDays = 2 } = {}, preparedRows = null) {
   for (const [name, value] of Object.entries({ minSamplesPerDay, minDays })) {
     if (!Number.isInteger(value) || value <= 0) {
@@ -451,9 +451,9 @@ function detectPreparedRapidChanges(rows, {
  * Les tendances intérieures conservent les relevés où seules st/sh sont disponibles,
  * après validation et dédoublonnage propres à ces deux capteurs.
  * @param {Array<VmiRecord>} data Historique brut.
+ * @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows().
  * @returns {object} Résultats des analyses hygrométriques des panneaux.
  */
-/** @param {Array<object>|null} [preparedRows] Relevés appariés déjà préparés par prepareHygrometricRows(). */
 export function buildHygrometricPanelContext(data, preparedRows = null) {
   const indoorRows = prepareIndoorHygrometricRows(data);
   const pairedRows = Array.isArray(preparedRows) ? preparedRows : preparePairedHygrometricRows(data);
