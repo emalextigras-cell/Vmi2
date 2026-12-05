@@ -63,8 +63,12 @@ test('les graphiques ne reçoivent pas de relevés sans horodatage exploitable',
         querySelector: selector => selector === 'svg'
           ? { addEventListener() {}, getBoundingClientRect: () => ({ width: 700, left: 0 }) }
           : selector === '.tip'
-            ? { style: {} }
-            : { setAttribute() {}, style: {} }
+            ? { style: {}, setAttribute() {}, offsetWidth: 100 }
+            : selector.endsWith('Point')
+              ? { value: '0', addEventListener() {} }
+              : selector.endsWith('Selection')
+                ? { textContent: '', setAttribute() {} }
+                : { setAttribute() {}, style: {} }
       };
       elements.set(id, element);
     }
@@ -93,8 +97,12 @@ test('renderCharts trace les relevés dans l’ordre chronologique même si l’
         querySelector: selector => selector === 'svg'
           ? { addEventListener() {}, getBoundingClientRect: () => ({ width: 700, left: 0 }) }
           : selector === '.tip'
-            ? { style: {} }
-            : { setAttribute() {}, style: {} }
+            ? { style: {}, setAttribute() {}, offsetWidth: 100 }
+            : selector.endsWith('Point')
+              ? { value: '0', addEventListener() {} }
+              : selector.endsWith('Selection')
+                ? { textContent: '', setAttribute() {} }
+                : { setAttribute() {}, style: {} }
       });
     }
     return elements.get(id);
