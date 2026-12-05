@@ -213,3 +213,93 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   assert.equal(h.device.gatt.connected, true);
   assert.equal(storedSessionValues.has('vmi_gatt_write_timeout_requires_manual_connect'), false);
 });
+
+
+test('un timeout de réponse interrompt une écriture GATT bloquée et impose une reconnexion manuelle', async () => {
+  let signalWriteStarted;
+  const writeStarted = new Promise(resolve => { signalWriteStarted = resolve; });
+  const storedSessionValues = new Map();
+  const sessionStorageRef = {
+    getItem: key => storedSessionValues.get(key) ?? null,
+    setItem: (key, value) => storedSessionValues.set(key, value),
+    removeItem: key => storedSessionValues.delete(key)
+  };
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    writeValueWithResponse() {
+      signalWriteStarted();
+      return new Promise(() => {});
+    }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    sessionStorageRef,
+    isCommandPending: () => true,
+    setTimeoutFn: (callback, delay) => {
+      if (delay === 5) setTimeout(callback, 0);
+      return 1;
+    }
+  });
+
+  await h.service.connectBLE();
+  const pending = h.service.sendAndWait(0x03, 0, 'state', 5);
+  await writeStarted;
+  assert.deepEqual(await pending, { written: false, responded: false });
+  assert.equal(h.device.gatt.connected, false);
+  assert.ok(h.diagnostics.some(event => event.category === 'response_timeout'));
+  assert.ok(h.manualConnectSettled.includes(false));
+  assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
+
+  await h.service.autoConnectAuthorizedDevice();
+  assert.equal(h.connectCalls, 1, 'aucune reconnexion automatique après invalidation');
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'la reconnexion explicite reste possible');
+  assert.equal(storedSessionValues.has('vmi_gatt_write_timeout_requires_manual_connect'), false);
+});
+
+test('un timeout de réponse après écriture réussie ne déclenche pas de reconnexion automatique', async () => {
+  const storedSessionValues = new Map();
+  const sessionStorageRef = {
+    getItem: key => storedSessionValues.get(key) ?? null,
+    setItem: (key, value) => storedSessionValues.set(key, value),
+    removeItem: key => storedSessionValues.delete(key)
+  };
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    sessionStorageRef,
+    isCommandPending: () => true,
+    setTimeoutFn: (callback, delay) => {
+      if (delay === 5) setTimeout(callback, 0);
+      return 1;
+    }
+  });
+
+  await h.service.connectBLE();
+  const result = await h.service.sendAndWait(0x03, 0, 'state', 5);
+  assert.deepEqual(result, { written: true, responded: false, response: null });
+  assert.equal(h.device.gatt.connected, false);
+  assert.ok(h.manualConnectSettled.includes(false));
+  assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
+  await h.service.autoConnectAuthorizedDevice();
+  assert.equal(h.connectCalls, 1);
+});
