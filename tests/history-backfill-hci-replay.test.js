@@ -11,22 +11,55 @@ const fixture = JSON.parse(readFileSync(
 
 function readTrace() {
   const packed = inflateSync(Buffer.from(fixture.recordsZlibBase64, 'base64'));
-  assert.equal(packed.length, fixture.recordCount * fixture.recordSize);
-  const records = [];
-  let previousTime = -1;
+  const expectedSize = fixture.sequenceCount * fixture.sequenceRecordSize +
+    fixture.nonHistoryEventCount * fixture.nonHistoryEventRecordSize;
+  assert.equal(packed.length, expectedSize);
 
-  for (let offset = 0; offset < packed.length; offset += fixture.recordSize) {
-    const relativeTimeMs = packed.readUIntBE(offset, 3);
-    const type = packed[offset + 3];
-    const sequence = packed.readUInt16BE(offset + 4);
-    const chunkIndex = packed[offset + 6];
-    const checksumStatus = packed[offset + 7];
-    const payloadLength = packed[offset + 8];
-    assert.ok(relativeTimeMs >= previousTime, 'l’ordre temporel doit être conservé');
-    previousTime = relativeTimeMs;
-    records.push({ relativeTimeMs, type, sequence, chunkIndex, checksumStatus, payloadLength });
+  const historyFrames = [];
+  let sequenceTime50ms = fixture.firstSequenceStartTime50ms;
+  let offset = 0;
+  for (let sequence = 0; sequence < fixture.sequenceCount; sequence++) {
+    const deltaTime50ms = packed[offset];
+    const presentMask = packed[offset + 1];
+    const invalidMask = packed[offset + 2];
+    const chunk30PayloadLength = packed[offset + 3];
+    const chunk40PayloadLength = packed[offset + 4];
+    offset += fixture.sequenceRecordSize;
+    if (sequence > 0) sequenceTime50ms += deltaTime50ms;
+
+    [0, 10, 20, 30, 40].forEach((chunkIndex, bit) => {
+      if ((presentMask & (1 << bit)) === 0) return;
+      const payloadLength = sequence < 25
+        ? 8
+        : chunkIndex === 30 ? chunk30PayloadLength
+          : chunkIndex === 40 ? chunk40PayloadLength : 85;
+      historyFrames.push({
+        type: 0x30,
+        sequence,
+        chunkIndex,
+        checksumStatus: (invalidMask & (1 << bit)) === 0 ? 0 : 1,
+        payloadLength,
+        relativeTime50ms: sequenceTime50ms
+      });
+    });
   }
-  return records;
+
+  const events = [];
+  let previousEventTime = -1;
+  for (let index = 0; index < fixture.nonHistoryEventCount; index++) {
+    const historyFramesBefore = packed.readUInt16BE(offset);
+    const relativeTime50ms = packed.readUInt16BE(offset + 2);
+    const type = packed[offset + 4];
+    const payloadLength = packed[offset + 5];
+    offset += fixture.nonHistoryEventRecordSize;
+    assert.ok(relativeTime50ms >= previousEventTime, 'les horodatages des événements doivent être ordonnés');
+    previousEventTime = relativeTime50ms;
+    events.push({ historyFramesBefore, relativeTime50ms, type, payloadLength });
+  }
+
+  assert.equal(offset, packed.length);
+  assert.equal(sequenceTime50ms, fixture.lastSequenceStartTime50ms);
+  return { historyFrames, events };
 }
 
 function checksum(bytes) {
@@ -69,8 +102,9 @@ function syntheticHistoryFrame(record) {
   return bytes;
 }
 
-function syntheticNonHistoryFrame(type) {
-  if (type === 0) return Uint8Array.from([0x52, 0x45, 0x44, 0x41, 0x43, 0x54]);
+function syntheticNonHistoryFrame(event) {
+  const { type, payloadLength } = event;
+  if (type === 0) return new Uint8Array(payloadLength).fill(0x52);
   if (type === 0x50) return Uint8Array.from([0xA5, 0xB6, type]);
 
   const lengths = { 0x01: 61, 0x02: 15, 0x03: 15, 0x04: 11, 0x23: 6 };
@@ -91,24 +125,21 @@ function syntheticNonHistoryFrame(type) {
 
 test('rejoue la trace complète des 1 890 notifications du canal capteurs sans données privées', () => {
   assert.equal(fixture.attributeHandle, 0x000E);
-  assert.equal(fixture.recordCount, 1890);
+  assert.equal(fixture.sequenceCount, 400);
   assert.equal(fixture.historyFrameCount, 1880);
   assert.equal(fixture.invalidHistoryFrameCount, 10);
   assert.equal(fixture.missingHeaderCount, 4);
   assert.match(fixture.sourceSha256, /^[a-f0-9]{64}$/);
 
-  const records = readTrace();
-  const sequences = new Map();
-  const frames = records.map(record => {
-    if (record.type === 0x30) {
-      if (!sequences.has(record.sequence)) sequences.set(record.sequence, new Map());
-      sequences.get(record.sequence).set(record.chunkIndex, record.checksumStatus === 0);
-      return syntheticHistoryFrame(record);
-    }
-    return syntheticNonHistoryFrame(record.type);
-  });
+  const { historyFrames, events } = readTrace();
+  assert.equal(historyFrames.length, 1880);
+  assert.equal(events.length, 10);
 
-  assert.equal(frames.length, 1890);
+  const sequences = new Map();
+  historyFrames.forEach(record => {
+    if (!sequences.has(record.sequence)) sequences.set(record.sequence, new Map());
+    sequences.get(record.sequence).set(record.chunkIndex, record.checksumStatus === 0);
+  });
   assert.equal(sequences.size, 400);
   assert.equal(Math.min(...sequences.keys()), 0);
   assert.equal(Math.max(...sequences.keys()), 399);
@@ -118,6 +149,21 @@ test('rejoue la trace complète des 1 890 notifications du canal capteurs sans d
     [0, 10, 20, 30, 40].every(index => chunks.get(index) === true)
   ).length;
   assert.equal(completeDataRows, 356);
+
+  const frames = [];
+  let eventIndex = 0;
+  for (let historyIndex = 0; historyIndex <= historyFrames.length; historyIndex++) {
+    while (eventIndex < events.length && events[eventIndex].historyFramesBefore === historyIndex) {
+      frames.push(syntheticNonHistoryFrame(events[eventIndex]));
+      eventIndex++;
+    }
+    if (historyIndex < historyFrames.length) {
+      frames.push(syntheticHistoryFrame(historyFrames[historyIndex]));
+    }
+  }
+
+  assert.equal(eventIndex, events.length);
+  assert.equal(frames.length, 1890);
 
   const replay = replayBluetoothNotifications(frames);
   assert.equal(replay.frames, 1890);
