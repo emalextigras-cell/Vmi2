@@ -33,10 +33,22 @@ jobs:
         run: npm ci
       - name: Vérifier la syntaxe de l’application
         run: find js tests -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Vérifier la syntaxe du profiler analytique
+        run: node --check tools/profile-analysis-context.mjs
       - name: Vérifier les règles ESLint
         run: npm run lint
       - name: Exécuter les tests
         run: npm test
+      - name: Profiler les contextes analytiques (jeu synthétique)
+        if: github.event_name == 'workflow_dispatch'
+        run: node tools/profile-analysis-context.mjs --synthetic > analysis-profile.json
+      - name: Publier le rapport de profilage
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-profile-${{ matrix.timezone == 'UTC' && 'utc' || 'paris' }}
+          path: analysis-profile.json
+          retention-days: 7
       - name: Installer Chromium pour le smoke test
         run: npx --yes playwright@1.56.1 install chromium --with-deps
       - name: Vérifier le démarrage et la navigation dans Chromium
