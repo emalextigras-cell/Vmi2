@@ -2,13 +2,14 @@
 
 /**
  * createBleWriteQueue — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
- * @param {{isConnected: Function, getCharacteristic: Function, getConnectionToken?: Function, sleep: Function, onSuccess?: Function, onError?: Function, onWriteTimeout?: Function, delayMs?: number, writeTimeoutMs?: number, setTimeoutFn?: Function, clearTimeoutFn?: Function}} options Dépendances et paramètres de la file d'écriture BLE.
+ * @param {{isConnected: Function, getCharacteristic: Function, getConnectionToken?: Function, getSessionIdentity?: Function, sleep: Function, onSuccess?: Function, onError?: Function, onWriteTimeout?: Function, delayMs?: number, writeTimeoutMs?: number, setTimeoutFn?: Function, clearTimeoutFn?: Function}} options Dépendances et paramètres de la file d'écriture BLE.
  * @returns {{write: Function}} File d'écriture séquentielle.
  */
 export function createBleWriteQueue({
   isConnected,
   getCharacteristic,
   getConnectionToken = () => null,
+  getSessionIdentity = () => null,
   sleep,
   onSuccess = () => {},
   onError = () => {},
@@ -25,7 +26,7 @@ export function createBleWriteQueue({
     throw new TypeError('Les fonctions de temporisation BLE doivent être valides.');
   }
 
-  async function writeWithTimeout(operation, connectionToken) {
+  async function writeWithTimeout(operation, connectionToken, sessionIdentity) {
     let timer = null;
     try {
       await Promise.race([
@@ -40,7 +41,7 @@ export function createBleWriteQueue({
       ]);
     } catch (error) {
       if (error?.code === 'BLE_WRITE_TIMEOUT') {
-        try { await onWriteTimeout(error, connectionToken); } catch { /* Préserver l'erreur de timeout initiale. */ }
+        try { await onWriteTimeout(error, connectionToken, sessionIdentity); } catch { /* Préserver l'erreur de timeout initiale. */ }
       }
       throw error;
     } finally {
@@ -55,6 +56,7 @@ export function createBleWriteQueue({
     const payload = new Uint8Array(bytes);
     // Une écriture appartient à la session active au moment de sa mise en file.
     const connectionToken = getConnectionToken();
+    const sessionIdentity = getSessionIdentity();
     const task = tail.then(async () => {
       const ensureSession = () => {
         if (getConnectionToken() !== connectionToken || !isConnected()) {
@@ -86,7 +88,7 @@ export function createBleWriteQueue({
           return characteristic.writeValue(payload);
         }
         throw new Error('Cette caractéristique Bluetooth ne permet pas l’écriture.');
-      }, connectionToken);
+      }, connectionToken, sessionIdentity);
 
       // Une réponse d'écriture tardive ne doit pas valider une ancienne session.
       ensureSession();
