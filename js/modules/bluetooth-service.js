@@ -66,6 +66,9 @@ export function createBluetoothService(deps) {
     getCharacteristic: () => characteristicCommand,
     getConnectionToken: () => generation,
     sleep: deps.sleep,
+    writeTimeoutMs: deps.writeTimeoutMs ?? 5000,
+    setTimeoutFn,
+    clearTimeoutFn,
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
     onWriteTimeout: error => {
       const failedDevice = device;
