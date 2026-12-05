@@ -70,7 +70,8 @@ export function createBluetoothService(deps) {
     setTimeoutFn,
     clearTimeoutFn,
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
-    onWriteTimeout: error => {
+    onWriteTimeout: (error, writeToken) => {
+      if (writeToken !== generation) return;
       const failedDevice = device;
       writeTimeoutRequiresManualConnect = true;
       manualDisconnect = true;
