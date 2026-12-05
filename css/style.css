@@ -529,3 +529,29 @@ footer{padding:22px 10px 8px;color:var(--muted);font-size:.75rem;line-height:1.5
 .data-nature-grid dt{font-size:.76rem;font-weight:720;color:var(--muted)}
 .data-nature-grid dd{margin:4px 0 0;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:360px){.data-nature-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* VMI-35 — comparaison des séries et lecture horodatée accessible. */
+.history-period-controls{display:grid;gap:8px;margin:12px 0 6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
+.history-period-controls .row{align-items:center;gap:7px}
+.history-period-label{font-size:.84rem;font-weight:700}
+.history-period-controls [data-days][aria-pressed="true"]{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+.chart-toolbar{align-items:flex-start}
+.chart-series-controls{display:flex;flex-wrap:wrap;gap:8px 12px;min-width:0;margin:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px}
+.chart-series-controls legend{padding:0 4px;color:var(--muted);font-size:.72rem;font-weight:700}
+.chart-series-option{display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:.78rem;cursor:pointer}
+.chart-series-option input{width:16px;height:16px;margin:0;accent-color:var(--accent);flex:0 0 auto}
+.chart-series-option .dot{flex:0 0 9px;margin:0}
+.chart-period-summary{display:grid;gap:3px;min-width:0;color:var(--muted);font-size:.73rem;line-height:1.45}
+.chart-period-summary strong{color:var(--ink);font-size:.76rem}
+.chart-period-summary span{overflow-wrap:anywhere}
+.chart-point-selector{display:grid;gap:5px;margin:7px 0 12px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft)}
+.chart-point-selector label{font-size:.78rem;font-weight:700}
+.chart-point-selector input{display:block;width:100%;min-width:0;max-width:100%;margin:4px 0;accent-color:var(--accent)}
+.chart-point-selector output{display:block;min-width:0;color:var(--muted);font-size:.76rem;line-height:1.5;overflow-wrap:anywhere}
+.chart-table-note{margin:0 0 8px;color:var(--muted);font-size:.76rem;line-height:1.45}
+@media(max-width:360px){
+ .history-period-controls{padding:8px}
+ .chart-series-controls{gap:7px}
+ .chart-toolbar{gap:10px}
+ .chart-period-summary{width:100%}
+}
