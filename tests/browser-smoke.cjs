@@ -93,6 +93,23 @@ async function main() {
     for (const id of expectedSections) {
       assert.equal(await page.locator(`#${id}`).count(), 1, `La section #${id} doit exister une seule fois.`);
     }
+    assert.equal(await page.locator('#dataAvailabilityStatus[role="status"][aria-live="polite"]').count(), 1);
+    assert.equal(await page.locator('#dataQualityOverview[role="status"][aria-live="polite"]').count(), 1);
+
+    await page.getByRole('link', { name: 'Données', exact: true }).click();
+    await page.locator('#dataAvailabilityStatus').waitFor({ state: 'visible' });
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.locator('#donnees').evaluate(element => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth
+      }));
+      assert.ok(
+        dimensions.scrollWidth <= dimensions.clientWidth,
+        `L’écran Données ne doit pas déborder horizontalement à ${width}px : ${JSON.stringify(dimensions)}`
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
     await page.locator('#diagnostic').waitFor({ state: 'visible' });
