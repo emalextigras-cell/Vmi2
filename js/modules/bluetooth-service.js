@@ -149,21 +149,25 @@ export function createBluetoothService(deps) {
       return { written: false, responded: false };
     }
     const response = responseGate.waitFor(expectedKind, timeoutMs);
+    // Attache immédiatement le rejet : le timeout peut survenir pendant que l'écriture GATT attend encore.
+    const responseOutcome = response.then(
+      responseValue => ({ responseValue }),
+      error => ({ error })
+    );
     const written = await send(register, value);
     if (!written) {
       responseGate.cancel(new Error('Écriture BLE non confirmée.'));
-      await response.catch(() => {});
+      await responseOutcome;
       disconnectAfterCorrelationLoss();
       return { written: false, responded: false };
     }
-    try {
-      const valueReceived = await response;
-      return { written: true, responded: true, response: valueReceived };
-    } catch (error) {
-      deps.log('Réponse VMI attendue absente : ' + (error.message || error));
+    const outcome = await responseOutcome;
+    if ('error' in outcome) {
+      deps.log('Réponse VMI attendue absente : ' + (outcome.error.message || outcome.error));
       disconnectAfterCorrelationLoss();
       return { written: true, responded: false, response: null };
     }
+    return { written: true, responded: true, response: outcome.responseValue };
   }
 
   async function writeFrameAndWait(bytes, expectedKind, timeoutMs = 5000) {
@@ -176,21 +180,24 @@ export function createBluetoothService(deps) {
       return false;
     }
     const response = responseGate.waitFor(expectedKind, timeoutMs);
+    const responseOutcome = response.then(
+      responseValue => ({ responseValue }),
+      error => ({ error })
+    );
     const written = await writeFrame(bytes);
     if (!written) {
       responseGate.cancel(new Error('Écriture BLE non confirmée.'));
-      await response.catch(() => {});
+      await responseOutcome;
       disconnectAfterCorrelationLoss();
       return false;
     }
-    try {
-      await response;
-      return true;
-    } catch (error) {
-      deps.log('Accusé VMI absent : ' + (error.message || error));
+    const outcome = await responseOutcome;
+    if ('error' in outcome) {
+      deps.log('Accusé VMI absent : ' + (outcome.error.message || outcome.error));
       disconnectAfterCorrelationLoss();
       return false;
     }
+    return true;
   }
 
   async function setClock(date = new Date()) {
