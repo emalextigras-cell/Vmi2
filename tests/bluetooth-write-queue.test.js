@@ -161,3 +161,84 @@ test('annule la validation si la connexion tombe pendant le délai de sécurité
   releaseDelay();
   assert.equal(await pending, false);
 });
+
+
+test('un timeout GATT invalide la session et annule les écritures suivantes', async () => {
+  let generation = 7;
+  let connected = true;
+  let calls = 0;
+  let releaseWrite;
+  let writeStarted;
+  let timeoutError = null;
+  const started = new Promise(resolve => { writeStarted = resolve; });
+  const queue = createBleWriteQueue({
+    isConnected: () => connected,
+    getConnectionToken: () => generation,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse(bytes) {
+        calls++;
+        if (bytes[0] === 1) {
+          writeStarted();
+          return new Promise(resolve => { releaseWrite = resolve; });
+        }
+        return Promise.resolve();
+      }
+    }),
+    sleep: immediate,
+    writeTimeoutMs: 5,
+    onTimeout: error => {
+      timeoutError = error;
+      generation++;
+      connected = false;
+    }
+  });
+
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await started;
+  assert.equal(await first, false);
+  assert.equal(timeoutError?.code, 'BLE_WRITE_TIMEOUT');
+  assert.equal(await second, false);
+  assert.equal(calls, 1);
+
+  releaseWrite();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+});
+
+test('une déconnexion annule immédiatement une écriture GATT encore en attente', async () => {
+  let generation = 3;
+  let connected = true;
+  let calls = 0;
+  let releaseWrite;
+  let writeStarted;
+  const started = new Promise(resolve => { writeStarted = resolve; });
+  const queue = createBleWriteQueue({
+    isConnected: () => connected,
+    getConnectionToken: () => generation,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse() {
+        calls++;
+        writeStarted();
+        return new Promise(resolve => { releaseWrite = resolve; });
+      }
+    }),
+    sleep: immediate
+  });
+
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await started;
+  connected = false;
+  generation++;
+  assert.equal(queue.cancelPending(new Error('liaison interrompue')), true);
+
+  assert.equal(await first, false);
+  assert.equal(await second, false);
+  assert.equal(calls, 1);
+  releaseWrite();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+});
