@@ -48,6 +48,27 @@ test('les mesures absentes restent absentes et réduisent la couverture exploita
   assert.doesNotMatch(JSON.stringify(history), /"he":0/);
 });
 
+test('les motifs d’exclusion sont détaillés sans retirer les relevés', () => {
+  const history = [
+    { t: 1_800_000_000_000, sh: 50, st: 20, he: 60, te: 10 },
+    { t: 1_800_000_060_000, factoryTest: true, sh: 50, st: 20, he: 60, te: 10 },
+    { t: 1_800_000_120_000, rk: '12/04/2018 07:24:02', sh: 50, st: 20, he: 60, te: 10 },
+    { t: 0, sh: 50, st: 20, he: 60, te: 10 }
+  ];
+  const result = buildDataOverview({
+    history,
+    analysisHistory: [history[0]],
+    now: 1_900_000_000_000
+  });
+
+  assert.equal(result.excludedCount, 3);
+  assert.equal(result.exclusionReasons.factoryTestCount, 1);
+  assert.equal(result.exclusionReasons.rawDateIneligibleCount, 1);
+  assert.equal(result.exclusionReasons.invalidTimestampCount, 1);
+  assert.equal(result.exclusionReasons.otherCount, 0);
+  assert.equal(history.length, 4);
+});
+
 test('un historique vide ne fabrique ni période ni mesure', () => {
   const result = buildDataOverview();
   assert.equal(result.storedCount, 0);
