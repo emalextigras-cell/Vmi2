@@ -303,3 +303,56 @@ test('un timeout de réponse après écriture réussie ne déclenche pas de reco
   await h.service.autoConnectAuthorizedDevice();
   assert.equal(h.connectCalls, 1);
 });
+
+
+test('une déconnexion physique pendant une écriture annule la file et interdit la reconnexion automatique', async () => {
+  let signalWriteStarted;
+  let releaseWrite;
+  let writes = 0;
+  const writeStarted = new Promise(resolve => { signalWriteStarted = resolve; });
+  const storedSessionValues = new Map();
+  const sessionStorageRef = {
+    getItem: key => storedSessionValues.get(key) ?? null,
+    setItem: (key, value) => storedSessionValues.set(key, value),
+    removeItem: key => storedSessionValues.delete(key)
+  };
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    writeValueWithResponse() {
+      writes++;
+      signalWriteStarted();
+      return new Promise(resolve => { releaseWrite = resolve; });
+    }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    sessionStorageRef,
+    isCommandPending: () => true
+  });
+
+  await h.service.connectBLE();
+  const pending = h.service.send(0x24, 1);
+  await writeStarted;
+  h.device.gatt.connected = false;
+  h.listeners.get('gattserverdisconnected')?.();
+
+  assert.equal(await pending, false);
+  assert.equal(writes, 1);
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_interrupted'));
+  assert.ok(h.manualConnectSettled.includes(false));
+  assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
+  await h.service.autoConnectAuthorizedDevice();
+  assert.equal(h.connectCalls, 1);
+
+  releaseWrite();
+  await Promise.resolve();
+  assert.equal(writes, 1);
+});
