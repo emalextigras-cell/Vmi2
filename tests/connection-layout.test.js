@@ -16,7 +16,11 @@ test('Connexion regroupe liaison, synchronisation, live, état observé, command
   ]) {
     assert.ok(connection.includes('id="' + id + '"'), 'Élément Connexion présent : ' + id);
   }
-  assert.match(connection, /Ferme l’application VMI+/);
+  assert.match(connection, /class="connection-panel" id="connectionBluetooth"/);
+  assert.match(connection, /class="connection-panel" id="connectionHistory"/);
+  assert.match(connection, /id="st" class="status" role="status" aria-live="polite"/);
+  assert.match(connection, /id="err" class="error" role="alert" aria-live="assertive"/);
+  assert.match(connection, /Ferme l’application VMI\\+/);
   assert.match(connection, /synchronisation historique démarre automatiquement/);
 });
 
