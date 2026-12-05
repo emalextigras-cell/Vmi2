@@ -67,8 +67,8 @@ export function createBleResponseGate({
         const error = new Error(
           `Délai dépassé : aucune réponse VMI de type ${expectedKind} en ${timeoutMs} ms. reconnexion requise pour éviter une réponse tardive ambiguë.`
         );
-        onDiagnostic('response_timeout', { expectedKind, timeoutMs });
         invalidate(error);
+        onDiagnostic('response_timeout', { expectedKind, timeoutMs });
       }, timeoutMs);
       pending = entry;
     });
