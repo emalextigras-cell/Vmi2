@@ -116,14 +116,16 @@ async function main() {
     assert.equal(await page.locator('[data-days="30"]').getAttribute('aria-pressed'), 'true');
     for (const width of [320, 360]) {
       await page.setViewportSize({ width, height: 900 });
-      const dimensions = await page.locator('#historique').evaluate(element => ({
-        scrollWidth: element.scrollWidth,
-        clientWidth: element.clientWidth
-      }));
-      assert.ok(
-        dimensions.scrollWidth <= dimensions.clientWidth,
-        `L’écran Historique ne doit pas déborder horizontalement à ${width}px : ${JSON.stringify(dimensions)}`
-      );
+      for (const selector of ['#graphiques', '#historique']) {
+        const dimensions = await page.locator(selector).evaluate(element => ({
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth
+        }));
+        assert.ok(
+          dimensions.scrollWidth <= dimensions.clientWidth,
+          `La rubrique ${selector} ne doit pas déborder horizontalement à ${width}px : ${JSON.stringify(dimensions)}`
+        );
+      }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
 
