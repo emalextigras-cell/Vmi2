@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { selectAnalysisRange } from '../js/modules/analysis-selection.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -128,4 +129,20 @@ test('résume les 77 lignes quarantainées sans modifier les relevés', async ()
     count: 77
   }]);
   assert.deepEqual(rows, before);
+});
+
+
+test('la quarantaine analytique est aussi appliquée aux graphiques et à l’export CSV, sans retirer les lignes de l’historique', async () => {
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+
+  assert.match(app, /history:data,sourceArchives,liveSamples,stateTelemetry,metadata:meta/);
+  assert.match(app, /renderCharts\(filterAnalyticallyEligibleRecords\(data\),selectedDate,\$\);/);
+
+  const exportStart = app.indexOf("$('expHist').onclick=");
+  const exportEnd = app.indexOf('async function exportBackup()', exportStart);
+  assert.ok(exportStart >= 0 && exportEnd > exportStart);
+  const exportHandler = app.slice(exportStart, exportEnd);
+  assert.match(exportHandler, /const eligibleRows=filterRawDateHistory\(hist,MIN_VALID\)/);
+  assert.match(exportHandler, /const rows=filterAnalyticallyEligibleRecords\(eligibleRows\)/);
+  assert.match(exportHandler, /const excludedCount=eligibleRows\.length-rows\.length/);
 });
