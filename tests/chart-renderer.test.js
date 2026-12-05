@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSeriesBreaks, createBlockedTimeIndex, fillMissing, hasBlockedBetween } from '../js/modules/chart-renderer.js';
+import { analyzeSeriesBreaks, buildChartSelection, createBlockedTimeIndex, fillMissing, hasBlockedBetween, sampleChartPoints } from '../js/modules/chart-renderer.js';
 
 test('une interruption par trame de remplacement est identifiée sans modifier les points', () => {
   const points = [
@@ -118,4 +118,34 @@ test('un index vide et un intervalle vide ne signalent aucun blocage', () => {
   assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], 10, 10), false);
   assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], NaN, 30), false);
   assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], 0, NaN), false);
+});
+
+test('le tableau graphique échantillonne toute la période et conserve ses extrémités', () => {
+  const points = Array.from({ length: 101 }, (_, index) => ({ t: index * 1000, v: index }));
+  const sampled = sampleChartPoints(points, 5);
+  assert.equal(sampled.length, 5);
+  assert.equal(sampled[0].t, 0);
+  assert.equal(sampled.at(-1).t, 100_000);
+  assert.deepEqual(sampled.map(point => point.v), [0, 25, 50, 75, 100]);
+});
+
+test('la sélection horodatée compare toutes les séries au même instant sans interpolation', () => {
+  const series = [
+    { name: 'Intérieur', points: [{ t: 1000, v: 50 }, { t: 2000, v: 51 }] },
+    { name: 'Air entrant', points: [{ t: 1000, v: null }, { t: 2000, v: 60 }] },
+    { name: 'Température', points: [{ t: 2000, v: 19 }] }
+  ];
+  assert.deepEqual(buildChartSelection(1000, series), {
+    timestamp: 1000,
+    values: [
+      { name: 'Intérieur', value: 50 },
+      { name: 'Air entrant', value: null },
+      { name: 'Température', value: null }
+    ]
+  });
+});
+
+test('un échantillon de petite série conserve tous ses points et les entrées absentes', () => {
+  const points = [{ t: 1, v: 10 }, { t: 2, v: null }, { t: 3, v: 12 }];
+  assert.deepEqual(sampleChartPoints(points, 24), [{ t: 1, v: 10 }, { t: 3, v: 12 }]);
 });
