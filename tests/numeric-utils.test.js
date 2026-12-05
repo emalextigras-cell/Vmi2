@@ -17,6 +17,19 @@ test('minMax ignore explicitement NaN et les infinis', () => {
   assert.deepEqual(minMax([NaN, 4, Infinity, -3, -Infinity, 8]), { min: -3, max: 8 });
 });
 
+test('minMax reste équivalent à Math.min/Math.max sur des valeurs finies', () => {
+  let seed = 0xC0FFEE;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  const values = Array.from({ length: 1000 }, () => (random() - 0.5) * 2000);
+  assert.deepEqual(minMax(values), {
+    min: Math.min(...values),
+    max: Math.max(...values)
+  });
+});
+
 test('minMax traite 300 000 valeurs sans spread ni dépassement de pile', () => {
   const values = Array.from({ length: 300_000 }, (_, index) => index - 150_000);
   assert.deepEqual(minMax(values), { min: -150_000, max: 149_999 });
