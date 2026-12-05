@@ -202,7 +202,7 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   const restarted = makeService({ server, sessionStorageRef });
   await restarted.service.autoConnectAuthorizedDevice();
   assert.equal(restarted.connectCalls, 0, 'un rechargement ne doit pas contourner la reconnexion manuelle');
-  assert.ok(restarted.statuses.some(status => status.includes('reconnexion manuelle requise')));
+  assert.ok(restarted.statuses.some(status => status.includes('Appuie sur « Se connecter »')));
 
   releaseWrite();
   await Promise.resolve();
