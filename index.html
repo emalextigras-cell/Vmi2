@@ -411,6 +411,31 @@
 <section class="card data-section" id="donnees" aria-labelledby="dataSectionTitle">
  <h2 id="dataSectionTitle">Données</h2>
  <p class="note">Les fichiers sources originaux, les exports analytiques et les sauvegardes restaurables sont des objets distincts. Les imports et sauvegardes sont déclenchés explicitement.</p>
+ <section class="data-overview" aria-labelledby="dataOverviewTitle">
+  <h3 id="dataOverviewTitle">État des données</h3>
+  <p id="dataAvailabilityStatus" class="data-overview-status" role="status" aria-live="polite">Lecture de l’historique local…</p>
+  <div class="data-overview-grid">
+   <div class="data-overview-item"><span>Relevés stockés</span><strong id="dataStoredCount">–</strong><small id="dataStoredDetail">Disponibilité en cours de lecture.</small></div>
+   <div class="data-overview-item"><span>Période admissible à l’analyse</span><strong id="dataPeriod">–</strong><small>Dates des relevés retenus par le filtre d’éligibilité.</small></div>
+   <div class="data-overview-item"><span>Dernier relevé daté</span><strong id="dataLatest">–</strong><small>Horodatage du relevé admissible le plus récent.</small></div>
+  </div>
+  <section class="data-overview-quality" aria-labelledby="dataQualityOverviewTitle">
+   <h4 id="dataQualityOverviewTitle">Qualité des mesures hygrométriques</h4>
+   <p id="dataQualityOverview" class="note" role="status" aria-live="polite">Le contrôle qualité apparaîtra avec l’historique.</p>
+  </section>
+  <section class="data-overview-provenance" aria-labelledby="dataProvenanceTitle">
+   <h4 id="dataProvenanceTitle">Provenance et données complémentaires</h4>
+   <dl class="data-provenance-grid">
+    <div><dt>Fichiers sources archivés</dt><dd id="dataSourceArchiveCount">–</dd></div>
+    <div><dt>Relevés reliés à une archive disponible</dt><dd id="dataArchiveLinkedCount">–</dd></div>
+    <div><dt>Références d’archive non retrouvées</dt><dd id="dataArchiveMissingCount">–</dd></div>
+    <div><dt>Relevés sans lien d’archive enregistré</dt><dd id="dataNoArchiveLinkCount">–</dd></div>
+    <div><dt>Lignes sources identifiées</dt><dd id="dataSourceRowCount">–</dd></div>
+    <div><dt>Captures Bluetooth · états Bluetooth</dt><dd id="dataLiveCounts">–</dd></div>
+   </dl>
+   <p class="note">Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu : cela signifie seulement que sa provenance n’est pas reliée à un fichier source dans les métadonnées disponibles. Les données brutes et les archives ne sont pas supprimées par ce bilan.</p>
+  </section>
+ </section>
  <section id="dataImport" aria-labelledby="dataImportTitle">
   <h3 id="dataImportTitle">1. Import</h3>
   <p class="note">Importer un export VMI+ CSV ou Excel. Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. Le fichier est actuellement traité dès sa sélection : l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p>
