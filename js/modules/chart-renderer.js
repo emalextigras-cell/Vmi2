@@ -225,7 +225,7 @@ function drawChart(id,title,series,selectedDate,$){
   const gap=gaps.get(item);
   const step=points.length>5000?Math.ceil(points.length/5000):1;
   const selected=points.filter((point,index)=>index%step===0||index===points.length-1);
-  let path='',previous=null,segmentLength=0,dots='';
+  let path='',/** @type {{t:number,v:number,blocked?:boolean}|null} */ previous=null,segmentLength=0,dots='';
   selected.forEach(point=>{
    const blockedBetween=previous!==null&&hasBlockedBetween(item.points,previous.t,point.t,blockedIndexes.get(item));
    if(previous===null||point.t-previous.t>gap||blockedBetween){
