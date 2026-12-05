@@ -147,3 +147,20 @@ test('expose les horodatages et âges des flux live sans les confondre avec l’
   assert.ok(result.findings.every(item => typeof item.code === 'string'));
   assert.ok(result.history.latestAt < result.observedVmi.lastStateAt);
 });
+
+
+test('utilise la synthèse assistant fournie au lieu de la recalculer', () => {
+  const assistantSummary = {
+    confidence: 'Confiance partagée',
+    recommendations: [{ priority: 'information', title: 'Conseil partagé', text: 'Texte', reason: 'Même calcul' }],
+    limits: ['Limite issue de la synthèse partagée']
+  };
+  const result = buildDashboardDecisionSummary({
+    history: makeHistory(),
+    assistantSummary
+  });
+
+  assert.equal(result.confidence, 'Confiance partagée');
+  assert.deepEqual(result.recommendations, assistantSummary.recommendations);
+  assert.ok(result.limits.includes('Limite issue de la synthèse partagée'));
+});

@@ -86,3 +86,35 @@ test('affiche une erreur de synthèse et transmet le message à onError', () => 
   assert.match(elements.get('assistantOverview').textContent, /historique indisponible/);
   assert.deepEqual(errors, ['Assistant VMI : historique indisponible']);
 });
+
+
+test('réutilise la synthèse pré-calculée sans relire ni recalculer l’historique', () => {
+  const elements = new Map([
+    'assistantStatus', 'assistantOverview', 'assistantRecommendations',
+    'assistantSections', 'assistantLimits'
+  ].map(id => [id, makeElement()]));
+  const documentRef = {
+    getElementById: id => elements.get(id),
+    createElement: () => makeElement()
+  };
+  const historyMustNotBeRead = new Proxy([], {
+    get(target, property, receiver) {
+      if (property === 'length') throw new Error('recalcul inattendu');
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const assistantSummary = {
+    status: 'available',
+    title: 'Synthèse partagée',
+    overview: 'Calcul effectué une seule fois pendant ce rafraîchissement.',
+    confidence: 'Confiance de test',
+    recommendations: [],
+    sections: [],
+    limits: []
+  };
+
+  renderVmiAssistant(historyMustNotBeRead, { documentRef, assistantSummary });
+
+  assert.match(elements.get('assistantStatus').textContent, /Synthèse partagée/);
+  assert.match(elements.get('assistantOverview').textContent, /une seule fois/);
+});
