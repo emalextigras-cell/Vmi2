@@ -1,13 +1,13 @@
 /**
- * Profile le coût des contextes d'analyse VMI2 sur une sauvegarde JSON locale.
+ * Profile les coûts des contextes analytiques VMI2.
  *
- * Usage:
- *   node tools/profile-analysis-context.mjs /chemin/vers/vmi-sauvegarde.json
+ * Usage local :
+ *   node tools/profile-analysis-context.mjs /chemin/vers/sauvegarde.json
+ * Usage CI :
+ *   node tools/profile-analysis-context.mjs --synthetic
  *
- * Le fichier reste local : ce script ne l'envoie nulle part et ne le modifie pas.
- * Les jeux synthétiques réutilisent les profils de lignes de la sauvegarde, avec
- * des horodatages espacés de cinq minutes. Ils servent à mesurer la montée en
- * charge, pas à produire des conclusions hygrométriques.
+ * Une sauvegarde fournie en argument reste locale : elle n'est ni modifiée,
+ * ni envoyée au dépôt. Le mode --synthetic n'utilise aucune donnée utilisateur.
  */
 import { performance } from 'node:perf_hooks';
 import { buildVmiAnalysisContext } from '../js/modules/analysis-context.js';
@@ -17,21 +17,24 @@ import { buildEnergyAnalysisContext } from '../js/modules/analysis-context-energ
 import { analyzeSeasonalVentilation } from '../js/modules/seasonal-advice.js';
 import { selectAnalysisRange } from '../js/modules/analysis-selection.js';
 
-const ITERATIONS = 5;
-const WARM_ITERATIONS = 30;
+const COLD_ITERATIONS = 3;
+const WARM_ITERATIONS = 20;
 const SYNTHETIC_SIZES = [1925, 8760, 52000];
 const OPTIONS = { targetRH: 50, minSamples: 10 };
+const FIVE_MINUTES = 5 * 60 * 1000;
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function timeRuns(label, operation, iterations = ITERATIONS) {
+function timeRuns(label, operation, iterations = COLD_ITERATIONS) {
   operation(); // échauffement JIT hors mesure
   const samples = [];
-  for (let index = 0; index < iterations; index++) {
+  for (let index = 0; index < iterations; index += 1) {
     const started = performance.now();
     operation();
     samples.push(performance.now() - started);
@@ -49,21 +52,50 @@ function cloneRows(rows) {
   return rows.map(row => ({ ...row }));
 }
 
-function createSyntheticRows(sourceRows, count) {
-  if (!sourceRows.length) throw new Error('Impossible de créer un jeu synthétique sans relevé source.');
-  const validRows = sourceRows.filter(row => Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime()));
-  if (!validRows.length) throw new Error('Aucun relevé avec horodatage valide dans la sauvegarde.');
+function createSyntheticRows(count) {
+  const start = new Date(2026, 10, 1, 0, 0, 0).getTime();
+  return Array.from({ length: count }, (_, index) => {
+    const t = start + index * FIVE_MINUTES;
+    const hour = new Date(t).getHours();
+    const day = new Date(t).getDate();
+    return {
+      t,
+      st: 19.5 + Math.sin(index / 288) * 1.2,
+      sh: 55 + Math.sin(index / 97) * 5,
+      te: 8 + Math.sin(index / 576) * 4,
+      he: 75 + Math.cos(index / 113) * 8,
+      tExt: 7 + Math.sin(index / 720) * 5,
+      debit: 125,
+      rpm: 1200,
+      volumeRaw: 337,
+      vmiModeRaw: hour < 8 ? 1 : hour < 16 ? 2 : 3,
+      vmiSpeedRaw: 5,
+      consTmaxRaw: 10,
+      seasonRaw: day % 3
+    };
+  });
+}
+
+function createSyntheticRowsFromSource(sourceRows, count) {
+  const validRows = sourceRows.filter(row =>
+    Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime())
+  );
+  if (!validRows.length) {
+    throw new Error('Aucun relevé avec horodatage valide dans la sauvegarde.');
+  }
   const latest = validRows.reduce((max, row) => Math.max(max, row.t), -Infinity);
-  if (!Number.isFinite(latest)) throw new Error('Aucun horodatage numérique exploitable dans la sauvegarde.');
-  const start = latest - (count - 1) * 5 * 60 * 1000;
+  const start = latest - (count - 1) * FIVE_MINUTES;
   return Array.from({ length: count }, (_, index) => ({
     ...validRows[index % validRows.length],
-    t: start + index * 5 * 60 * 1000
+    t: start + index * FIVE_MINUTES
   }));
 }
 
 function profileDataset(label, rows) {
-  const maxTimestamp = rows.reduce((max, row) => Number.isFinite(row?.t) ? Math.max(max, row.t) : max, -Infinity);
+  const maxTimestamp = rows.reduce(
+    (max, row) => Number.isFinite(row?.t) ? Math.max(max, row.t) : max,
+    -Infinity
+  );
   const results = [];
 
   results.push(timeRuns('sélection analytique (période season)', () => {
@@ -96,32 +128,48 @@ function profileDataset(label, rows) {
     buildVmiAnalysisContext(cachedRows, OPTIONS);
   }, WARM_ITERATIONS));
 
-  return {
-    dataset: label,
-    rows: rows.length,
-    results
-  };
+  return { dataset: label, rows: rows.length, results };
 }
 
 const inputPath = process.argv[2];
+const syntheticOnly = inputPath === '--synthetic';
 if (!inputPath) {
-  console.error('Usage : node tools/profile-analysis-context.mjs /chemin/vers/sauvegarde.json');
+  console.error('Usage : node tools/profile-analysis-context.mjs --synthetic | /chemin/vers/sauvegarde.json');
   process.exitCode = 2;
 } else {
-  const readStarted = performance.now();
-  const raw = await readFile(inputPath, 'utf8');
-  const readMs = performance.now() - readStarted;
-  const parseStarted = performance.now();
-  const backup = JSON.parse(raw);
-  const parseMs = performance.now() - parseStarted;
-  if (!Array.isArray(backup?.hist) || !backup.hist.length) {
-    throw new Error('La sauvegarde doit contenir un tableau hist non vide.');
+  let backup = null;
+  let fileReadMs = null;
+  let jsonParseMs = null;
+
+  if (!syntheticOnly) {
+    const { readFile } = await import('node:fs/promises');
+    const readStarted = performance.now();
+    const raw = await readFile(inputPath, 'utf8');
+    fileReadMs = performance.now() - readStarted;
+    const parseStarted = performance.now();
+    backup = JSON.parse(raw);
+    jsonParseMs = performance.now() - parseStarted;
+    if (!Array.isArray(backup?.hist) || !backup.hist.length) {
+      throw new Error('La sauvegarde doit contenir un tableau hist non vide.');
+    }
   }
 
-  const actualRows = backup.hist;
-  const datasets = [profileDataset('sauvegarde réelle', actualRows)];
-  for (const size of SYNTHETIC_SIZES) {
-    datasets.push(profileDataset('synthétique ' + size.toLocaleString('fr-FR'), createSyntheticRows(actualRows, size)));
+  const datasets = [];
+  if (backup) {
+    datasets.push(profileDataset('sauvegarde réelle', backup.hist));
+    for (const size of SYNTHETIC_SIZES) {
+      datasets.push(profileDataset(
+        'synthétique ' + size.toLocaleString('fr-FR'),
+        createSyntheticRowsFromSource(backup.hist, size)
+      ));
+    }
+  } else {
+    for (const size of SYNTHETIC_SIZES) {
+      datasets.push(profileDataset(
+        'synthétique déterministe ' + size.toLocaleString('fr-FR'),
+        createSyntheticRows(size)
+      ));
+    }
   }
 
   console.log(JSON.stringify({
@@ -130,16 +178,18 @@ if (!inputPath) {
       platform: process.platform,
       architecture: process.arch,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'unknown',
-      backupVersion: backup.version ?? null,
-      exportedAt: backup.exportedAt ?? null,
-      fileReadMs: Number(readMs.toFixed(3)),
-      jsonParseMs: Number(parseMs.toFixed(3))
+      backupVersion: backup?.version ?? null,
+      exportedAt: backup?.exportedAt ?? null,
+      fileReadMs: fileReadMs == null ? null : Number(fileReadMs.toFixed(3)),
+      jsonParseMs: jsonParseMs == null ? null : Number(jsonParseMs.toFixed(3))
     },
     methodology: {
-      coldIterations: ITERATIONS,
+      coldIterations: COLD_ITERATIONS,
       warmIterations: WARM_ITERATIONS,
       syntheticIntervalMinutes: 5,
-      note: 'Les temps sont des mesures locales du processus Node. Les données synthétiques répliquent les profils de lignes et ne sont pas des observations réelles.'
+      note: syntheticOnly
+        ? 'Jeux synthétiques déterministes sans donnée utilisateur ; mesures de performance uniquement, sans conclusion hygrométrique.'
+        : 'La sauvegarde réelle est mesurée séparément. Les séries synthétiques ne sont pas des observations physiques.'
     },
     datasets
   }, null, 2));
