@@ -87,9 +87,17 @@ test('le contexte hygrométrique mutualise la préparation sans changer les règ
   const pairedPreparation = prepareHygrometricRows(rows);
 
   assert.deepEqual(analysis.buildHygrometricDiagnosis(rows, {}, pairedPreparation), diagnosis);
+  assert.deepEqual(
+    analysis.buildHygrometricDiagnosis(rows, { dryDelta: 1.5 }, pairedPreparation),
+    analysis.buildHygrometricDiagnosis(rows, { dryDelta: 1.5 })
+  );
   assert.deepEqual(analysis.analyzeHourlyProfile24h(rows, 3, pairedPreparation.rows), analysis.analyzeHourlyProfile24h(rows, 3));
   assert.deepEqual(analysis.summarizeDailyPairedHygrometry(rows, 3, pairedPreparation.rows), analysis.summarizeDailyPairedHygrometry(rows, 3));
   assert.deepEqual(analysis.summarizeSeasonalPairedHygrometry(rows, {}, pairedPreparation.rows), analysis.summarizeSeasonalPairedHygrometry(rows));
+  assert.deepEqual(
+    analysis.summarizeSeasonalPairedHygrometry(rows, { minSamplesPerDay: 2, minDays: 1 }, pairedPreparation.rows),
+    analysis.summarizeSeasonalPairedHygrometry(rows, { minSamplesPerDay: 2, minDays: 1 })
+  );
   assert.deepEqual(buildHygrometricPanelContext(rows, pairedPreparation.rows), context);
   assert.deepEqual(fullContext.hygrometricDiagnosis, diagnosis);
   assert.deepEqual(fullContext.dataQuality, summarizeDataQuality(rows));
