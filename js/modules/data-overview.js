@@ -1,4 +1,6 @@
 import { summarizeDataQuality, buildDataQualityMessage } from './data-quality.js';
+import { isRawDateEligible } from './history.js';
+import { MIN_VALID } from './date-utils.js';
 
 /** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
 
@@ -11,6 +13,7 @@ import { summarizeDataQuality, buildDataQualityMessage } from './data-quality.js
  *   sourceArchives?: Array<{id?:string}>,
  *   liveSamples?: unknown[],
  *   stateTelemetry?: unknown[],
+ *   now?:number,
  *   formatNumber?:(value:number)=>string,
  *   formatTimestamp?:(timestamp:number)=>string
  * }} [input] Données déjà chargées par l'application.
@@ -21,13 +24,14 @@ export function buildDataOverview(input = {}) {
   const sourceArchives = Array.isArray(input.sourceArchives) ? input.sourceArchives : [];
   const liveSamples = Array.isArray(input.liveSamples) ? input.liveSamples : [];
   const stateTelemetry = Array.isArray(input.stateTelemetry) ? input.stateTelemetry : [];
+  const now = Number.isFinite(input.now) ? input.now : Date.now();
   const archiveIds = new Set(sourceArchives
     .map(archive => archive?.id)
     .filter(id => typeof id === 'string' && id.length > 0));
   const recordsWithArchiveReference = history.filter(record =>
     typeof record?.sourceArchiveId === 'string' && record.sourceArchiveId.length > 0);
   const recordsWithAvailableArchive = recordsWithArchiveReference.filter(record =>
-    archiveIds.has(record.sourceArchiveId));
+    typeof record.sourceArchiveId === 'string' && archiveIds.has(record.sourceArchiveId));
   const recordsWithMissingArchive = recordsWithArchiveReference.length - recordsWithAvailableArchive.length;
   const recordsWithoutArchiveReference = history.length - recordsWithArchiveReference.length;
   const recordsWithSourceRow = history.filter(record =>
@@ -42,6 +46,29 @@ export function buildDataOverview(input = {}) {
     periodStart = periodStart == null ? timestamp : Math.min(periodStart, timestamp);
     periodEnd = periodEnd == null ? timestamp : Math.max(periodEnd, timestamp);
   }
+
+  const eligibleRecords = new Set(analysisHistory);
+  const exclusionReasons = {
+    factoryTestCount: 0,
+    rawDateIneligibleCount: 0,
+    invalidTimestampCount: 0,
+    otherCount: 0
+  };
+  for (const record of history) {
+    if (eligibleRecords.has(record)) continue;
+    if (record?.factoryTest === true) {
+      exclusionReasons.factoryTestCount++;
+    } else if (typeof record?.t !== 'number' || !Number.isFinite(record.t) ||
+        !Number.isFinite(new Date(record.t).getTime()) ||
+        record.t < MIN_VALID || record.t > now) {
+      exclusionReasons.invalidTimestampCount++;
+    } else if (!isRawDateEligible(record, MIN_VALID)) {
+      exclusionReasons.rawDateIneligibleCount++;
+    } else {
+      exclusionReasons.otherCount++;
+    }
+  }
+
   const quality = summarizeDataQuality(analysisHistory);
   const qualityMessage = buildDataQualityMessage(quality, {
     formatNumber: input.formatNumber,
@@ -52,6 +79,7 @@ export function buildDataOverview(input = {}) {
     storedCount: history.length,
     eligibleCount: analysisHistory.length,
     excludedCount: Math.max(0, history.length - analysisHistory.length),
+    exclusionReasons,
     periodStart,
     periodEnd,
     latestTimestamp: periodEnd,
