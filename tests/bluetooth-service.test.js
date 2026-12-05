@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
   const statuses = [];
   const errors = [];
@@ -55,6 +55,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, se
     writeTimeoutMs,
     setTimeoutFn,
     clearTimeoutFn,
+    sessionStorageRef,
     setIntervalFn: () => 2,
     clearIntervalFn: () => {}
   });
@@ -154,6 +155,12 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   let signalWriteStarted;
   const writeStarted = new Promise(resolve => { signalWriteStarted = resolve; });
   const timers = [];
+  const storedSessionValues = new Map();
+  const sessionStorageRef = {
+    getItem: key => storedSessionValues.get(key) ?? null,
+    setItem: (key, value) => storedSessionValues.set(key, value),
+    removeItem: key => storedSessionValues.delete(key)
+  };
   const characteristic = {
     properties: { write: true },
     addEventListener() {},
@@ -172,6 +179,7 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   const h = makeService({
     server,
     writeTimeoutMs: 1200,
+    sessionStorageRef,
     isCommandPending: () => true,
     setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
     clearTimeoutFn: () => {}
@@ -190,12 +198,16 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_timeout'));
   assert.ok(h.statuses.some(status => status.includes('reconnexion manuelle requise')));
 
-  await h.service.autoConnectAuthorizedDevice();
-  assert.equal(h.connectCalls, 1, 'aucune reconnexion automatique après un timeout indéterminé');
+  assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
+  const restarted = makeService({ server, sessionStorageRef });
+  await restarted.service.autoConnectAuthorizedDevice();
+  assert.equal(restarted.connectCalls, 0, 'un rechargement ne doit pas contourner la reconnexion manuelle');
+  assert.ok(restarted.statuses.some(status => status.includes('reconnexion manuelle requise')));
 
   releaseWrite();
   await Promise.resolve();
   await h.service.connectBLE();
   assert.equal(h.connectCalls, 2, 'une action manuelle explicite peut rétablir la liaison');
   assert.equal(h.device.gatt.connected, true);
+  assert.equal(storedSessionValues.has('vmi_gatt_write_timeout_requires_manual_connect'), false);
 });
