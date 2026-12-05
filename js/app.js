@@ -24,6 +24,7 @@ import { archiveAndImportSource, enqueueSourceImportOperation, SourceImportError
 import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js';
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { isPlausibleHumidity, isPlausibleTemperature, buildDataQualityMessage } from './modules/data-quality.js';
+import { buildDataOverview } from './modules/data-overview.js';
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
@@ -90,6 +91,7 @@ let cur={},lastSeen={};
 let stateTelemetry=[];
 let liveSamples=[];
 let sourceArchives=[];
+let sourceArchivesLoaded=false;
 /** @type {'all'|'imports'|'history'|'live'|'telemetry'} */
 let historySourceFilter='all';
 let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
@@ -1093,6 +1095,7 @@ async function refreshSourceArchiveLibrary(){
  try{
   const archives=await listSourceArchives(dbStore);
   sourceArchives=archives;
+  sourceArchivesLoaded=true;
   summary.textContent=archives.length
    ? archives.length+' fichier(s) source original(aux) archivé(s) localement. Les fichiers ne quittent pas cet appareil.'
    : 'Aucun fichier source archivé pour le moment. Les prochains imports CSV/XLS/XLSX seront conservés ici.';
@@ -1138,6 +1141,7 @@ async function refreshSourceArchiveLibrary(){
   render();
  }catch(error){
   sourceArchives=[];
+  sourceArchivesLoaded=false;
   summary.textContent='Lecture des archives impossible : '+(error?.message||error);
   render();
  }finally{
@@ -1637,6 +1641,60 @@ function analyzeSpeeds(data,analysisContext){
 
 
 
+function formatDataAge(timestamp){
+ const age=Date.now()-timestamp;
+ if(age<0)return 'horodatage futur à vérifier';
+ const minutes=Math.floor(age/60000);
+ if(minutes<1)return 'à l’instant';
+ if(minutes<60)return 'il y a '+minutes+' min';
+ const hours=Math.floor(minutes/60);
+ if(hours<24)return 'il y a '+hours+' h';
+ return 'il y a '+Math.floor(hours/24)+' j';
+}
+function renderDataOverview(){
+ const now=Date.now();
+ const overview=buildDataOverview({
+  history:hist,
+  analysisHistory:filterRawDateHistory(hist,MIN_VALID,now),
+  sourceArchives,
+  sourceArchivesLoaded,
+  liveSamples,
+  stateTelemetry,
+  now,
+  formatNumber:fmt,
+  formatTimestamp:fmtLocal
+ });
+ $('dataAvailabilityStatus').textContent=overview.storedCount
+  ? overview.eligibleCount+' relevé(s) admissible(s) à l’analyse sur '+overview.storedCount+' stocké(s).'+
+    (overview.excludedCount?' '+overview.excludedCount+' relevé(s) conservé(s) mais non retenu(s) par le filtre d’éligibilité.':'')
+  : 'Aucun relevé historique local disponible.';
+ $('dataStoredCount').textContent=String(overview.storedCount);
+ $('dataStoredDetail').textContent=overview.eligibleCount+' admissible(s) à l’analyse · '+overview.excludedCount+' non retenu(s)';
+ const reasons=overview.exclusionReasons;
+ const reasonParts=[];
+ if(reasons.factoryTestCount)reasonParts.push(reasons.factoryTestCount+' essai(s) d’usine');
+ if(reasons.rawDateIneligibleCount)reasonParts.push(reasons.rawDateIneligibleCount+' date(s) brute(s) non admissible(s)');
+ if(reasons.invalidTimestampCount)reasonParts.push(reasons.invalidTimestampCount+' horodatage(s) invalide(s) ou hors période');
+ if(reasons.otherCount)reasonParts.push(reasons.otherCount+' autre(s) exclusion(s)');
+ $('dataExclusionDetail').textContent=overview.excludedCount
+  ? 'Non retenus : '+(reasonParts.join(' · ')||'motif non classé')+'. Les relevés restent conservés.'
+  : 'Aucune exclusion temporelle ou métier dans cet historique.';
+ $('dataPeriod').textContent=overview.periodStart==null?'–':fmtLocal(overview.periodStart)+' → '+fmtLocal(overview.periodEnd);
+ $('dataLatest').textContent=overview.latestTimestamp==null?'–':fmtLocal(overview.latestTimestamp);
+ $('dataLatest').parentElement.querySelector('small').textContent=overview.latestTimestamp==null
+  ? 'Aucun horodatage admissible.'
+  : 'Mis à jour '+formatDataAge(overview.latestTimestamp)+'.';
+ const quality=$('dataQualityOverview');
+ quality.className=overview.qualityMessage.hasWarnings?'note warn':'note';
+ quality.textContent=overview.qualityMessage.text;
+ $('dataSourceArchiveCount').textContent=overview.sourceArchiveCount==null?'–':String(overview.sourceArchiveCount);
+ $('dataArchiveLinkedCount').textContent=overview.recordsWithAvailableArchiveCount==null?'–':String(overview.recordsWithAvailableArchiveCount);
+ $('dataArchiveMissingCount').textContent=overview.recordsWithMissingArchiveCount==null?'–':String(overview.recordsWithMissingArchiveCount);
+ $('dataNoArchiveLinkCount').textContent=String(overview.recordsWithoutArchiveReferenceCount);
+ $('dataSourceRowCount').textContent=String(overview.recordsWithSourceRowCount);
+ $('dataLiveCounts').textContent=overview.liveSampleCount+' capture(s) · '+overview.stateTelemetryCount+' transition(s)';
+}
+
 function render(){
  const data=selectedData();
  const historyBounds=selectedHistoryPeriodBounds(data);
@@ -1645,6 +1703,7 @@ function render(){
   sourceFilter:historySourceFilter,...historyBounds
  });
  renderHistoryChronologyView(chronology,{formatDate:fmtLocal,formatNumber:fmt});
+ renderDataOverview();
  const analysisData=selectedHistoricalData();
  const analysisPeriodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
  Array.from(document.getElementsByTagName('button'))

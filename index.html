@@ -411,6 +411,41 @@
 <section class="card data-section" id="donnees" aria-labelledby="dataSectionTitle">
  <h2 id="dataSectionTitle">Données</h2>
  <p class="note">Les fichiers sources originaux, les exports analytiques et les sauvegardes restaurables sont des objets distincts. Les imports et sauvegardes sont déclenchés explicitement.</p>
+ <section class="data-overview" aria-labelledby="dataOverviewTitle">
+  <h3 id="dataOverviewTitle">État des données</h3>
+  <p id="dataAvailabilityStatus" class="data-overview-status" role="status" aria-live="polite">Lecture de l’historique local…</p>
+  <div class="data-overview-grid">
+   <div class="data-overview-item"><span>Relevés stockés</span><strong id="dataStoredCount">–</strong><small id="dataStoredDetail">Disponibilité en cours de lecture.</small><small id="dataExclusionDetail">Motifs de filtrage en cours de lecture.</small></div>
+   <div class="data-overview-item"><span>Période admissible à l’analyse</span><strong id="dataPeriod">–</strong><small>Dates des relevés retenus par le filtre d’éligibilité.</small></div>
+   <div class="data-overview-item"><span>Dernier relevé daté</span><strong id="dataLatest">–</strong><small>Horodatage du relevé admissible le plus récent.</small></div>
+  </div>
+  <section class="data-overview-quality" aria-labelledby="dataQualityOverviewTitle">
+   <h4 id="dataQualityOverviewTitle">Qualité des mesures hygrométriques</h4>
+   <p id="dataQualityOverview" class="note" role="status" aria-live="polite">Le contrôle qualité apparaîtra avec l’historique.</p>
+  </section>
+  <section class="data-overview-provenance" aria-labelledby="dataProvenanceTitle">
+   <h4 id="dataProvenanceTitle">Provenance et données complémentaires</h4>
+   <dl class="data-provenance-grid">
+    <div><dt>Fichiers sources archivés</dt><dd id="dataSourceArchiveCount">–</dd></div>
+    <div><dt>Relevés reliés à une archive disponible</dt><dd id="dataArchiveLinkedCount">–</dd></div>
+    <div><dt>Références d’archive non retrouvées</dt><dd id="dataArchiveMissingCount">–</dd></div>
+    <div><dt>Relevés sans lien d’archive enregistré</dt><dd id="dataNoArchiveLinkCount">–</dd></div>
+    <div><dt>Lignes sources identifiées</dt><dd id="dataSourceRowCount">–</dd></div>
+    <div><dt>Captures Bluetooth · états Bluetooth</dt><dd id="dataLiveCounts">–</dd></div>
+   </dl>
+   <p class="note">Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu : cela signifie seulement que sa provenance n’est pas reliée à un fichier source dans les métadonnées disponibles. Les données brutes et les archives ne sont pas supprimées par ce bilan.</p>
+  </section>
+  <details class="data-nature-details">
+   <summary>Comprendre la nature des données</summary>
+   <dl class="data-nature-grid">
+    <div><dt>Mesures observées</dt><dd>Températures, humidités relatives et états reçus des capteurs ou de la VMI. Les valeurs brutes ne sont pas réécrites par le contrôle qualité.</dd></div>
+    <div><dt>Données importées</dt><dd>Relevés VMI+ interprétés par le mapping VMI2. Le fichier CSV/XLS/XLSX original reste une archive distincte lorsqu’il est disponible.</dd></div>
+    <div><dt>Valeurs calculées</dt><dd>Humidité absolue, point de rosée et ΔHA calculés à partir des températures et humidités relatives. Convention : ΔHA = intérieur − air entrant ; positif signifie air entrant plus sec.</dd></div>
+    <div><dt>Estimations</dt><dd>Débit ou énergie estimés à partir des paramètres disponibles ; ce ne sont pas des mesures électriques ou aérauliques directes.</dd></div>
+    <div><dt>Hypothèses et recommandations</dt><dd>Interprétations à vérifier, jamais une panne confirmée ni une commande automatique de la VMI.</dd></div>
+   </dl>
+  </details>
+ </section>
  <section id="dataImport" aria-labelledby="dataImportTitle">
   <h3 id="dataImportTitle">1. Import</h3>
   <p class="note">Importer un export VMI+ CSV ou Excel. Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. Le fichier est actuellement traité dès sa sélection : l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p>
@@ -430,7 +465,8 @@
 <details class="card compact"><summary>Options d’export, de sauvegarde et de restauration</summary>
   <p class="sub">Ton historique est stocké dans ce navigateur, qui peut le vider. La VMI ne garde que ses 800 derniers relevés (environ 4 semaines) : fais régulièrement une sauvegarde.</p>
 
-  <div class="row"><button class="outline" id="expHist">Exporter l’historique (CSV)</button><button class="outline" id="expBackup">Sauvegarde complète (JSON)</button></div>
+  <div class="row"><button class="outline" id="expHist">Exporter l’historique normalisé (CSV)</button><button class="outline" id="expBackup">Sauvegarde complète (JSON)</button></div>
+  <p class="note">L’export CSV contient les champs normalisés compris par VMI2 ; il ne remplace pas le fichier source VMI+ original, disponible dans la bibliothèque des archives lorsqu’il a été conservé.</p>
   <div class="row"><label for="includeSourceArchives"><input type="checkbox" id="includeSourceArchives" checked> Inclure les fichiers sources originaux (CSV/XLS/XLSX)</label></div>
   <div class="row"><label for="includeLiveSamples"><input type="checkbox" id="includeLiveSamples"> Inclure les captures Bluetooth (5 min)</label></div>
   <p id="backupSourceEstimate" class="note">Sauvegarde avec fichiers sources originaux activée par défaut (format v2, ou v3 avec captures Bluetooth).</p>

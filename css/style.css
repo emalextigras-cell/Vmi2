@@ -481,3 +481,51 @@ footer{padding:22px 10px 8px;color:var(--muted);font-size:.75rem;line-height:1.5
 .history-chronology-panel{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius)}
 .history-chronology-panel>summary{color:var(--accent);font-weight:700;cursor:pointer}
 .history-chronology-panel[open]>summary{margin-bottom:10px}
+
+/* VMI-34 — état des données : disponibilité, qualité et provenance. */
+.data-overview{
+  min-width:0;margin:18px 0 24px;padding:16px;
+  border:1px solid var(--line);border-radius:var(--radius-md);
+  background:var(--surface-soft);
+}
+.data-overview-status{margin:0 0 12px;font-size:.88rem;line-height:1.5}
+.data-overview-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:9px 14px;min-width:0;
+}
+.data-overview-item{min-width:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.data-overview-item>span,.data-provenance-grid dt{
+  display:block;color:var(--muted);font-size:.76rem;font-weight:680;line-height:1.4;
+}
+.data-overview-item>strong{
+  display:block;margin-top:4px;font-size:1.05rem;font-weight:760;
+  overflow-wrap:anywhere;line-height:1.35;
+}
+.data-overview-item>small{display:block;margin-top:4px;color:var(--muted);font-size:.72rem;line-height:1.4}
+.data-overview-quality,.data-overview-provenance{min-width:0;margin-top:16px}
+.data-overview-quality h4,.data-overview-provenance h4{margin:0 0 6px}
+.data-overview-quality p{overflow-wrap:anywhere}
+.data-provenance-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:10px 16px;margin:10px 0 8px;
+}
+.data-provenance-grid>div{min-width:0}
+.data-provenance-grid dd{
+  margin:3px 0 0;font-size:.94rem;font-weight:720;overflow-wrap:anywhere;
+}
+@media(max-width:360px){
+  .data-overview{padding:12px}
+  .data-overview-grid,.data-provenance-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+.data-overview-item>small+small{margin-top:3px}
+.data-nature-details{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.data-nature-details>summary{font-size:.84rem;font-weight:700}
+.data-nature-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:10px 16px;margin:12px 0 0;
+}
+.data-nature-grid>div{min-width:0}
+.data-nature-grid dt{font-size:.76rem;font-weight:720;color:var(--muted)}
+.data-nature-grid dd{margin:4px 0 0;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:360px){.data-nature-grid{grid-template-columns:minmax(0,1fr)}}
