@@ -32,6 +32,8 @@ export function createBluetoothService(deps) {
   const now = deps.now ?? Date.now;
   const setTimeoutFn = deps.setTimeoutFn ?? setTimeout;
   const clearTimeoutFn = deps.clearTimeoutFn ?? clearTimeout;
+  const sessionStorageRef = deps.sessionStorageRef ?? (() => { try { return globalThis.sessionStorage ?? null; } catch { return null; } })();
+  const writeTimeoutLatchKey = 'vmi_gatt_write_timeout_requires_manual_connect';
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
   const clearIntervalFn = deps.clearIntervalFn ?? clearInterval;
 
@@ -52,7 +54,10 @@ export function createBluetoothService(deps) {
   let freshnessTimer = null;
   let pollingToken = null;
   let autoHistoryDone = false;
-  let writeTimeoutRequiresManualConnect = false;
+  let writeTimeoutRequiresManualConnect = (() => {
+    try { return sessionStorageRef?.getItem(writeTimeoutLatchKey) === '1'; }
+    catch { return false; }
+  })();
 
   const responseGate = createBleResponseGate({
     onDiagnostic: (category, metadata) => deps.onDiagnostic?.(category, metadata)
@@ -74,6 +79,7 @@ export function createBluetoothService(deps) {
       if (writeToken !== generation) return;
       const failedDevice = device;
       writeTimeoutRequiresManualConnect = true;
+      try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
       manualDisconnect = true;
       cleanupConnection();
       deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: deps.writeTimeoutMs ?? 5000, errorName: error?.name || 'Error' });
@@ -327,6 +333,7 @@ export function createBluetoothService(deps) {
       responseGate.reset();
       connectedAt = now();
       writeTimeoutRequiresManualConnect = false;
+      try { sessionStorageRef?.removeItem(writeTimeoutLatchKey); } catch {}
       staleDisconnectRequested = false;
       deps.setStatus('Connecté à ' + (device.name || 'la VMI') + '. Synchronisation des données…', true);
       deps.onConnected({ token, device: targetDevice });
