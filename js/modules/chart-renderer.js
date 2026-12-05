@@ -45,6 +45,7 @@ export function createBlockedTimeIndex(points){
  * @returns {boolean} true si un point bloqué est présent.
  */
 function hasBlockedTimeBetween(blockedTimes,startTime,endTime){
+ if(Number.isNaN(startTime)||Number.isNaN(endTime)||endTime<=startTime)return false;
  let lo=0,hi=blockedTimes.length;
  while(lo<hi){
   const mid=(lo+hi)>>1;
