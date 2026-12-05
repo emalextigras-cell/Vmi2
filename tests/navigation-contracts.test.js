@@ -1,3 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
 test('la navigation principale expose les six rubriques UX validées dans l’ordre décidé', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const navStart = html.indexOf('<nav class="main-nav"');
