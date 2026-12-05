@@ -75,7 +75,7 @@ export function createBluetoothService(deps) {
       writeTimeoutRequiresManualConnect = true;
       manualDisconnect = true;
       cleanupConnection();
-      deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: 5000, errorName: error?.name || 'Error' });
+      deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: deps.writeTimeoutMs ?? 5000, errorName: error?.name || 'Error' });
       deps.setStatus('Écriture Bluetooth expirée : reconnexion manuelle requise.');
       if (failedDevice?.gatt?.connected) {
         try { failedDevice.gatt.disconnect(); }
