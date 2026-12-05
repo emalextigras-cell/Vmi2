@@ -41,7 +41,7 @@ export function createBleWriteQueue({
       ]);
     } catch (error) {
       if (error?.code === 'BLE_WRITE_TIMEOUT') {
-        try { await onWriteTimeout(error, connectionToken, sessionIdentity); } catch { /* Préserver l'erreur de timeout initiale. */ }
+        try { await onWriteTimeout(error, sessionIdentity); } catch { /* Préserver l'erreur de timeout initiale. */ }
       }
       throw error;
     } finally {
