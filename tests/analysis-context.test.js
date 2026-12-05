@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildVmiAnalysisContext } from '../js/modules/analysis-context.js';
-import { buildHygrometricPanelContext } from '../js/modules/hygrometric-analysis.js';
+import { buildHygrometricPanelContext, prepareHygrometricRows } from '../js/modules/hygrometric-analysis.js';
 import { buildVmiAssistantSummary } from '../js/modules/assistant-summary.js';
 import * as analysis from '../js/modules/analysis.js';
 import { summarizeDataQuality } from '../js/modules/data-quality.js';
@@ -84,7 +84,13 @@ test('le contexte hygrométrique mutualise la préparation sans changer les règ
   const context = buildHygrometricPanelContext(rows);
   const diagnosis = analysis.buildHygrometricDiagnosis(rows);
   const fullContext = buildVmiAnalysisContext(rows);
+  const pairedPreparation = prepareHygrometricRows(rows);
 
+  assert.deepEqual(analysis.buildHygrometricDiagnosis(rows, {}, pairedPreparation), diagnosis);
+  assert.deepEqual(analysis.analyzeHourlyProfile24h(rows, 3, pairedPreparation.rows), analysis.analyzeHourlyProfile24h(rows, 3));
+  assert.deepEqual(analysis.summarizeDailyPairedHygrometry(rows, 3, pairedPreparation.rows), analysis.summarizeDailyPairedHygrometry(rows, 3));
+  assert.deepEqual(analysis.summarizeSeasonalPairedHygrometry(rows, {}, pairedPreparation.rows), analysis.summarizeSeasonalPairedHygrometry(rows));
+  assert.deepEqual(buildHygrometricPanelContext(rows, pairedPreparation.rows), context);
   assert.deepEqual(fullContext.hygrometricDiagnosis, diagnosis);
   assert.deepEqual(fullContext.dataQuality, summarizeDataQuality(rows));
   assert.deepEqual(fullContext.hygrometricPeriods, context.hygrometricPeriods);
