@@ -37,6 +37,7 @@ const ADVANCED_COMMANDS_ENABLED = false;
 import { buildLiveFreshnessText } from './modules/live-freshness.js';
 import { formatDiagnosisConfidence } from './modules/diagnostic-confidence.js';
 import { renderVmiAssistant } from './modules/assistant-renderer.js';
+import { buildVmiAssistantSummary } from './modules/assistant-summary.js';
 import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
 import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
 import { renderTemporalAnalysisDetails } from './modules/temporal-analysis-renderer.js';
@@ -1659,13 +1660,16 @@ function render(){
    ? 'Aucun relevé dans cette plage personnalisée. Vérifie les dates et la disponibilité de l’historique.'
    : analysisPeriodLabels[analysisPeriod]+' : aucun relevé historique exploitable dans cette période.';
  }
- const analysisContext=buildVmiAnalysisContext(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)});
+ const analysisOptions={targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)};
+  const analysisContext=buildVmiAnalysisContext(analysisData,analysisOptions);
   const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
+  const assistantSummary=buildVmiAssistantSummary(analysisData,analysisOptions,analysisContext);
   const dashboardSummary=buildDashboardDecisionSummary({
    history:filterRawDateHistory(hist,MIN_VALID),
    analysisData,
    analysisContext,
-   analysisOptions:{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)},
+   analysisOptions,
+   assistantSummary,
    metadata:meta,
    live:{connected:connected(),current:cur,lastSeen}
   });
@@ -1675,7 +1679,7 @@ function render(){
  const lastRpm=filterRawDateHistory(hist,MIN_VALID).reverse().find(r=>Number.isFinite(r.rpm));
  $('rpm').textContent=lastRpm?String(lastRpm.rpm):'–';
  const quality=analysisContext.dataQuality;
- renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),analysisContext,onError:log});
+ renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),analysisContext,assistantSummary,onError:log});
  const qualityBox=$('dataQuality');
  const qualityMessage=buildDataQualityMessage(quality,{
   formatNumber:fmt,

@@ -48,6 +48,10 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   assert.doesNotMatch(home, /data-r=|data-v=|data-advanced=/, 'Aucune commande VMI sur l’accueil');
   assert.match(app, /buildDashboardDecisionSummary/);
   assert.match(app, /renderDashboardDecisionSummary/);
+  assert.equal(app.split('buildVmiAssistantSummary(').length - 1, 1, 'Une seule synthèse assistant est calculée par rafraîchissement.');
+  assert.ok(app.includes('const assistantSummary=buildVmiAssistantSummary(analysisData,analysisOptions,analysisContext)'));
+  assert.ok(app.includes('   assistantSummary,'));
+  assert.ok(app.includes('analysisContext,assistantSummary,onError:log'));
   assert.match(app, /updateDashboardLiveMeasurements\(p\)/);
   assert.match(home, /Dernier relevé enregistré/);
   assert.match(home, /Mesures Bluetooth en direct/);
