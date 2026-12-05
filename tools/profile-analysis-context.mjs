@@ -20,7 +20,7 @@ import { selectAnalysisRange } from '../js/modules/analysis-selection.js';
 
 const ITERATIONS = 5;
 const WARM_ITERATIONS = 30;
-const SYNTHETIC_SIZES = [8760, 52000];
+const SYNTHETIC_SIZES = [1925, 8760, 52000];
 const OPTIONS = { targetRH: 50, minSamples: 10 };
 
 function median(values) {
