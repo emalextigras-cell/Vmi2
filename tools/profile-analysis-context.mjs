@@ -96,34 +96,36 @@ function profileDataset(label, rows) {
     (max, row) => Number.isFinite(row?.t) ? Math.max(max, row.t) : max,
     -Infinity
   );
-  // Les grands jeux n'ont qu'une mesure froide : limiter le coût du benchmark
-  // tout en conservant une mesure médiane répétée sur l'historique courant.
-  const coldIterations = rows.length > 10000 ? 1 : COLD_ITERATIONS;
   const results = [];
+  const largeDataset = rows.length > 10000;
 
-  results.push(timeRuns('sélection analytique (période season)', () => {
-    selectAnalysisRange(rows, { period: 'season', maxTimestamp });
-  }, coldIterations));
+  if (!largeDataset) {
+    results.push(timeRuns('sélection analytique (période season)', () => {
+      selectAnalysisRange(rows, { period: 'season', maxTimestamp });
+    }));
 
-  results.push(timeRuns('sous-contexte hygrométrique à froid', () => {
-    buildHygrometricAnalysisContext(cloneRows(rows));
-  }, coldIterations));
+    results.push(timeRuns('sous-contexte hygrométrique à froid', () => {
+      buildHygrometricAnalysisContext(cloneRows(rows));
+    }));
 
-  results.push(timeRuns('sous-contexte fonctionnement à froid', () => {
-    buildOperatingAnalysisContext(cloneRows(rows), OPTIONS);
-  }, coldIterations));
+    results.push(timeRuns('sous-contexte fonctionnement à froid', () => {
+      buildOperatingAnalysisContext(cloneRows(rows), OPTIONS);
+    }));
 
-  results.push(timeRuns('sous-contexte énergie à froid', () => {
-    buildEnergyAnalysisContext(cloneRows(rows));
-  }, coldIterations));
+    results.push(timeRuns('sous-contexte énergie à froid', () => {
+      buildEnergyAnalysisContext(cloneRows(rows));
+    }));
 
-  results.push(timeRuns('analyse saisonnière à froid', () => {
-    analyzeSeasonalVentilation(cloneRows(rows));
-  }, coldIterations));
+    results.push(timeRuns('analyse saisonnière à froid', () => {
+      analyzeSeasonalVentilation(cloneRows(rows));
+    }));
+  }
 
+  // Sur 52k lignes, limiter le stress test au contexte complet pour éviter
+  // de multiplier les reconstructions coûteuses de préparations hygrométriques.
   results.push(timeRuns('contexte complet à froid', () => {
     buildVmiAnalysisContext(cloneRows(rows), OPTIONS);
-  }, coldIterations));
+  }, largeDataset ? 1 : COLD_ITERATIONS));
 
   const cachedRows = cloneRows(rows);
   buildVmiAnalysisContext(cachedRows, OPTIONS);
