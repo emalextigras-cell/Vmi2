@@ -197,7 +197,7 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   assert.equal(h.device.gatt.connected, false);
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_timeout'));
-  assert.ok(h.statuses.some(status => status.includes('reconnexion manuelle requise')));
+  assert.ok(h.statuses.some(status => status.includes('Résultat indéterminé') && status.includes('Ne fais pas de nouvel envoi')));
   assert.ok(h.manualConnectSettled.includes(false), 'le bouton de reconnexion manuelle doit être réactivé');
 
   assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
@@ -297,6 +297,7 @@ test('un timeout de réponse après écriture réussie ne déclenche pas de reco
   await h.service.connectBLE();
   const result = await h.service.sendAndWait(0x03, 0, 'state', 5);
   assert.deepEqual(result, { written: true, responded: false, response: null });
+  assert.ok(h.statuses.some(status => status.includes('résultat indéterminé') && status.includes('Ne fais pas de nouvel envoi')));
   assert.equal(h.device.gatt.connected, false);
   assert.ok(h.manualConnectSettled.includes(false));
   assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
