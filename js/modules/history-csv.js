@@ -1,4 +1,5 @@
 /** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
+import { escapeLiveSensorCsvCell } from './live-sensor-capture.js';
 
 const HEADERS = [
   'date_heure','salon_temp_C','salon_HR_pct','temperature_exterieure_vmi_plus_C',
@@ -32,7 +33,7 @@ export function historyToCsv(rows, { formatTime, formatNumber, calculatePsychrom
       formatNumber(record.rpm),formatNumber(record.fil),formatNumber(record.filterIndexPct),
       formatNumber(record.d),formatNumber(record.debit),formatNumber(record.vmiSpeedRaw),
       formatNumber(record.vmiPwmRaw),formatNumber(record.vmiModeRaw),formatNumber(record.volumeRaw),
-      formatNumber(record.consDpRaw),String(record.rk ?? ''),record.fixed === true ? 'oui' : 'non'
+      formatNumber(record.consDpRaw),escapeLiveSensorCsvCell(record.rk),record.fixed === true ? 'oui' : 'non'
     ].join(';'));
   }
   return lines.join('\r\n');
