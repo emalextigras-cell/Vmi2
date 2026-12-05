@@ -11,6 +11,7 @@ import { MIN_VALID } from './date-utils.js';
  *   history?: VmiRecord[],
  *   analysisHistory?: VmiRecord[],
  *   sourceArchives?: Array<{id?:string}>,
+ *   sourceArchivesLoaded?:boolean,
  *   liveSamples?: unknown[],
  *   stateTelemetry?: unknown[],
  *   now?:number,
@@ -25,6 +26,7 @@ export function buildDataOverview(input = {}) {
   const liveSamples = Array.isArray(input.liveSamples) ? input.liveSamples : [];
   const stateTelemetry = Array.isArray(input.stateTelemetry) ? input.stateTelemetry : [];
   const now = Number.isFinite(input.now) ? input.now : Date.now();
+  const archiveIndexLoaded = input.sourceArchivesLoaded !== false;
   const archiveIds = new Set(sourceArchives
     .map(archive => archive?.id)
     .filter(id => typeof id === 'string' && id.length > 0));
@@ -83,10 +85,10 @@ export function buildDataOverview(input = {}) {
     periodStart,
     periodEnd,
     latestTimestamp: periodEnd,
-    sourceArchiveCount: sourceArchives.length,
+    sourceArchiveCount: archiveIndexLoaded ? sourceArchives.length : null,
     recordsWithArchiveReferenceCount: recordsWithArchiveReference.length,
-    recordsWithAvailableArchiveCount: recordsWithAvailableArchive.length,
-    recordsWithMissingArchiveCount: recordsWithMissingArchive,
+    recordsWithAvailableArchiveCount: archiveIndexLoaded ? recordsWithAvailableArchive.length : null,
+    recordsWithMissingArchiveCount: archiveIndexLoaded ? recordsWithMissingArchive : null,
     recordsWithoutArchiveReferenceCount: recordsWithoutArchiveReference,
     recordsWithSourceRowCount: recordsWithSourceRow,
     liveSampleCount: liveSamples.length,
