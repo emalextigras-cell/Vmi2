@@ -53,7 +53,7 @@ Les lignes reconstituées sont retournées en mémoire dans `rows`. Lorsqu'un fr
 
 ## Validation sur la capture HCI fournie — 5 décembre 2026
 
-Le fichier utilisateur `btsnoop_hci.log` a été analysé localement. Pour éviter de publier des mesures d'historique ou des identifiants Bluetooth, la fixture `tests/fixtures/history-backfill-hci-trace.json` ne conserve que les métadonnées nécessaires au rejeu : ordre, temps relatif (millisecondes), type de notification, séquence, index de fragment, état du XOR et longueur utile. Les octets de payload sont remplacés à l'exécution par des lignes CSV synthétiques de même structure. L'empreinte SHA-256 relie la fixture à la capture source sans publier celle-ci.
+Le fichier utilisateur `btsnoop_hci.log` a été analysé localement. Pour éviter de publier des mesures d'historique ou des identifiants Bluetooth, la fixture `tests/fixtures/history-backfill-hci-trace.json` ne conserve que des métadonnées agrégées : ordre des séquences et fragments, masques de présence et d'intégrité XOR, longueurs utiles des fragments 30 et 40, positions des événements non-historiques et temps relatifs. Les temps de début de séquence et des événements sont quantifiés à 50 ms ; les temps individuels de chaque notification ne sont pas conservés. Les octets de payload sont remplacés à l'exécution par des lignes CSV synthétiques de même structure. L'empreinte SHA-256 relie la fixture à la capture source sans publier celle-ci.
 
 La trace du canal capteurs (handle ATT `0x000E`) contient :
 - 1 890 notifications ATT ;
