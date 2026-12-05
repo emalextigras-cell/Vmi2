@@ -1,12 +1,14 @@
 import { summarizeDataQuality, buildDataQualityMessage } from './data-quality.js';
 
+/** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
+
 /**
  * Résume l'état de disponibilité, de qualité et de provenance sans modifier
  * les relevés ni assimiler une provenance inconnue à une source absente.
  * @param {{
- *   history?: Array<Record<string, unknown>>,
- *   analysisHistory?: Array<Record<string, unknown>>,
- *   sourceArchives?: Array<Record<string, unknown>>,
+ *   history?: VmiRecord[],
+ *   analysisHistory?: VmiRecord[],
+ *   sourceArchives?: Array<{id?:string}>,
  *   liveSamples?: unknown[],
  *   stateTelemetry?: unknown[],
  *   formatNumber?:(value:number)=>string,
@@ -29,12 +31,17 @@ export function buildDataOverview(input = {}) {
   const recordsWithMissingArchive = recordsWithArchiveReference.length - recordsWithAvailableArchive.length;
   const recordsWithoutArchiveReference = history.length - recordsWithArchiveReference.length;
   const recordsWithSourceRow = history.filter(record =>
-    Number.isSafeInteger(record?.sourceRow) && record.sourceRow > 0).length;
-  const timestamps = analysisHistory
-    .map(record => record?.t)
-    .filter(timestamp => Number.isFinite(timestamp) && Number.isFinite(new Date(timestamp).getTime()));
-  const periodStart = timestamps.length ? Math.min(...timestamps) : null;
-  const periodEnd = timestamps.length ? Math.max(...timestamps) : null;
+    typeof record?.sourceRow === 'number' &&
+    Number.isSafeInteger(record.sourceRow) && record.sourceRow > 0).length;
+  let periodStart = null;
+  let periodEnd = null;
+  for (const record of analysisHistory) {
+    const timestamp = record?.t;
+    if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) ||
+        !Number.isFinite(new Date(timestamp).getTime())) continue;
+    periodStart = periodStart == null ? timestamp : Math.min(periodStart, timestamp);
+    periodEnd = periodEnd == null ? timestamp : Math.max(periodEnd, timestamp);
+  }
   const quality = summarizeDataQuality(analysisHistory);
   const qualityMessage = buildDataQualityMessage(quality, {
     formatNumber: input.formatNumber,
