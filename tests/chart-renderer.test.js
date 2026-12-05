@@ -116,4 +116,6 @@ test('un index vide et un intervalle vide ne signalent aucun blocage', () => {
   assert.deepEqual(index, []);
   assert.equal(hasBlockedBetween(points, 0, 30, index), false);
   assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], 10, 10), false);
+  assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], NaN, 30), false);
+  assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], 0, NaN), false);
 });
