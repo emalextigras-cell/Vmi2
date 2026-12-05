@@ -198,7 +198,7 @@ test('une réponse tardive après timeout de corrélation ne déclenche pas de r
     server,
     downloadActive: true,
     setTimeoutFn: (callback, delay) => {
-      if (delay === 5) queueMicrotask(callback);
+      if (delay === 5) setTimeout(callback, 0);
       return 1;
     }
   });
