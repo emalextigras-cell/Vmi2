@@ -61,3 +61,41 @@ test('le rendu indique explicitement une période vide', () => {
   assert.equal(container.children.length, 2);
   assert.match(container.children[1].textContent, /Aucun relevé ou événement/);
 });
+
+
+test('affiche les provenances importées et dates brutes comme texte, sans interprétation HTML', () => {
+  const { container, documentRef } = documentStub();
+  const fileName = '" onerror="alert(1)"><img src=x>';
+  const rawDate = "' ><svg onload=alert(1)>";
+  const chronology = {
+    totalCount: 2,
+    items: [
+      {
+        type: 'history-day', timestamp: 1000, date: '2026-12-01',
+        sampleCount: 1, firstAt: 900, latestAt: 1000,
+        importedCount: 1, unknownCount: 0, fixedCount: 1, partialCount: 0,
+        records: [{
+          t: 1000, st: 20, sh: 55, te: 10, he: 45, fixed: true,
+          rk: rawDate, sourceArchiveId: 'archive-1', sourceFileName: fileName
+        }]
+      },
+      {
+        type: 'source-import', timestamp: 2000, fileName,
+        format: 'CSV', importCount: 1, size: 12
+      }
+    ]
+  };
+  renderHistoryChronology(chronology, {
+    documentRef,
+    formatDate: timestamp => String(timestamp),
+    formatNumber: value => String(value)
+  });
+
+  const dayTable = container.children[1].children[3].children[0];
+  const row = dayTable.children[1].children[0];
+  assert.equal(row.children[1].textContent, 'Import VMI+ · ' + fileName);
+  assert.equal(row.children[8].textContent, 'Date corrigée · brute : ' + rawDate);
+  assert.equal(container.children[2].children[0].textContent, 'Import VMI+ · ' + fileName);
+  assert.equal(row.children[1].innerHTML, undefined);
+  assert.equal(row.children[8].innerHTML, undefined);
+});
