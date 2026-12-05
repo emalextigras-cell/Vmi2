@@ -26,11 +26,9 @@ export function fillMissing(points){
   ...(p.reason?{reason:p.reason}:{})
  }));
 }
-/** Indique si un intervalle contient un point marqué comme manquant.
+/** Construit l'index trié des instants des points bloqués.
  * @param {Array<{t:number, blocked?:boolean}>} points Points horodatés.
- * @param {number} startTime Début exclusif de l'intervalle.
- * @param {number} endTime Fin exclusive de l'intervalle.
- * @returns {boolean} true si un point bloqué est présent.
+ * @returns {number[]} Instants bloqués triés par ordre croissant.
  */
 export function createBlockedTimeIndex(points){
  const blockedTimes=[];
