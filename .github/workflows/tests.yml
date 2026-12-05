@@ -40,12 +40,12 @@ jobs:
       - name: Exécuter les tests
         run: npm test
       - name: Profiler les contextes analytiques (jeu synthétique)
-        run: node tools/profile-analysis-context.mjs --synthetic > analysis-profile-${{ matrix.timezone }}.json
+        run: node tools/profile-analysis-context.mjs --synthetic > analysis-profile.json
       - name: Publier le rapport de profilage
         uses: actions/upload-artifact@v4
         with:
-          name: analysis-profile-${{ matrix.timezone }}
-          path: analysis-profile-${{ matrix.timezone }}.json
+          name: analysis-profile-${{ matrix.timezone == 'UTC' && 'utc' || 'paris' }}
+          path: analysis-profile.json
           retention-days: 7
       - name: Installer Chromium pour le smoke test
         run: npx --yes playwright@1.56.1 install chromium --with-deps
