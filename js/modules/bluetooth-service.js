@@ -52,6 +52,7 @@ export function createBluetoothService(deps) {
   let freshnessTimer = null;
   let pollingToken = null;
   let autoHistoryDone = false;
+  let writeTimeoutRequiresManualConnect = false;
 
   const responseGate = createBleResponseGate({
     onDiagnostic: (category, metadata) => deps.onDiagnostic?.(category, metadata)
@@ -66,6 +67,21 @@ export function createBluetoothService(deps) {
     getConnectionToken: () => generation,
     sleep: deps.sleep,
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
+    onWriteTimeout: error => {
+      const failedDevice = device;
+      writeTimeoutRequiresManualConnect = true;
+      manualDisconnect = true;
+      cleanupConnection();
+      deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: 5000, errorName: error?.name || 'Error' });
+      deps.setStatus('Écriture Bluetooth expirée : reconnexion manuelle requise.');
+      if (failedDevice?.gatt?.connected) {
+        try { failedDevice.gatt.disconnect(); }
+        catch (disconnectError) {
+          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
+          deps.log('Échec de fermeture GATT après timeout d’écriture : ' + (disconnectError?.message || disconnectError));
+        }
+      }
+    },
     onError: error => {
       if (error && error.code === 'BLE_SESSION_CHANGED') {
         deps.log('Commande Bluetooth en attente annulée après changement de session.');
@@ -388,6 +404,7 @@ export function createBluetoothService(deps) {
       });
       if (intent !== connectionIntent) return;
       rememberDevice(selected);
+      writeTimeoutRequiresManualConnect = false;
       await connectDevice(selected, intent);
     } catch (error) {
       if (intent === connectionIntent) {
@@ -404,6 +421,10 @@ export function createBluetoothService(deps) {
 
   async function autoConnectAuthorizedDevice() {
     const intent = connectionIntent;
+    if (writeTimeoutRequiresManualConnect) {
+      deps.setStatus('Une écriture Bluetooth a expiré. Appuie sur « Se connecter » pour rétablir explicitement la liaison.');
+      return;
+    }
     if (connectionRequestPending) return;
     if (!navigatorRef.bluetooth || typeof navigatorRef.bluetooth.getDevices !== 'function') {
       deps.setStatus('Autorisation Bluetooth requise : appuie sur « Se connecter ».');
