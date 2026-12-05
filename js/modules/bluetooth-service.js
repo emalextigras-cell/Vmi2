@@ -16,7 +16,9 @@ import { createReconnectHandler } from './bluetooth-runtime.js';
 /**
  * @param {{
  *  navigatorRef?: {bluetooth?: {requestDevice: Function, getDevices?: Function}},
- *  storageRef?: {getItem: Function, setItem: Function}, sleep: Function,
+ *  storageRef?: {getItem: Function, setItem: Function},
+ *  sessionStorageRef?: {getItem: Function, setItem: Function, removeItem: Function} | null,
+ *  writeTimeoutMs?: number, sleep: Function,
  *  setStatus: Function, log: Function, showError: Function,
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
