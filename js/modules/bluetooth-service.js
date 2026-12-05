@@ -62,7 +62,10 @@ export function createBluetoothService(deps) {
   })();
 
   const responseGate = createBleResponseGate({
-    onDiagnostic: (category, metadata) => deps.onDiagnostic?.(category, metadata)
+    onDiagnostic: (category, metadata) => {
+      deps.onDiagnostic?.(category, metadata);
+      if (category === 'response_timeout') disconnectAfterCorrelationLoss();
+    }
   });
   const connected = () => !!(
     characteristicCommand && device && device.gatt && device.gatt.connected
@@ -115,9 +118,28 @@ export function createBluetoothService(deps) {
   }
 
   function disconnectAfterCorrelationLoss() {
-    if (!responseGate.isInvalidated || !connected()) return;
-    deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
-    device.gatt.disconnect();
+    if (!responseGate.isInvalidated) return;
+    const failedDevice = device;
+    const wasConnected = connected();
+    const needsManualConnect = !writeTimeoutRequiresManualConnect;
+    writeTimeoutRequiresManualConnect = true;
+    try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
+    manualDisconnect = true;
+    clearTimeoutFn(reconnectTimer);
+    reconnectTimer = null;
+    if (wasConnected || characteristicCommand || notificationHandler || disconnectHandler) {
+      deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
+      cleanupConnection();
+    }
+    if (failedDevice?.gatt?.connected) {
+      try { failedDevice.gatt.disconnect(); }
+      catch (error) {
+        deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+        deps.log('Échec de fermeture GATT après perte de corrélation : ' + (error.message || error));
+      }
+    }
+    if (needsManualConnect) deps.onManualConnectSettled(false);
+    deps.setStatus('Session BLE invalidée. Reconnexion manuelle requise.');
   }
 
   async function sendAndWait(register, value, expectedKind = BLE_RESPONSE_KIND_BY_REGISTER[register], timeoutMs = 5000) {
@@ -131,21 +153,24 @@ export function createBluetoothService(deps) {
       return { written: false, responded: false };
     }
     const response = responseGate.waitFor(expectedKind, timeoutMs);
+    const responseOutcome = response.then(
+      responseValue => ({ responseValue }),
+      error => ({ error })
+    );
     const written = await send(register, value);
     if (!written) {
       responseGate.cancel(new Error('Écriture BLE non confirmée.'));
-      await response.catch(() => {});
+      await responseOutcome;
       disconnectAfterCorrelationLoss();
       return { written: false, responded: false };
     }
-    try {
-      const valueReceived = await response;
-      return { written: true, responded: true, response: valueReceived };
-    } catch (error) {
-      deps.log('Réponse VMI attendue absente : ' + (error.message || error));
+    const outcome = await responseOutcome;
+    if ('error' in outcome) {
+      deps.log('Réponse VMI attendue absente : ' + (outcome.error.message || outcome.error));
       disconnectAfterCorrelationLoss();
       return { written: true, responded: false, response: null };
     }
+    return { written: true, responded: true, response: outcome.responseValue };
   }
 
   async function writeFrameAndWait(bytes, expectedKind, timeoutMs = 5000) {
@@ -158,21 +183,24 @@ export function createBluetoothService(deps) {
       return false;
     }
     const response = responseGate.waitFor(expectedKind, timeoutMs);
+    const responseOutcome = response.then(
+      responseValue => ({ responseValue }),
+      error => ({ error })
+    );
     const written = await writeFrame(bytes);
     if (!written) {
       responseGate.cancel(new Error('Écriture BLE non confirmée.'));
-      await response.catch(() => {});
+      await responseOutcome;
       disconnectAfterCorrelationLoss();
       return false;
     }
-    try {
-      await response;
-      return true;
-    } catch (error) {
-      deps.log('Accusé VMI absent : ' + (error.message || error));
+    const outcome = await responseOutcome;
+    if ('error' in outcome) {
+      deps.log('Accusé VMI absent : ' + (outcome.error.message || outcome.error));
       disconnectAfterCorrelationLoss();
       return false;
     }
+    return true;
   }
 
   async function setClock(date = new Date()) {
@@ -198,6 +226,14 @@ export function createBluetoothService(deps) {
   }
 
   function cleanupConnection() {
+    const writeWasPending = writeQueue.cancelPending(new Error('Écriture annulée : session Bluetooth terminée.'));
+    if (writeWasPending && !writeTimeoutRequiresManualConnect) {
+      writeTimeoutRequiresManualConnect = true;
+      try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
+      manualDisconnect = true;
+      deps.onManualConnectSettled(false);
+      deps.onDiagnostic?.('gatt_write_interrupted', {});
+    }
     generation++;
     responseGate.cancel(new Error('Session Bluetooth terminée.'));
     clearIntervalFn(freshnessTimer);
@@ -206,6 +242,7 @@ export function createBluetoothService(deps) {
     staleDisconnectRequested = false;
     clearIntervalFn(pollTimer);
     clearTimeoutFn(reconnectTimer);
+    reconnectTimer = null;
     pollingToken = null;
     deps.onSessionCleanup();
     detachListeners();
