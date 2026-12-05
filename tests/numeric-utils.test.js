@@ -29,6 +29,6 @@ test('les modules concernés ne développent plus de grandes séries dans Math.m
     '../js/modules/bluetooth-telemetry-chart.js'
   ]) {
     const source = await readFile(new URL(path, import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /Math\\.(?:min|max)\\s*\\(\\s*\\.\\.\\./, path);
+    assert.doesNotMatch(source, /Math\.(?:min|max)\s*\(\s*\.\.\./, path);
   }
 });
