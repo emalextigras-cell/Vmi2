@@ -3,7 +3,7 @@
 /**
  * createBleWriteQueue — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
  * @param {{isConnected: Function, getCharacteristic: Function, getConnectionToken?: Function, sleep: Function, onSuccess?: Function, onError?: Function, onTimeout?: Function, delayMs?: number, writeTimeoutMs?: number, setTimeoutFn?: Function, clearTimeoutFn?: Function}} options Dépendances et paramètres de la file d'écriture BLE.
- * @returns {{write: Function}} File d'écriture séquentielle.
+ * @returns {{write: Function, cancelPending: Function}} File d'écriture séquentielle.
  */
 export function createBleWriteQueue({
   isConnected,
