@@ -1,0 +1,62 @@
+import { summarizeDataQuality, buildDataQualityMessage } from './data-quality.js';
+
+/**
+ * Résume l'état de disponibilité, de qualité et de provenance sans modifier
+ * les relevés ni assimiler une provenance inconnue à une source absente.
+ * @param {{
+ *   history?: Array<Record<string, unknown>>,
+ *   analysisHistory?: Array<Record<string, unknown>>,
+ *   sourceArchives?: Array<Record<string, unknown>>,
+ *   liveSamples?: unknown[],
+ *   stateTelemetry?: unknown[],
+ *   formatNumber?:(value:number)=>string,
+ *   formatTimestamp?:(timestamp:number)=>string
+ * }} [input] Données déjà chargées par l'application.
+ */
+export function buildDataOverview(input = {}) {
+  const history = Array.isArray(input.history) ? input.history : [];
+  const analysisHistory = Array.isArray(input.analysisHistory) ? input.analysisHistory : [];
+  const sourceArchives = Array.isArray(input.sourceArchives) ? input.sourceArchives : [];
+  const liveSamples = Array.isArray(input.liveSamples) ? input.liveSamples : [];
+  const stateTelemetry = Array.isArray(input.stateTelemetry) ? input.stateTelemetry : [];
+  const archiveIds = new Set(sourceArchives
+    .map(archive => archive?.id)
+    .filter(id => typeof id === 'string' && id.length > 0));
+  const recordsWithArchiveReference = history.filter(record =>
+    typeof record?.sourceArchiveId === 'string' && record.sourceArchiveId.length > 0);
+  const recordsWithAvailableArchive = recordsWithArchiveReference.filter(record =>
+    archiveIds.has(record.sourceArchiveId));
+  const recordsWithMissingArchive = recordsWithArchiveReference.length - recordsWithAvailableArchive.length;
+  const recordsWithoutArchiveReference = history.length - recordsWithArchiveReference.length;
+  const recordsWithSourceRow = history.filter(record =>
+    Number.isSafeInteger(record?.sourceRow) && record.sourceRow > 0).length;
+  const timestamps = analysisHistory
+    .map(record => record?.t)
+    .filter(timestamp => Number.isFinite(timestamp) && Number.isFinite(new Date(timestamp).getTime()));
+  const periodStart = timestamps.length ? Math.min(...timestamps) : null;
+  const periodEnd = timestamps.length ? Math.max(...timestamps) : null;
+  const quality = summarizeDataQuality(analysisHistory);
+  const qualityMessage = buildDataQualityMessage(quality, {
+    formatNumber: input.formatNumber,
+    formatTimestamp: input.formatTimestamp
+  });
+
+  return {
+    storedCount: history.length,
+    eligibleCount: analysisHistory.length,
+    excludedCount: Math.max(0, history.length - analysisHistory.length),
+    periodStart,
+    periodEnd,
+    latestTimestamp: periodEnd,
+    sourceArchiveCount: sourceArchives.length,
+    recordsWithArchiveReferenceCount: recordsWithArchiveReference.length,
+    recordsWithAvailableArchiveCount: recordsWithAvailableArchive.length,
+    recordsWithMissingArchiveCount: recordsWithMissingArchive,
+    recordsWithoutArchiveReferenceCount: recordsWithoutArchiveReference,
+    recordsWithSourceRowCount: recordsWithSourceRow,
+    liveSampleCount: liveSamples.length,
+    stateTelemetryCount: stateTelemetry.length,
+    quality,
+    qualityMessage
+  };
+}
