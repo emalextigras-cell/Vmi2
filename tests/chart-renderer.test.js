@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSeriesBreaks, fillMissing } from '../js/modules/chart-renderer.js';
+import { analyzeSeriesBreaks, createBlockedTimeIndex, fillMissing, hasBlockedBetween } from '../js/modules/chart-renderer.js';
 
 test('une interruption par trame de remplacement est identifiée sans modifier les points', () => {
   const points = [
@@ -65,4 +65,55 @@ test('fillMissing conserve la cause du point bloqué', () => {
   assert.equal(result[0].reason, 'placeholder');
   assert.equal(result[0].blocked, true);
   assert.equal(result[1].reason, undefined);
+});
+
+
+test('la recherche indexée conserve les bornes ouvertes et les timestamps répétés', () => {
+  const points = [
+    { t: 30, blocked: true },
+    { t: 10, blocked: true },
+    { t: 20, blocked: false },
+    { t: 20, blocked: true },
+    { t: 40, blocked: true }
+  ];
+  const index = createBlockedTimeIndex(points);
+  assert.deepEqual(index, [10, 20, 30, 40]);
+  assert.equal(hasBlockedBetween(points, 10, 20, index), false);
+  assert.equal(hasBlockedBetween(points, 19, 20, index), false);
+  assert.equal(hasBlockedBetween(points, 19, 21, index), true);
+  assert.equal(hasBlockedBetween(points, 20, 30, index), false);
+  assert.equal(hasBlockedBetween(points, 20, 31, index), true);
+  assert.equal(hasBlockedBetween(points, 30, 40, index), false);
+  assert.equal(hasBlockedBetween(points, 30, 41, index), true);
+});
+
+test('la recherche indexée équivaut à la référence linéaire sur des séries générées', () => {
+  let seed = 0x5EED1234;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  for (let sample = 0; sample < 100; sample += 1) {
+    const points = Array.from({ length: 250 }, (_, index) => ({
+      t: Math.floor(index / 3) * 1000,
+      blocked: random() < 0.08
+    }));
+    const index = createBlockedTimeIndex(points);
+    for (let query = 0; query < 40; query += 1) {
+      const start = Math.floor(random() * 90_000);
+      const end = start + Math.floor(random() * 20_000);
+      const expected = points.some(point =>
+        point.blocked && point.t > start && point.t < end
+      );
+      assert.equal(hasBlockedBetween(points, start, end, index), expected);
+    }
+  }
+});
+
+test('un index vide et un intervalle vide ne signalent aucun blocage', () => {
+  const points = [{ t: 10, blocked: false }, { t: 20, blocked: false }];
+  const index = createBlockedTimeIndex(points);
+  assert.deepEqual(index, []);
+  assert.equal(hasBlockedBetween(points, 0, 30, index), false);
+  assert.equal(hasBlockedBetween([{ t: 10, blocked: true }], 10, 10), false);
 });
