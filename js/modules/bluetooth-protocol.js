@@ -9,13 +9,18 @@ export const CH_T='0003caa2-0000-1000-8000-00805f9b0131';
  * @returns {number} Résultat de crc.
  */
 export function crc(data){let c=0;for(const b of data){c^=b;for(let i=0;i<8;i++)c=(c&0x80)?(((c<<1)^1)&255):((c<<1)&255)}return c^0x13}
+function assertByte(name, value) {
+  if (!Number.isInteger(value) || value < 0 || value > 255) {
+    throw new RangeError(name + ' doit être un entier compris entre 0 et 255.');
+  }
+}
 /**
  * frame — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
  * @param {number} reg Paramètre reg.
  * @param {number} val Paramètre val.
  * @returns {Uint8Array} Résultat de frame.
  */
-export function frame(reg,val){const d=[0xA5,0xB6,0x10,0x06,0x05,reg,0,0,0,val];return new Uint8Array([...d,crc(d)])}
+export function frame(reg,val){assertByte('reg',reg);assertByte('val',val);const d=[0xA5,0xB6,0x10,0x06,0x05,reg,0,0,0,val];return new Uint8Array([...d,crc(d)])}
 /**
  * timeFrame — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
  * @param {Date} d Date à encoder.
