@@ -257,3 +257,44 @@ test('une déconnexion pendant une écriture annule immédiatement la file sans 
   await Promise.resolve();
   assert.equal(writes, 1);
 });
+
+
+test('un timeout de réponse ferme immédiatement une écriture GATT toujours bloquée', async () => {
+  let writeStarted;
+  const started = new Promise(resolve => { writeStarted = resolve; });
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    writeValueWithResponse() {
+      writeStarted();
+      return new Promise(() => {});
+    }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    downloadActive: true,
+    setTimeoutFn: (callback, delay) => {
+      if (delay === 5) setTimeout(callback, 0);
+      return 1;
+    }
+  });
+
+  await h.service.connectBLE();
+  const pending = h.service.sendAndWait(0x03, 0, 'state', 5);
+  await started;
+  const result = await pending;
+
+  assert.deepEqual(result, { written: false, responded: false });
+  assert.equal(h.service.connected(), false);
+  assert.ok(h.diagnostics.some(event => event.category === 'response_timeout'));
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_interrupted'));
+  assert.ok(h.statuses.some(status => status.includes('Reconnexion manuelle requise')));
+  assert.equal(h.scheduledDelays.includes(4000), false);
+});
