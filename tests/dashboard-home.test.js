@@ -42,7 +42,7 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   assert.doesNotMatch(home, /dashboard-measurement-details|Afficher les 7 dernières valeurs/);
   assert.match(home, /href="#historyCharts">Voir les graphiques/);
   assert.match(home, /href="#reglages">Connexion Bluetooth/);
-  assert.match(home, /href="#analyses">Analyses détaillées/);
+  assert.match(home, /href="#graphiques">Analyses détaillées/);
   assert.match(home, /<details class="assistant-details dashboard-details dashboard-secondary-details">/);
   assert.match(html, /<details id="historyCharts" class="history-charts" open>/);
   assert.doesNotMatch(home, /data-r=|data-v=|data-advanced=/, 'Aucune commande VMI sur l’accueil');
