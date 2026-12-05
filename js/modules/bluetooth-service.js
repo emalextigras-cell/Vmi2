@@ -32,6 +32,7 @@ export function createBluetoothService(deps) {
   const now = deps.now ?? Date.now;
   const setTimeoutFn = deps.setTimeoutFn ?? setTimeout;
   const clearTimeoutFn = deps.clearTimeoutFn ?? clearTimeout;
+  // Délai applicatif de 10 s, distinct des 5 s d'attente d'une réponse VMI.
   const writeTimeoutMs = deps.writeTimeoutMs ?? 10000;
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
   const clearIntervalFn = deps.clearIntervalFn ?? clearInterval;
@@ -114,10 +115,16 @@ export function createBluetoothService(deps) {
   }
 
   function disconnectAfterCorrelationLoss() {
-    if (!responseGate.isInvalidated || !connected()) return;
-    deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
+    if (!responseGate.isInvalidated) return;
     manualDisconnect = true;
     reconnectRequiredByInvalidation = true;
+    clearTimeoutFn(reconnectTimer);
+    reconnectTimer = null;
+    if (!connected()) {
+      deps.setStatus('Session BLE invalidée. Reconnexion manuelle requise.');
+      return;
+    }
+    deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
     try {
       device.gatt.disconnect();
     } catch (error) {
@@ -220,6 +227,7 @@ export function createBluetoothService(deps) {
     staleDisconnectRequested = false;
     clearIntervalFn(pollTimer);
     clearTimeoutFn(reconnectTimer);
+    reconnectTimer = null;
     pollingToken = null;
     deps.onSessionCleanup();
     detachListeners();
