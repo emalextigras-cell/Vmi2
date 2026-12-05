@@ -5,10 +5,8 @@ import { buildVmiAssistantSummary } from './assistant-summary.js';
 import { renderVmiAssistantView } from './assistant-view.js';
 
 /**
- * Adaptateur de compatibilité conservant l'API appelée actuellement par app.js.
- * Le calcul est réalisé ici ; assistant-view.js ne reçoit que le résultat métier
- * et se limite à sa projection DOM. Cet adaptateur pourra disparaître lorsque
- * app.js appellera séparément le calcul et le renderer.
+ * Adaptateur de compatibilité : utilise une synthèse fournie ou la calcule si nécessaire.
+ * assistant-view.js ne reçoit que le résultat métier et se limite à sa projection DOM.
  * @param {VmiRecord[]} data Historique utilisé par l'assistant.
  * @param {{documentRef?: Document, targetRH?: number, minSamples?: number, analysisContext?: object, assistantSummary?: AssistantSummary|null, onError?: Function}} options Dépendances, paramètres et résultats pré-calculés.
  * @returns {void}
