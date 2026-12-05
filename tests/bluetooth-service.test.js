@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, setTimeoutFn = () => 1, clearTimeoutFn = () => {} } = {}) {
   const listeners = new Map();
   const statuses = [];
   const errors = [];
@@ -10,6 +10,7 @@ function makeService({ server, disconnectError = null } = {}) {
   const diagnostics = [];
   let cleanupCalls = 0;
   let disconnectCalls = 0;
+  let connectCalls = 0;
   let disconnectedWhileListenerAttached = false;
   const device = {
     id: 'purevent',
@@ -21,6 +22,7 @@ function makeService({ server, disconnectError = null } = {}) {
     gatt: {
       connected: false,
       async connect() {
+        connectCalls++;
         this.connected = true;
         return server;
       },
@@ -50,8 +52,9 @@ function makeService({ server, disconnectError = null } = {}) {
     isCommandPending: () => false,
     onAutoHistory: () => {},
     onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
-    setTimeoutFn: () => 1,
-    clearTimeoutFn: () => {},
+    writeTimeoutMs,
+    setTimeoutFn,
+    clearTimeoutFn,
     setIntervalFn: () => 2,
     clearIntervalFn: () => {}
   });
@@ -59,6 +62,7 @@ function makeService({ server, disconnectError = null } = {}) {
     service, device, listeners, statuses, errors, logs, diagnostics,
     get cleanupCalls() { return cleanupCalls; },
     get disconnectCalls() { return disconnectCalls; },
+    get connectCalls() { return connectCalls; },
     get disconnectedWhileListenerAttached() { return disconnectedWhileListenerAttached; }
   };
 }
@@ -142,4 +146,55 @@ test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', asy
   assert.ok(h.logs.some(message => message.includes(closeFailure.message)));
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
+});
+
+
+test('un timeout GATT ferme la session et impose une reconnexion manuelle sans réessai', async () => {
+  let releaseWrite;
+  let signalWriteStarted;
+  const writeStarted = new Promise(resolve => { signalWriteStarted = resolve; });
+  const timers = [];
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    writeValueWithResponse() {
+      signalWriteStarted();
+      return new Promise(resolve => { releaseWrite = resolve; });
+    }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    writeTimeoutMs: 1200,
+    setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
+    clearTimeoutFn: () => {}
+  });
+
+  await h.service.connectBLE();
+  const pending = h.service.writeFrame(new Uint8Array([0xA5]));
+  await writeStarted;
+  const timeout = timers.find(timer => timer.delay === 1200);
+  assert.ok(timeout, 'le délai maximal doit être armé au niveau de l’écriture GATT');
+  timeout.callback();
+
+  assert.equal(await pending, false);
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_timeout'));
+  assert.ok(h.statuses.some(status => status.includes('reconnexion manuelle requise')));
+
+  await h.service.autoConnectAuthorizedDevice();
+  assert.equal(h.connectCalls, 1, 'aucune reconnexion automatique après un timeout indéterminé');
+
+  releaseWrite();
+  await Promise.resolve();
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'une action manuelle explicite peut rétablir la liaison');
+  assert.equal(h.device.gatt.connected, true);
 });
