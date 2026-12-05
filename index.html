@@ -20,7 +20,7 @@
  <div class="row"><span class="pill" id="ver">v24</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
 
-<nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
+<nav class="main-nav" aria-label="Navigation principale"><a href="#reglages">Connexion</a><a href="#donnees">Données</a><a href="#graphiques">Graphiques</a><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#historique">Historique</a></nav>
 <section class="card dashboard-intro dashboard-home" id="accueil" aria-labelledby="dashboardTitle">
  <div class="dashboard-heading">
   <div><h2 id="dashboardTitle">Vue d’ensemble</h2><p class="sub">Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher.</p></div>
@@ -29,7 +29,7 @@
  <nav class="dashboard-quick-links" aria-label="Accès rapide depuis l’accueil">
   <a href="#historyCharts">Voir les graphiques</a>
   <a href="#reglages">Connexion Bluetooth</a>
-  <a href="#analyses">Analyses détaillées</a>
+  <a href="#graphiques">Analyses détaillées</a>
  </nav>
 
  <section class="dashboard-measurement-panel dashboard-live-panel" aria-labelledby="dashboardLiveTitle">
@@ -263,8 +263,11 @@
 
 
 
+<section class="card graph-page" id="graphiques" aria-labelledby="graphTitle">
+ <h2 id="graphTitle">Graphiques</h2>
+ <p class="note">Les courbes reposent sur les relevés historiques admissibles et les états enregistrés. La VMI se connecte par sessions Bluetooth : il n’existe pas de capteur autonome ni de flux live continu. Les captures ponctuelles réalisées pendant une session restent distinctes de l’historique importé.</p>
 <section class="card" id="analyses" aria-labelledby="analysesTitle">
- <h2 id="analysesTitle">Analyses</h2>
+ <h2 id="analysesTitle">Analyses spécialisées</h2>
  <div class="analysis-period-controls">
   <div class="row" role="group" aria-label="Période des analyses">
    <button type="button" class="outline" data-analysis-period="24h" aria-pressed="false">24 h</button>
@@ -278,7 +281,7 @@
    <button type="button" class="outline" id="applyAnalysisCustomPeriod">Appliquer</button>
   </div>
   <p id="analysisPeriodStatus" class="note" role="status" aria-live="polite">Analyse initiale sur les 7 derniers jours disponibles.</p>
-  <p class="note">La période du diagnostic suit la sélection ci-dessus. Les graphiques de l’Historique utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p>
+  <p class="note">Le diagnostic suit la sélection ci-dessus. Les graphiques historiques utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p>
  </div>
   <section class="assistant-card" id="assistantVmi" aria-labelledby="assistantTitle">
   <div class="assistant-heading"><div><h3 id="assistantTitle">Assistant intelligent VMI · synthèse générale</h3><p class="note">Synthèse pédagogique de l’historique et des calculs de l’application. Analyse locale, sans envoi de données.</p></div><span class="pill">Conseils expliqués</span></div>
@@ -354,14 +357,11 @@
  <details class="analysis-subsection" id="analysis-quality" aria-labelledby="analysisQualityTitle">
   <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisQualityTitle">5. Qualité et données</span></summary>
   <div id="dataQuality" class="advice">Le contrôle qualité apparaîtra lorsque les données seront chargées.</div>
-  <p class="note">Les graphiques, les fichiers sources archivés et les détails de provenance restent consultables dans Historique et Données. Les relevés rejetés ne sont pas supprimés de leur archive source.</p>
+  <p class="note">Les graphiques historiques sont regroupés dans Graphiques ; les fichiers sources archivés et les détails de provenance restent consultables dans Données et dans la chronologie. Les relevés rejetés ne sont pas supprimés de leur archive source.</p>
  </details>
 </section>
 
-<section class="card" id="historique">
- <h2>Historique</h2>
- <p class="note">La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
- <div class="history-period-controls" role="group" aria-label="Choix de la période des graphiques et de l’historique">
+ <div class="history-period-controls" role="group" aria-label="Période des graphiques et de la chronologie">
   <div class="row">
    <label for="dayPicker">Jour précis :</label><button class="outline" id="prev" aria-label="Jour précédent">◀</button><input type="date" id="dayPicker"><button class="outline" id="next" aria-label="Jour suivant">▶</button><button class="outline" id="clearDay">Annuler le jour</button>
   </div>
@@ -369,28 +369,9 @@
    <span class="history-period-label">Période relative :</span><button class="outline" data-days="7" aria-pressed="false">7 jours</button><button class="outline" data-days="30" aria-pressed="true">30 jours</button><button class="outline" data-days="90" aria-pressed="false">90 jours</button><button class="outline" data-days="0" aria-pressed="false">Tout</button>
   </div>
  </div>
- <div id="historyStatus" class="status" role="status" aria-live="polite"></div>
-
- <div id="fresh" class="advice"></div>
-
- <details id="historyChronologyPanel" class="history-chronology-panel">
-  <summary>Chronologie</summary>
-  <div class="history-chronology-controls">
-   <label for="historySourceFilter">Source à afficher</label>
-   <select id="historySourceFilter">
-    <option value="all">Toutes les sources</option>
-    <option value="imports">Imports VMI+</option>
-    <option value="history">Historique sans provenance + synchronisation Bluetooth</option>
-    <option value="live">Captures de capteurs Bluetooth</option>
-    <option value="telemetry">Transitions d’état Bluetooth</option>
-   </select>
-   <p class="note">Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures live et les transitions d’état restent séparées. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Analyses.</p>
-  </div>
-  <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
- </details>
  <details id="historyCharts" class="history-charts" open>
-  <summary>Explorer les graphiques et la télémétrie</summary>
-  <p class="note">Les séries sont comparables uniquement lorsqu’elles partagent la même unité. Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p>
+  <summary>Graphiques historiques et états observés</summary>
+  <p class="note">Ces graphiques présentent les données historiques et les états observés, pas un flux live continu. Les séries sont comparables uniquement lorsqu’elles partagent la même unité. Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
  <h3>Humidité absolue exportée par VMI+ (unité brute non confirmée)</h3><p class="note">Valeurs brutes du fichier VMI+ ; l’unité source n’est pas confirmée. Ne pas les comparer directement aux valeurs calculées en g/m³.</p><div id="chartVmiAbs" class="chart"></div>
  <h3>Humidité absolue calculée (g/m³)</h3><p class="note">Calcul VMI2 à partir de la température et de l’humidité relative de chaque sonde. Ce n’est pas une mesure directe. Pour cette comparaison, les séries affichées sont l’intérieur (Salon) et l’air entrant.</p><div id="chartHA" class="chart"></div>
@@ -412,6 +393,31 @@
   <div id="telemetryTransitionTable" class="telemetry-table-wrap"></div>
  </details>
  </details>
+</section>
+
+<section class="card" id="historique">
+ <h2>Historique</h2>
+ <p class="note">La chronologie présente les relevés et événements enregistrés. Les graphiques sont regroupés dans Graphiques ; les relevés détaillés restent repliés par journée.</p>
+ <div id="historyStatus" class="status" role="status" aria-live="polite"></div>
+
+ <div id="fresh" class="advice"></div>
+
+ <details id="historyChronologyPanel" class="history-chronology-panel">
+  <summary>Chronologie</summary>
+  <div class="history-chronology-controls">
+   <label for="historySourceFilter">Source à afficher</label>
+   <select id="historySourceFilter">
+    <option value="all">Toutes les sources</option>
+    <option value="imports">Imports VMI+</option>
+    <option value="history">Historique sans provenance + synchronisation Bluetooth</option>
+    <option value="live">Captures ponctuelles pendant une session Bluetooth</option>
+    <option value="telemetry">Transitions d’état Bluetooth</option>
+   </select>
+   <p class="note">Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures ponctuelles et les transitions d’état restent séparées ; la connexion Bluetooth fonctionne par sessions et ne constitue pas un flux permanent. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Graphiques.</p>
+  </div>
+  <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
+ </details>
+
 </section>
 
 <section class="card data-section" id="donnees" aria-labelledby="dataSectionTitle">
