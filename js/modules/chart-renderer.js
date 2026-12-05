@@ -1,6 +1,7 @@
 /** @typedef {import('../types/vmi-types.js').VmiRecord} VmiRecord */
 /** Rendu SVG des graphiques et infobulles tactiles. */
 import { absoluteHumidity } from './psychrometry.js';
+import { minMax } from './numeric-utils.js';
 import { pad, dayStart, shiftDay } from './date-utils.js';
 import { isPlausibleHumidity, isPlausibleTemperature, isPlaceholderSensorRecord } from './data-quality.js';
 import { isDisplayVmiRecord } from './history-selection.js';
@@ -133,12 +134,12 @@ function drawChart(id,title,series,selectedDate,$){
  const daily=!!selectedDate;
  let x0,x1;
  if(daily){x0=dayStart(selectedDate);x1=dayStart(shiftDay(selectedDate,1))}
- else{x0=Math.min(...all.map(p=>p.t));x1=Math.max(...all.map(p=>p.t));if(x0===x1)x1=x0+3600000}
+ else{const timeBounds=minMax(all.map(p=>p.t));if(!timeBounds){el.innerHTML='<p class="note">Aucune date exploitable pour cette période.</p>';return}x0=timeBounds.min;x1=timeBounds.max;if(x0===x1)x1=x0+3600000}
  const baseX0=x0,baseX1=x1,baseSpan=baseX1-baseX0;
  const view=viewStates.get(id)||{factor:1,center:.5};viewStates.set(id,view);
  const viewSpan=baseSpan/view.factor;
  x0=baseX0+(baseSpan-viewSpan)*view.center;x1=x0+viewSpan;
- const vals=all.map(p=>p.v);let y0=Math.min(...vals),y1=Math.max(...vals);if(y0===y1){y0-=1;y1+=1}
+ const valueBounds=minMax(all.map(p=>p.v));if(!valueBounds){el.innerHTML='<p class="note">Aucune valeur numérique exploitable pour cette période.</p>';return}let y0=valueBounds.min,y1=valueBounds.max;if(y0===y1){y0-=1;y1+=1}
  const margin=(y1-y0)*.1;y0-=margin;y1+=margin;
  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
  let svg='';

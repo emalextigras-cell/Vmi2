@@ -16,6 +16,7 @@ test('APP_SHELL contient les points d’entrée et ressources nécessaires sans 
   assert.ok(cachedFiles.includes('./js/app.js'), 'Le point d’entrée doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/dashboard-summary.js'), 'Le modèle de l’accueil doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/dashboard-renderer.js'), 'Le rendu de l’accueil doit être précaché');
+  assert.ok(cachedFiles.includes('./js/modules/numeric-utils.js'), 'Les utilitaires numériques doivent être précachés');
   assert.ok(cachedFiles.includes('./js/modules/analysis-selection.js'), 'Le sélecteur de période des analyses doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/temporal-analysis-renderer.js'), 'Le rendu temporel doit être précaché');
   assert.ok(cachedFiles.includes('./js/modules/history-chronology.js'), 'La chronologie doit être précachée');

@@ -10,6 +10,7 @@ import { requestPersistentStorage } from './modules/storage-persistence.js';
 import { fromOldRow, readLegacyLocalStorageHistory } from './modules/legacy-migration.js';
 import { median, compareOperatingPeriods } from './modules/analysis.js';
 import { buildVmiAnalysisContext } from './modules/analysis-context.js';
+import { minMax } from './modules/numeric-utils.js';
 import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
 import { createConnectionStatusTracker } from './modules/connection-status.js';
@@ -1342,7 +1343,8 @@ function selectedHistoryPeriodBounds(data){
   return {periodStart:start,periodEnd:end-1};
  }
  const timestamps=data.map(row=>row.t).filter(Number.isFinite);
- const latest=timestamps.length?Math.max(...timestamps):Date.now();
+ const timestampBounds=minMax(timestamps);
+ const latest=timestampBounds?.max??Date.now();
  return {periodStart:daysSetting?latest-daysSetting*DAY:MIN_VALID,periodEnd:latest};
 }
 let analysisSelectionCache={history:null,period:null,customStart:null,customEnd:null,data:null};
@@ -1423,9 +1425,10 @@ function renderIntelligentDiagnosis(result, data = []){
  const period=$('diagnosisPeriod');
  const timestamps=filterRawDateHistory(Array.isArray(data)?data:[],MIN_VALID)
   .map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
+ const timestampBounds=minMax(timestamps);
  if(period){
-  period.textContent=timestamps.length
-   ? 'Périmètre du diagnostic (sélection Analyses) : '+fmtLocal(Math.min(...timestamps))+' → '+fmtLocal(Math.max(...timestamps))+' · '+timestamps.length+' relevé(s) transmis au diagnostic.'
+  period.textContent=timestampBounds
+   ? 'Périmètre du diagnostic (sélection Analyses) : '+fmtLocal(timestampBounds.min)+' → '+fmtLocal(timestampBounds.max)+' · '+timestamps.length+' relevé(s) transmis au diagnostic.'
    : 'Périmètre du diagnostic : aucune date exploitable dans la sélection.';
  }
 
@@ -1648,9 +1651,10 @@ function render(){
   .filter(button=>button.hasAttribute('data-analysis-period'))
   .forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.analysisPeriod===analysisPeriod)));
  const analysisTimestamps=analysisData.map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
+ const analysisTimestampBounds=minMax(analysisTimestamps);
  const analysisPeriodStatus=$('analysisPeriodStatus');
- if(analysisTimestamps.length){
-  analysisPeriodStatus.textContent=analysisPeriodLabels[analysisPeriod]+' · '+fmtLocal(Math.min(...analysisTimestamps))+' → '+fmtLocal(Math.max(...analysisTimestamps))+' · '+analysisData.length+' relevé(s).';
+ if(analysisTimestampBounds){
+  analysisPeriodStatus.textContent=analysisPeriodLabels[analysisPeriod]+' · '+fmtLocal(analysisTimestampBounds.min)+' → '+fmtLocal(analysisTimestampBounds.max)+' · '+analysisData.length+' relevé(s).';
  }else{
   analysisPeriodStatus.textContent=analysisPeriod==='custom'
    ? 'Aucun relevé dans cette plage personnalisée. Vérifie les dates et la disponibilité de l’historique.'
