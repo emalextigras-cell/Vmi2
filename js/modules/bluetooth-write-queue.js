@@ -53,7 +53,8 @@ export function createBleWriteQueue({
   }
 
   function cancelPending(error = new Error('Écriture annulée : session Bluetooth terminée.')) {
-    if (!error.code) error.code = 'BLE_SESSION_CHANGED';
+    const codedError = /** @type {Error & {code?: string}} */ (error);
+    if (!codedError.code) codedError.code = 'BLE_SESSION_CHANGED';
     if (!cancelActiveWrite) return false;
     cancelActiveWrite(error);
     return true;
