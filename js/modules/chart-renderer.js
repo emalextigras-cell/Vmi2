@@ -32,8 +32,39 @@ export function fillMissing(points){
  * @param {number} endTime Fin exclusive de l'intervalle.
  * @returns {boolean} true si un point bloqué est présent.
  */
-export function hasBlockedBetween(points, startTime, endTime){
- return points.some(point=>point.blocked&&point.t>startTime&&point.t<endTime);
+export function createBlockedTimeIndex(points){
+ const blockedTimes=[];
+ for(const point of points){
+  if(point.blocked&&Number.isFinite(point.t))blockedTimes.push(point.t);
+ }
+ blockedTimes.sort((a,b)=>a-b);
+ return blockedTimes;
+}
+/** Recherche un point bloqué dans un intervalle ouvert, via un index pré-calculé.
+ * @param {number[]} blockedTimes Instants bloqués triés par ordre croissant.
+ * @param {number} startTime Début exclusif de l'intervalle.
+ * @param {number} endTime Fin exclusive de l'intervalle.
+ * @returns {boolean} true si un point bloqué est présent.
+ */
+function hasBlockedTimeBetween(blockedTimes,startTime,endTime){
+ let lo=0,hi=blockedTimes.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(blockedTimes[mid]<=startTime)lo=mid+1;
+  else hi=mid;
+ }
+ return lo<blockedTimes.length&&blockedTimes[lo]<endTime;
+}
+/** Indique si un intervalle contient un point marqué comme manquant.
+ * Un index fourni en quatrième argument évite de reconstruire la liste à chaque appel.
+ * @param {Array<{t:number, blocked?:boolean}>} points Points horodatés.
+ * @param {number} startTime Début exclusif de l'intervalle.
+ * @param {number} endTime Fin exclusive de l'intervalle.
+ * @param {number[]} [blockedTimes] Index trié des instants bloqués.
+ * @returns {boolean} true si un point bloqué est présent.
+ */
+export function hasBlockedBetween(points,startTime,endTime,blockedTimes=createBlockedTimeIndex(points)){
+ return hasBlockedTimeBetween(blockedTimes,startTime,endTime);
 }
 
 /** Analyse les causes des ruptures sans modifier les points ni la règle de tracé.
@@ -116,8 +147,13 @@ function drawChart(id,title,series,selectedDate,$){
  if(daily){for(let h=0;h<=24;h+=3){const tick=new Date(x0);tick.setHours(h,0,0,0);const x=X(tick.getTime());svg+=`<line class="gridline" x1="${x}" x2="${x}" y1="${T}" y2="${H-B}"/><text x="${x}" y="${H-10}" text-anchor="${h===0?'start':h===24?'end':'middle'}">${pad(h)}h</text>`}}
  else{const span=x1-x0,withHour=span<=3*86400000;for(let i=0;i<=4;i++){const t=x0+span*i/4,x=X(t);svg+=`<text x="${x}" y="${H-10}" text-anchor="${i===0?'start':i===4?'end':'middle'}">${fmtTick(t,withHour)}</text>`}}
  /* seuil de trou calculé série par série : le trait est interrompu quand des relevés manquent */
- const gaps=new Map();
- for(const s of series){const dts=[];for(let i=1;i<s.points.length&&dts.length<400;i++)dts.push(s.points[i].t-s.points[i-1].t);dts.sort((a,b)=>a-b);gaps.set(s,Math.max(4*3600000,6*(dts.length?dts[Math.floor(dts.length/2)]:0)))}
+ const gaps=new Map(),blockedIndexes=new Map();
+ for(const s of series){
+  blockedIndexes.set(s,createBlockedTimeIndex(s.points));
+  const dts=[];for(let i=1;i<s.points.length&&dts.length<400;i++)dts.push(s.points[i].t-s.points[i-1].t);
+  dts.sort((a,b)=>a-b);
+  gaps.set(s,Math.max(4*3600000,6*(dts.length?dts[Math.floor(dts.length/2)]:0)));
+ }
  for(const s of series){
   /** @type {Array<{t:number,v:number,blocked?:boolean}>} */
   const pts=s.points.filter(p=>typeof p.v === 'number' && Number.isFinite(p.v));if(!pts.length)continue;
@@ -127,7 +163,7 @@ function drawChart(id,title,series,selectedDate,$){
   const sel=pts.filter((p,i)=>i%step===0||i===pts.length-1);
   let d='',/** @type {{t:number,v:number,blocked?:boolean}|null} */ prev=null,segLen=0,dots='';
   sel.forEach(p=>{
-   const blockedBetween=prev!==null&&hasBlockedBetween(s.points,prev.t,p.t);
+   const blockedBetween=prev!==null&&hasBlockedBetween(s.points,prev.t,p.t,blockedIndexes.get(s));
    if(prev===null||p.t-prev.t>gap||blockedBetween){if(segLen===1)dots+=`<circle cx="${X(prev.t).toFixed(1)}" cy="${Y(prev.v).toFixed(1)}" r="1.8" fill="${s.color}"/>`;d+=`M${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`;segLen=1}
    else{d+=`L${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`;segLen++}
    prev=p;
