@@ -38,6 +38,7 @@ const ADVANCED_COMMANDS_ENABLED = false;
 import { buildLiveFreshnessText } from './modules/live-freshness.js';
 import { formatDiagnosisConfidence } from './modules/diagnostic-confidence.js';
 import { renderVmiAssistant } from './modules/assistant-renderer.js';
+import { renderVmiRecommendationList } from './modules/assistant-view.js';
 import { buildVmiAssistantSummary } from './modules/assistant-summary.js';
 import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
 import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
@@ -1425,7 +1426,7 @@ function renderTemporalAnalysis(analysisContext){
 }
 
 
-function renderIntelligentDiagnosis(result, data = []){
+function renderIntelligentDiagnosis(result, data = [], assistantSummary = null){
  const period=$('diagnosisPeriod');
  const timestamps=filterRawDateHistory(Array.isArray(data)?data:[],MIN_VALID)
   .map(row=>row.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
@@ -1557,6 +1558,7 @@ function renderIntelligentDiagnosis(result, data = []){
    evidence.append(article);
   });
  }
+ renderVmiRecommendationList($('diagnosisRecommendations'), assistantSummary?.recommendations || [], { documentRef: document });
  const method=document.createElement('details');
  method.className='diagnosis-method';
  const methodTitle=document.createElement('summary');
@@ -1758,7 +1760,7 @@ function render(){
  }
  renderCharts(data,selectedDate,$);
  renderStateTelemetryPanel();
- renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData);
+ renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary);
  renderTemporalAnalysis(analysisContext);renderTemporalAnalysisDetails(analysisContext,{format:fmt});analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderFreshness();
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;
