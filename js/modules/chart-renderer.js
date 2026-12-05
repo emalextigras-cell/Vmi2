@@ -12,7 +12,6 @@ const viewStates=new Map();
  */
 export function resetChartViews(){viewStates.clear();}
 const fmtTick=(t,withHour)=>{const d=new Date(t);return withHour?`${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}h`:`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${String(d.getFullYear()).slice(2)}`};
-const fmtPoint=(t,daily)=>{const d=new Date(t);return daily?`${pad(d.getHours())}:${pad(d.getMinutes())}`:`${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 /* Conserve les relevés tels quels : aucune valeur manquante n'est interpolée.
    Un point absent ou rejeté crée une interruption visible dans la courbe. */
 /** Normalise les points d'une série en conservant les trous de données.
@@ -136,7 +135,7 @@ export function sampleChartPoints(points,maxPoints=24){
 /** Lit les valeurs exactes de toutes les séries à un même horodatage.
  * Une valeur absente reste null ; aucune interpolation n'est effectuée.
  * @param {number} timestamp Instant sélectionné.
- * @param {Array<{name:string,points:Array<{t:number,v:number|null}>}>} series Séries affichées.
+ * @param {Array<{name:string,points:Array<{t:number,v:number|null}>}>} series Séries affichées, triées par horodatage.
  * @returns {{timestamp:number,values:Array<{name:string,value:number|null}>}}
  */
 export function buildChartSelection(timestamp,series){
