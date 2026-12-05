@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderVmiAssistant } from '../js/modules/assistant-renderer.js';
+import { renderVmiRecommendationList } from '../js/modules/assistant-view.js';
 
 function makeElement() {
   return {
@@ -117,4 +118,23 @@ test('réutilise la synthèse pré-calculée sans relire ni recalculer l’histo
 
   assert.match(elements.get('assistantStatus').textContent, /Synthèse partagée/);
   assert.match(elements.get('assistantOverview').textContent, /une seule fois/);
+});
+
+
+test('rend les recommandations avec leur justification en texte, sans interpréter le contenu comme du HTML', () => {
+  const container = makeElement();
+  const documentRef = { createElement: tag => ({ ...makeElement(), tag }) };
+  renderVmiRecommendationList(container, [{
+    priority: 'à vérifier',
+    title: 'Contrôler la mesure',
+    text: '<img src=x onerror=alert(1)>',
+    reason: 'La couverture est limitée.'
+  }], { documentRef });
+
+  assert.equal(container.children.length, 1);
+  const [article] = container.children;
+  assert.match(article.className, /diagnosis-item/);
+  assert.equal(article.children[1].textContent, 'Contrôler la mesure');
+  assert.equal(article.children[2].textContent, '<img src=x onerror=alert(1)>');
+  assert.equal(article.children[3].textContent, 'Pourquoi : La couverture est limitée.');
 });

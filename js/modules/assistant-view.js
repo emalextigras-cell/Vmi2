@@ -1,6 +1,37 @@
 /** @typedef {import('../types/vmi-types.js').AssistantSummary} AssistantSummary */
 
 /**
+ * Rend une liste de recommandations avec leur justification.
+ * Les contenus dynamiques sont toujours insérés via textContent.
+ * @param {HTMLElement|null} container Conteneur cible.
+ * @param {Array<{priority:string,title:string,text:string,reason:string}>} items Recommandations calculées.
+ * @param {{documentRef?:Document}} [options] Document cible injectable pour les tests.
+ */
+export function renderVmiRecommendationList(container, items, { documentRef = globalThis.document } = {}) {
+  if (!container || !documentRef?.createElement) return;
+  container.replaceChildren();
+  (Array.isArray(items) ? items : []).forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    const article = documentRef.createElement('article');
+    const tag = documentRef.createElement('span');
+    const heading = documentRef.createElement('h4');
+    const detail = documentRef.createElement('p');
+    const reason = documentRef.createElement('p');
+    article.className = 'diagnosis-item ' +
+      (item.priority === 'prioritaire' ? 'diagnosis-caution'
+        : item.priority === 'favorable' ? 'diagnosis-positive' : '');
+    tag.className = 'diagnosis-tag';
+    tag.textContent = String(item.priority || 'information');
+    heading.textContent = String(item.title || 'Recommandation');
+    detail.textContent = String(item.text || 'Détail non disponible.');
+    reason.className = 'diagnosis-action';
+    reason.textContent = 'Pourquoi : ' + String(item.reason || 'Justification non disponible.');
+    article.append(tag, heading, detail, reason);
+    container.append(article);
+  });
+}
+
+/**
  * Projection pure du résultat de l'assistant vers le DOM.
  * Ce module ne calcule aucun diagnostic et ne dépend ni du Bluetooth ni du stockage.
  * @param {Omit<AssistantSummary, 'status'> & {status:string}} result Résultat métier déjà calculé.
@@ -22,25 +53,7 @@ export function renderVmiAssistantView(result, { documentRef = globalThis.docume
   status.textContent = result.title + (result.confidence ? ' · ' + result.confidence : '');
   overview.textContent = result.overview;
 
-  recommendations.replaceChildren();
-  (result.recommendations || []).forEach(item => {
-    const article = documentRef.createElement('article');
-    const tag = documentRef.createElement('span');
-    const heading = documentRef.createElement('h4');
-    const detail = documentRef.createElement('p');
-    const reason = documentRef.createElement('p');
-    article.className = 'diagnosis-item ' +
-      (item.priority === 'prioritaire' ? 'diagnosis-caution'
-        : item.priority === 'favorable' ? 'diagnosis-positive' : '');
-    tag.className = 'diagnosis-tag';
-    tag.textContent = item.priority;
-    heading.textContent = item.title;
-    detail.textContent = item.text;
-    reason.className = 'diagnosis-action';
-    reason.textContent = 'Pourquoi : ' + item.reason;
-    article.append(tag, heading, detail, reason);
-    recommendations.append(article);
-  });
+  renderVmiRecommendationList(recommendations, result.recommendations, { documentRef });
 
   sections.replaceChildren();
   (result.sections || []).forEach(item => {
