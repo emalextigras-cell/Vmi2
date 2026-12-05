@@ -32,11 +32,20 @@ function median(values) {
 }
 
 function timeRuns(label, operation, iterations = COLD_ITERATIONS) {
-  operation(); // échauffement JIT hors mesure
+  return timeRunsWithSetup(label, () => undefined, operation, iterations);
+}
+
+/**
+ * Prépare une entrée neuve hors chronométrage pour isoler l'opération mesurée.
+ * Le setup doit fournir une nouvelle référence si l'opération utilise un cache WeakMap.
+ */
+function timeRunsWithSetup(label, setup, operation, iterations = COLD_ITERATIONS) {
+  operation(setup()); // échauffement JIT hors mesure
   const samples = [];
   for (let index = 0; index < iterations; index += 1) {
+    const input = setup();
     const started = performance.now();
-    operation();
+    operation(input);
     samples.push(performance.now() - started);
   }
   return {
@@ -99,33 +108,47 @@ function profileDataset(label, rows) {
   const results = [];
   const largeDataset = rows.length > 10000;
 
+  // Le coût de copie est rapporté séparément et n'est pas inclus dans les temps analytiques.
+  results.push(timeRuns('copie des relevés (cloneRows)', () => cloneRows(rows)));
+
   if (!largeDataset) {
     results.push(timeRuns('sélection analytique (période season)', () => {
       selectAnalysisRange(rows, { period: 'season', maxTimestamp });
     }));
 
-    results.push(timeRuns('sous-contexte hygrométrique à froid', () => {
-      buildHygrometricAnalysisContext(cloneRows(rows));
-    }));
+    results.push(timeRunsWithSetup(
+      'sous-contexte hygrométrique à froid (préparation + calcul métier, hors copie)',
+      () => cloneRows(rows),
+      preparedRows => buildHygrometricAnalysisContext(preparedRows)
+    ));
 
-    results.push(timeRuns('sous-contexte fonctionnement à froid', () => {
-      buildOperatingAnalysisContext(cloneRows(rows), OPTIONS);
-    }));
+    results.push(timeRunsWithSetup(
+      'sous-contexte fonctionnement à froid (préparation + calcul métier, hors copie)',
+      () => cloneRows(rows),
+      preparedRows => buildOperatingAnalysisContext(preparedRows, OPTIONS)
+    ));
 
-    results.push(timeRuns('sous-contexte énergie à froid', () => {
-      buildEnergyAnalysisContext(cloneRows(rows));
-    }));
+    results.push(timeRunsWithSetup(
+      'sous-contexte énergie à froid (préparation + calcul métier, hors copie)',
+      () => cloneRows(rows),
+      preparedRows => buildEnergyAnalysisContext(preparedRows)
+    ));
 
-    results.push(timeRuns('analyse saisonnière à froid', () => {
-      analyzeSeasonalVentilation(cloneRows(rows));
-    }));
+    results.push(timeRunsWithSetup(
+      'analyse saisonnière à froid (préparation + calcul métier, hors copie)',
+      () => cloneRows(rows),
+      preparedRows => analyzeSeasonalVentilation(preparedRows)
+    ));
   }
 
   // Sur 52k lignes, limiter le stress test au contexte complet pour éviter
   // de multiplier les reconstructions coûteuses de préparations hygrométriques.
-  results.push(timeRuns('contexte complet à froid', () => {
-    buildVmiAnalysisContext(cloneRows(rows), OPTIONS);
-  }, largeDataset ? 1 : COLD_ITERATIONS));
+  results.push(timeRunsWithSetup(
+    'contexte complet à froid (préparation + calcul métier, hors copie)',
+    () => cloneRows(rows),
+    preparedRows => buildVmiAnalysisContext(preparedRows, OPTIONS),
+    largeDataset ? 1 : COLD_ITERATIONS
+  ));
 
   const cachedRows = cloneRows(rows);
   buildVmiAnalysisContext(cachedRows, OPTIONS);
@@ -191,6 +214,10 @@ if (!inputPath) {
       coldIterations: COLD_ITERATIONS,
       warmIterations: WARM_ITERATIONS,
       syntheticIntervalMinutes: 5,
+      coldSetupOutsideTimedInterval: true,
+      copyMeasuredSeparately: true,
+      preparationAndBusinessCalculation: 'Non séparées : les API analytiques publiques regroupent actuellement ces deux étapes ; les durées sont explicitement présentées comme combinées.',
+      warmCache: 'Même référence de tableau après une première construction du contexte.',
       note: syntheticOnly
         ? 'Jeux synthétiques déterministes sans donnée utilisateur ; mesures de performance uniquement, sans conclusion hygrométrique.'
         : 'La sauvegarde réelle est mesurée séparément. Les séries synthétiques ne sont pas des observations physiques.'
