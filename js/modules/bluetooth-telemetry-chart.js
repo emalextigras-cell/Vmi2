@@ -1,4 +1,5 @@
 import { formatDuration, localDayBounds } from './date-utils.js';
+import { minMax } from './numeric-utils.js';
 
 /**
  * Rendu de l'historique des états reçus par Bluetooth.
@@ -36,20 +37,22 @@ export function summarizeStateTelemetry(records, rangeDays = 30, now = Date.now(
   }
   const stats = key => {
     const values = selected.map(record => record[key]);
-    if (!values.length) return null;
+    const bounds=minMax(values);
+    if (!bounds) return null;
     return {
-      min: Math.min(...values),
+      min: bounds.min,
       mean: values.reduce((sum, value) => sum + value, 0) / values.length,
-      max: Math.max(...values)
+      max: bounds.max
     };
   };
+  const gapBounds=minMax(gaps);
   return {
     records: selected,
     count: selected.length,
     firstTimestamp: selected[0]?.t ?? null,
     lastTimestamp: selected.at(-1)?.t ?? null,
     gapCount: gaps.length,
-    longestGapMs: gaps.length ? Math.max(...gaps) : 0,
+    longestGapMs: gapBounds?.max ?? 0,
     renewal: stats('airChangesPerHour'),
     airflow: stats('airflowM3h')
   };
@@ -83,7 +86,15 @@ function renderMetricChart(container, records, key, label, unit, digits) {
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
   const values = records.map(record => record[key]);
-  const rawMin = Math.min(...values), rawMax = Math.max(...values);
+  const valueBounds=minMax(values);
+  if(!valueBounds){
+    const empty=document.createElement('p');
+    empty.className='status';
+    empty.textContent='Aucune mesure numérique finie disponible pour ce graphique.';
+    container.append(empty);
+    return;
+  }
+  const rawMin=valueBounds.min, rawMax=valueBounds.max;
   const padding = rawMin === rawMax ? Math.max(rawMax * 0.08, 0.02) : (rawMax - rawMin) * 0.12;
   const min = Math.max(0, rawMin - padding), max = rawMax + padding || 1;
   const first = records[0].t, last = records.at(-1).t;
