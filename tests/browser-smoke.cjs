@@ -131,14 +131,14 @@ async function main() {
     await page.locator('#diagnostic').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#diagnostic');
 
-    await page.getByRole('link', { name: 'Analyses', exact: true }).click();
-    await page.locator('#analyses').waitFor({ state: 'visible' });
-    assert.equal(new URL(page.url()).hash, '#analyses');
+    await page.getByRole('link', { name: 'Graphiques', exact: true }).click();
+    await page.locator('#graphiques').waitFor({ state: 'visible' });
+    assert.equal(new URL(page.url()).hash, '#graphiques');
 
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
 
-    console.log('Smoke test navigateur réussi : démarrage, sections principales et navigation Diagnostic/Analyses.');
+    console.log('Smoke test navigateur réussi : démarrage, sections principales et navigation Diagnostic/Graphiques.');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
