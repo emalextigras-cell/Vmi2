@@ -9,7 +9,6 @@
  * des horodatages espacés de cinq minutes. Ils servent à mesurer la montée en
  * charge, pas à produire des conclusions hygrométriques.
  */
-import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { buildVmiAnalysisContext } from '../js/modules/analysis-context.js';
 import { buildHygrometricAnalysisContext } from '../js/modules/analysis-context-hygrometric.js';
