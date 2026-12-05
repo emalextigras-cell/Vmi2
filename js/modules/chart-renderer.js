@@ -225,20 +225,21 @@ function drawChart(id,title,series,selectedDate,$){
   const gap=gaps.get(item);
   const step=points.length>5000?Math.ceil(points.length/5000):1;
   const selected=points.filter((point,index)=>index%step===0||index===points.length-1);
-  let path='',/** @type {{t:number,v:number,blocked?:boolean}|null} */ previous=null,segmentLength=0,dots='';
-  selected.forEach(point=>{
-   const blockedBetween=previous!==null&&hasBlockedBetween(item.points,previous.t,point.t,blockedIndexes.get(item));
-   if(previous===null||point.t-previous.t>gap||blockedBetween){
-    if(segmentLength===1)dots+=`<circle cx="${X(previous.t).toFixed(1)}" cy="${Y(previous.v).toFixed(1)}" r="1.8" fill="${item.color}"/>`;
+  let path='',segmentLength=0,dots='';
+  selected.forEach((point,index)=>{
+   const previousPoint=index>0?selected[index-1]:null;
+   const blockedBetween=previousPoint!==null&&hasBlockedBetween(item.points,previousPoint.t,point.t,blockedIndexes.get(item));
+   if(previousPoint===null||point.t-previousPoint.t>gap||blockedBetween){
+    if(segmentLength===1&&previousPoint!==null)dots+=`<circle cx="${X(previousPoint.t).toFixed(1)}" cy="${Y(previousPoint.v).toFixed(1)}" r="1.8" fill="${item.color}"/>`;
     path+=`M${X(point.t).toFixed(1)} ${Y(point.v).toFixed(1)}`;
     segmentLength=1;
    }else{
     path+=`L${X(point.t).toFixed(1)} ${Y(point.v).toFixed(1)}`;
     segmentLength++;
    }
-   previous=point;
   });
-  if(segmentLength===1&&previous)dots+=`<circle cx="${X(previous.t).toFixed(1)}" cy="${Y(previous.v).toFixed(1)}" r="1.8" fill="${item.color}"/>`;
+  const lastPoint=selected[selected.length-1];
+  if(segmentLength===1&&lastPoint)dots+=`<circle cx="${X(lastPoint.t).toFixed(1)}" cy="${Y(lastPoint.v).toFixed(1)}" r="1.8" fill="${item.color}"/>`;
   svg+=`<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.8" stroke-linejoin="round"/>${dots}`;
  }
  const controls=series.map((item,index)=>
