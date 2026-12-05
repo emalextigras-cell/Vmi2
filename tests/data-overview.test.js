@@ -69,6 +69,15 @@ test('les motifs d’exclusion sont détaillés sans retirer les relevés', () =
   assert.equal(history.length, 4);
 });
 
+test('les références d’archive ne sont pas déclarées manquantes avant la lecture de l’index', () => {
+  const history = [{ t: 1_800_000_000_000, sourceArchiveId: 'archive-a', sh: 50, st: 20, he: 60, te: 10 }];
+  const result = buildDataOverview({ history, analysisHistory: history, sourceArchivesLoaded: false });
+  assert.equal(result.sourceArchiveCount, null);
+  assert.equal(result.recordsWithAvailableArchiveCount, null);
+  assert.equal(result.recordsWithMissingArchiveCount, null);
+  assert.equal(result.recordsWithoutArchiveReferenceCount, 0);
+});
+
 test('un historique vide ne fabrique ni période ni mesure', () => {
   const result = buildDataOverview();
   assert.equal(result.storedCount, 0);
