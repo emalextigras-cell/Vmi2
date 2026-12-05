@@ -25,7 +25,7 @@ export function createBleWriteQueue({
     throw new TypeError('Les fonctions de temporisation BLE doivent être valides.');
   }
 
-  async function writeWithTimeout(operation) {
+  async function writeWithTimeout(operation, connectionToken) {
     let timer = null;
     try {
       await Promise.race([
@@ -40,7 +40,7 @@ export function createBleWriteQueue({
       ]);
     } catch (error) {
       if (error?.code === 'BLE_WRITE_TIMEOUT') {
-        try { await onWriteTimeout(error); } catch { /* Préserver l'erreur de timeout initiale. */ }
+        try { await onWriteTimeout(error, connectionToken); } catch { /* Préserver l'erreur de timeout initiale. */ }
       }
       throw error;
     } finally {
@@ -86,7 +86,7 @@ export function createBleWriteQueue({
           return characteristic.writeValue(payload);
         }
         throw new Error('Cette caractéristique Bluetooth ne permet pas l’écriture.');
-      });
+      }, connectionToken);
 
       // Une réponse d'écriture tardive ne doit pas valider une ancienne session.
       ensureSession();
