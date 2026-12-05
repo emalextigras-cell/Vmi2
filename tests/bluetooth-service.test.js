@@ -8,6 +8,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, se
   const errors = [];
   const logs = [];
   const diagnostics = [];
+  const manualConnectSettled = [];
   let cleanupCalls = 0;
   let disconnectCalls = 0;
   let connectCalls = 0;
@@ -46,7 +47,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, se
     onSessionCleanup: () => { cleanupCalls++; },
     onConnected: () => {},
     onManualConnectRequested: () => {},
-    onManualConnectSettled: () => {},
+    onManualConnectSettled: isConnected => manualConnectSettled.push(isConnected),
     getLastStateAt: () => 0,
     isDownloadActive: () => false,
     isCommandPending,
@@ -60,7 +61,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, se
     clearIntervalFn: () => {}
   });
   return {
-    service, device, listeners, statuses, errors, logs, diagnostics,
+    service, device, listeners, statuses, errors, logs, diagnostics, manualConnectSettled,
     get cleanupCalls() { return cleanupCalls; },
     get disconnectCalls() { return disconnectCalls; },
     get connectCalls() { return connectCalls; },
@@ -197,6 +198,7 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_timeout'));
   assert.ok(h.statuses.some(status => status.includes('reconnexion manuelle requise')));
+  assert.ok(h.manualConnectSettled.includes(false), 'le bouton de reconnexion manuelle doit être réactivé');
 
   assert.equal(storedSessionValues.get('vmi_gatt_write_timeout_requires_manual_connect'), '1');
   const restarted = makeService({ server, sessionStorageRef });
