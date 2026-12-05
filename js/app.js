@@ -91,6 +91,7 @@ let cur={},lastSeen={};
 let stateTelemetry=[];
 let liveSamples=[];
 let sourceArchives=[];
+let sourceArchivesLoaded=false;
 /** @type {'all'|'imports'|'history'|'live'|'telemetry'} */
 let historySourceFilter='all';
 let liveCaptureState={active:false,sessionId:null,startedAt:null,nextSampleAt:null,pending:false};
@@ -1094,6 +1095,7 @@ async function refreshSourceArchiveLibrary(){
  try{
   const archives=await listSourceArchives(dbStore);
   sourceArchives=archives;
+  sourceArchivesLoaded=true;
   summary.textContent=archives.length
    ? archives.length+' fichier(s) source original(aux) archivé(s) localement. Les fichiers ne quittent pas cet appareil.'
    : 'Aucun fichier source archivé pour le moment. Les prochains imports CSV/XLS/XLSX seront conservés ici.';
@@ -1139,6 +1141,7 @@ async function refreshSourceArchiveLibrary(){
   render();
  }catch(error){
   sourceArchives=[];
+  sourceArchivesLoaded=false;
   summary.textContent='Lecture des archives impossible : '+(error?.message||error);
   render();
  }finally{
@@ -1654,6 +1657,7 @@ function renderDataOverview(){
   history:hist,
   analysisHistory:filterRawDateHistory(hist,MIN_VALID,now),
   sourceArchives,
+  sourceArchivesLoaded,
   liveSamples,
   stateTelemetry,
   now,
@@ -1683,9 +1687,9 @@ function renderDataOverview(){
  const quality=$('dataQualityOverview');
  quality.className=overview.qualityMessage.hasWarnings?'note warn':'note';
  quality.textContent=overview.qualityMessage.text;
- $('dataSourceArchiveCount').textContent=String(overview.sourceArchiveCount);
- $('dataArchiveLinkedCount').textContent=String(overview.recordsWithAvailableArchiveCount);
- $('dataArchiveMissingCount').textContent=String(overview.recordsWithMissingArchiveCount);
+ $('dataSourceArchiveCount').textContent=overview.sourceArchiveCount==null?'–':String(overview.sourceArchiveCount);
+ $('dataArchiveLinkedCount').textContent=overview.recordsWithAvailableArchiveCount==null?'–':String(overview.recordsWithAvailableArchiveCount);
+ $('dataArchiveMissingCount').textContent=overview.recordsWithMissingArchiveCount==null?'–':String(overview.recordsWithMissingArchiveCount);
  $('dataNoArchiveLinkCount').textContent=String(overview.recordsWithoutArchiveReferenceCount);
  $('dataSourceRowCount').textContent=String(overview.recordsWithSourceRowCount);
  $('dataLiveCounts').textContent=overview.liveSampleCount+' capture(s) · '+overview.stateTelemetryCount+' transition(s)';
