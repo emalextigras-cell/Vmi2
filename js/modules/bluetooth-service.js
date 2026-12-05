@@ -68,7 +68,7 @@ export function createBluetoothService(deps) {
     manualDisconnect = true;
     reconnectRequiredByInvalidation = true;
     deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: writeTimeoutMs });
-    deps.log('Délai maximal d’écriture GATT dépassé : réception de la commande indéterminée, aucune nouvelle écriture ne sera envoyée.');
+    deps.log('Délai maximal d’écriture GATT dépassé : réception de la commande indéterminée (' + (error.message || error) + '), aucune nouvelle écriture ne sera envoyée.');
     cleanupConnection();
     if (targetDevice?.gatt?.connected) {
       try {
