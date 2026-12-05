@@ -267,3 +267,41 @@ test('refuse une durée de timeout GATT nulle, négative ou non finie', () => {
     }), RangeError);
   }
 });
+
+
+test('annule immédiatement l’écriture active et les opérations suivantes à la fermeture de session', async () => {
+  let generation = 12;
+  let connected = true;
+  let calls = 0;
+  let releaseWrite;
+  let signalWriteStarted;
+  const writeStarted = new Promise(resolve => { signalWriteStarted = resolve; });
+  const queue = createBleWriteQueue({
+    isConnected: () => connected,
+    getConnectionToken: () => generation,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse() {
+        calls++;
+        signalWriteStarted();
+        return new Promise(resolve => { releaseWrite = resolve; });
+      }
+    }),
+    sleep: immediate
+  });
+
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await writeStarted;
+  connected = false;
+  generation++;
+  assert.equal(queue.cancelPending(new Error('liaison interrompue')), true);
+
+  assert.equal(await first, false);
+  assert.equal(await second, false);
+  assert.equal(calls, 1);
+  releaseWrite();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  assert.equal(queue.cancelPending(), false);
+});
