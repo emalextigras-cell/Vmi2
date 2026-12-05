@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, setTimeoutFn = () => 1, clearTimeoutFn = () => {} } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false } = {}) {
   const listeners = new Map();
   const statuses = [];
   const errors = [];
@@ -49,7 +49,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, se
     onManualConnectSettled: () => {},
     getLastStateAt: () => 0,
     isDownloadActive: () => false,
-    isCommandPending: () => false,
+    isCommandPending,
     onAutoHistory: () => {},
     onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
     writeTimeoutMs,
@@ -172,6 +172,7 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   const h = makeService({
     server,
     writeTimeoutMs: 1200,
+    isCommandPending: () => true,
     setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
     clearTimeoutFn: () => {}
   });
