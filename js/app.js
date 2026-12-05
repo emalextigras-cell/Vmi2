@@ -46,7 +46,7 @@ import { renderTemporalAnalysisDetails } from './modules/temporal-analysis-rende
 import { renderEnergyReadiness } from './modules/energy-readiness-renderer.js';
 import { selectDataRange } from './modules/history-selection.js';
 import { selectAnalysisRange } from './modules/analysis-selection.js';
-import { summarizeKnownAnalysisExclusions } from './modules/analysis-exclusions.js';
+import { filterAnalyticallyEligibleRecords, summarizeKnownAnalysisExclusions } from './modules/analysis-exclusions.js';
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
 import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
@@ -1189,10 +1189,12 @@ async function restoreBackup(obj){
  });
 }
 $('expHist').onclick=()=>{
- const rows=filterRawDateHistory(hist,MIN_VALID);
- if(!rows.length){$('backupInfo').textContent='Aucun historique à exporter.';return}
+ const eligibleRows=filterRawDateHistory(hist,MIN_VALID);
+ const rows=filterAnalyticallyEligibleRecords(eligibleRows);
+ if(!rows.length){$('backupInfo').textContent='Aucun relevé analytique admissible à exporter.';return}
  downloadText(histToCsv(rows),`vmi-historique-${localDay()}.csv`,'text/csv;charset=utf-8');
- $('backupInfo').textContent=`${rows.length} relevés exportés (séparateur « ; », virgule décimale, prêt pour Excel).`;
+ const excludedCount=eligibleRows.length-rows.length;
+ $('backupInfo').textContent=`${rows.length} relevés analytiques exportés${excludedCount?` · ${excludedCount} relevé(s) en quarantaine exclus`:''} (séparateur « ; », virgule décimale, prêt pour Excel).`;
 };
 async function exportBackup(){
  try{
@@ -1758,7 +1760,7 @@ function render(){
    ' relevé(s) du fichier '+archive.fileName+' (lignes source '+archive.firstSourceRow+' à '+archive.lastSourceRow+
    ') exclus des analyses M3, car une séquence strictement identique a été retrouvée dans une archive CSV à une date différente. Les relevés, les dates et les archives originales restent inchangés.';
  }
- renderCharts(data,selectedDate,$);
+ renderCharts(filterAnalyticallyEligibleRecords(data),selectedDate,$);
  renderStateTelemetryPanel();
  renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary);
  renderTemporalAnalysis(analysisContext);renderTemporalAnalysisDetails(analysisContext,{format:fmt});analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderFreshness();
