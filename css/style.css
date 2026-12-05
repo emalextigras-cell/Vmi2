@@ -555,3 +555,6 @@ footer{padding:22px 10px 8px;color:var(--muted);font-size:.75rem;line-height:1.5
  .chart-toolbar{gap:10px}
  .chart-period-summary{width:100%}
 }
+
+/* Les infobulles restent dans la largeur du graphique, même avec plusieurs séries. */
+.chart .tip{max-width:calc(100% - 12px);white-space:normal;overflow-wrap:anywhere;line-height:1.4}
