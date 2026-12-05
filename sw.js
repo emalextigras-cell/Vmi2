@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v24-cache-34';
+const CACHE_NAME = 'vmi-test-v24-cache-35';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -43,6 +43,7 @@ const APP_SHELL = [
   './js/modules/clock-correction.js',
   './js/modules/core.js',
   './js/modules/data-quality.js',
+  './js/modules/data-overview.js',
   './js/modules/dataio.js',
   './js/modules/import-limits.js',
   './js/modules/date-utils.js',
