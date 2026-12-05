@@ -3,7 +3,7 @@
 /**
  * createBleWriteQueue — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
  * @param {{isConnected: Function, getCharacteristic: Function, getConnectionToken?: Function, getSessionIdentity?: Function, sleep: Function, onSuccess?: Function, onError?: Function, onWriteTimeout?: Function, delayMs?: number, writeTimeoutMs?: number, setTimeoutFn?: Function, clearTimeoutFn?: Function}} options Dépendances et paramètres de la file d'écriture BLE.
- * @returns {{write: Function}} File d'écriture séquentielle.
+ * @returns {{write: Function, cancelPending: Function}} File d'écriture séquentielle.
  */
 export function createBleWriteQueue({
   isConnected,
@@ -26,8 +26,20 @@ export function createBleWriteQueue({
     throw new TypeError('Les fonctions de temporisation BLE doivent être valides.');
   }
 
+  let cancelActiveWrite = null;
+
   async function writeWithTimeout(operation, sessionIdentity) {
     let timer = null;
+    let settled = false;
+    let rejectCancellation;
+    const cancellation = new Promise((resolve, reject) => { rejectCancellation = reject; });
+    const cancel = error => {
+      if (settled) return false;
+      settled = true;
+      rejectCancellation(error);
+      return true;
+    };
+    cancelActiveWrite = cancel;
     try {
       await Promise.race([
         Promise.resolve().then(operation),
@@ -37,17 +49,29 @@ export function createBleWriteQueue({
             /** @type {Error & {code:string}} */ (error).code = 'BLE_WRITE_TIMEOUT';
             reject(error);
           }, writeTimeoutMs);
-        })
+        }),
+        cancellation
       ]);
     } catch (error) {
       if (error?.code === 'BLE_WRITE_TIMEOUT') {
+        settled = true;
         try { await onWriteTimeout(error, sessionIdentity); } catch { /* Préserver l'erreur de timeout initiale. */ }
       }
       throw error;
     } finally {
+      settled = true;
       if (timer !== null) clearTimeoutFn(timer);
+      if (cancelActiveWrite === cancel) cancelActiveWrite = null;
     }
   }
+
+  function cancelPending(error = new Error('Écriture annulée : session Bluetooth terminée.')) {
+    const codedError = /** @type {Error & {code?: string}} */ (error);
+    if (!codedError.code) codedError.code = 'BLE_SESSION_CHANGED';
+    if (!cancelActiveWrite) return false;
+    return cancelActiveWrite(error);
+  }
+
   let tail = Promise.resolve();
 
   function write(bytes) {
@@ -109,5 +133,5 @@ export function createBleWriteQueue({
     return result;
   }
 
-  return { write };
+  return { write, cancelPending };
 }
