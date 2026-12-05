@@ -57,7 +57,10 @@ export function createBluetoothService(deps) {
   let autoHistoryDone = false;
 
   const responseGate = createBleResponseGate({
-    onDiagnostic: (category, metadata) => deps.onDiagnostic?.(category, metadata)
+    onDiagnostic: (category, metadata) => {
+      deps.onDiagnostic?.(category, metadata);
+      if (category === 'response_timeout') disconnectAfterCorrelationLoss();
+    }
   });
   const connected = () => !!(
     characteristicCommand && device && device.gatt && device.gatt.connected
