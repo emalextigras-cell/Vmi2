@@ -16,10 +16,10 @@ export function crc(data){let c=0;for(const b of data){c^=b;for(let i=0;i<8;i++)
  * @returns {Uint8Array} Résultat de frame.
  */
 export function frame(reg,val){
-  for(const [name,value] of [['registre',reg],['valeur',val]]){
-    if(!Number.isInteger(value))throw new TypeError(`Le ${name} doit être un entier compris entre 0 et 255.`);
-    if(value<0||value>255)throw new RangeError(`Le ${name} doit être compris entre 0 et 255.`);
-  }
+  if(!Number.isInteger(reg))throw new TypeError('Le registre doit être un entier compris entre 0 et 255.');
+  if(reg<0||reg>255)throw new RangeError('Le registre doit être compris entre 0 et 255.');
+  if(!Number.isInteger(val))throw new TypeError('La valeur doit être un entier compris entre 0 et 255.');
+  if(val<0||val>255)throw new RangeError('La valeur doit être comprise entre 0 et 255.');
   const d=[0xA5,0xB6,0x10,0x06,0x05,reg,0,0,0,val];
   return new Uint8Array([...d,crc(d)]);
 }
