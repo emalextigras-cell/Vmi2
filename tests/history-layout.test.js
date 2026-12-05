@@ -2,15 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('la chronologie est la vue principale et les graphiques deviennent secondaires', async () => {
+test('les graphiques historiques sont regroupés dans Graphiques et la chronologie reste dans Historique', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  const chronology = html.indexOf('id="historyChronology"');
+  const graphSection = html.indexOf('id="graphiques"');
   const charts = html.indexOf('id="historyCharts"');
-  assert.ok(chronology > -1 && charts > chronology);
-  assert.match(html.slice(charts, html.indexOf('</section>', charts)), /id="chartRH"/);
+  const historySection = html.indexOf('<section class="card" id="historique">');
+  const chronology = html.indexOf('id="historyChronology"');
+  const dataSection = html.indexOf('<section class="card data-section" id="donnees"');
+  assert.ok(graphSection > -1 && charts > graphSection && historySection > charts && chronology > historySection);
+  const graphMarkup = html.slice(graphSection, historySection);
+  const historyMarkup = html.slice(historySection, dataSection);
+  assert.match(graphMarkup, /id="chartRH"/);
+  assert.match(graphMarkup, /id="telemetryTransitionTable"/);
+  assert.match(graphMarkup, /class="history-period-controls"/);
+  assert.doesNotMatch(historyMarkup, /id="historyCharts"/);
   assert.match(html, /<details id="historyCharts" class="history-charts" open>/);
-  assert.match(html.slice(charts, html.indexOf('</section>', charts)), /id="telemetryTransitionTable"/);
   assert.match(app, /buildHistoryChronology\(/);
   assert.match(app, /renderHistoryChronologyView\(chronology/);
 });
