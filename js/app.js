@@ -1649,12 +1649,14 @@ function formatDataAge(timestamp){
  return 'il y a '+Math.floor(hours/24)+' j';
 }
 function renderDataOverview(){
+ const now=Date.now();
  const overview=buildDataOverview({
   history:hist,
-  analysisHistory:filterRawDateHistory(hist,MIN_VALID),
+  analysisHistory:filterRawDateHistory(hist,MIN_VALID,now),
   sourceArchives,
   liveSamples,
   stateTelemetry,
+  now,
   formatNumber:fmt,
   formatTimestamp:fmtLocal
  });
@@ -1664,6 +1666,15 @@ function renderDataOverview(){
   : 'Aucun relevé historique local disponible.';
  $('dataStoredCount').textContent=String(overview.storedCount);
  $('dataStoredDetail').textContent=overview.eligibleCount+' admissible(s) à l’analyse · '+overview.excludedCount+' non retenu(s)';
+ const reasons=overview.exclusionReasons;
+ const reasonParts=[];
+ if(reasons.factoryTestCount)reasonParts.push(reasons.factoryTestCount+' essai(s) d’usine');
+ if(reasons.rawDateIneligibleCount)reasonParts.push(reasons.rawDateIneligibleCount+' date(s) brute(s) non admissible(s)');
+ if(reasons.invalidTimestampCount)reasonParts.push(reasons.invalidTimestampCount+' horodatage(s) invalide(s) ou hors période');
+ if(reasons.otherCount)reasonParts.push(reasons.otherCount+' autre(s) exclusion(s)');
+ $('dataExclusionDetail').textContent=overview.excludedCount
+  ? 'Non retenus : '+(reasonParts.join(' · ')||'motif non classé')+'. Les relevés restent conservés.'
+  : 'Aucune exclusion temporelle ou métier dans cet historique.';
  $('dataPeriod').textContent=overview.periodStart==null?'–':fmtLocal(overview.periodStart)+' → '+fmtLocal(overview.periodEnd);
  $('dataLatest').textContent=overview.latestTimestamp==null?'–':fmtLocal(overview.latestTimestamp);
  $('dataLatest').parentElement.querySelector('small').textContent=overview.latestTimestamp==null
