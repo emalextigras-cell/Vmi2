@@ -30,6 +30,7 @@ function median(values) {
 }
 
 function timeRuns(label, operation, iterations = ITERATIONS) {
+  operation(); // échauffement JIT hors mesure
   const samples = [];
   for (let index = 0; index < iterations; index++) {
     const started = performance.now();
@@ -51,17 +52,19 @@ function cloneRows(rows) {
 
 function createSyntheticRows(sourceRows, count) {
   if (!sourceRows.length) throw new Error('Impossible de créer un jeu synthétique sans relevé source.');
-  const latest = sourceRows.reduce((max, row) => Math.max(max, row.t), -Infinity);
+  const validRows = sourceRows.filter(row => Number.isFinite(row?.t) && Number.isFinite(new Date(row.t).getTime()));
+  if (!validRows.length) throw new Error('Aucun relevé avec horodatage valide dans la sauvegarde.');
+  const latest = validRows.reduce((max, row) => Math.max(max, row.t), -Infinity);
   if (!Number.isFinite(latest)) throw new Error('Aucun horodatage numérique exploitable dans la sauvegarde.');
   const start = latest - (count - 1) * 5 * 60 * 1000;
   return Array.from({ length: count }, (_, index) => ({
-    ...sourceRows[index % sourceRows.length],
+    ...validRows[index % validRows.length],
     t: start + index * 5 * 60 * 1000
   }));
 }
 
 function profileDataset(label, rows) {
-  const maxTimestamp = rows.reduce((max, row) => Math.max(max, row.t), -Infinity);
+  const maxTimestamp = rows.reduce((max, row) => Number.isFinite(row?.t) ? Math.max(max, row.t) : max, -Infinity);
   const results = [];
 
   results.push(timeRuns('sélection analytique (période season)', () => {
