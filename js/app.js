@@ -1734,6 +1734,9 @@ function render(){
   });
   renderDashboardDecisionSummary(dashboardSummary);
   const rangeLabel=selectedDate?'jour '+selectedDate:(daysSetting?daysSetting+' derniers jours':'toute la période');
+ document.querySelectorAll('[data-days]').forEach(button=>
+  button.setAttribute('aria-pressed',String(!selectedDate&&Number(button.dataset.days)===daysSetting))
+ );
  $('historyStatus').textContent=`Graphiques : ${data.length} relevés · historique importé / VMI · ${rangeLabel}.`;
  const lastRpm=filterRawDateHistory(hist,MIN_VALID).reverse().find(r=>Number.isFinite(r.rpm));
  $('rpm').textContent=lastRpm?String(lastRpm.rpm):'–';

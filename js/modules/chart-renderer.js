@@ -12,7 +12,6 @@ const viewStates=new Map();
  */
 export function resetChartViews(){viewStates.clear();}
 const fmtTick=(t,withHour)=>{const d=new Date(t);return withHour?`${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}h`:`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${String(d.getFullYear()).slice(2)}`};
-const fmtPoint=(t,daily)=>{const d=new Date(t);return daily?`${pad(d.getHours())}:${pad(d.getMinutes())}`:`${pad(d.getDate())}/${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 /* Conserve les relevés tels quels : aucune valeur manquante n'est interpolée.
    Un point absent ou rejeté crée une interruption visible dans la courbe. */
 /** Normalise les points d'une série en conservant les trous de données.
@@ -120,81 +119,211 @@ function continuityDiagnostics(series){
 function escapeHtml(value){
  return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
+/** Échantillonne une série sur toute sa période, en conservant ses extrémités.
+ * @param {Array<{t:number,v:number|null}>} points Points chronologiques.
+ * @param {number} [maxPoints=24] Nombre maximal de valeurs à présenter.
+ * @returns {Array<{t:number,v:number|null}>} Échantillon réparti sur la période.
+ */
+export function sampleChartPoints(points,maxPoints=24){
+ const valid=(Array.isArray(points)?points:[]).filter(point=>
+  Number.isFinite(point?.t)&&Number.isFinite(point?.v));
+ if(!Number.isSafeInteger(maxPoints)||maxPoints<2||valid.length<=maxPoints)return valid;
+ return Array.from({length:maxPoints},(_,index)=>
+  valid[Math.round(index*(valid.length-1)/(maxPoints-1))]);
+}
+
+/** Lit les valeurs exactes de toutes les séries à un même horodatage.
+ * Une valeur absente reste null ; aucune interpolation n'est effectuée.
+ * @param {number} timestamp Instant sélectionné.
+ * @param {Array<{name:string,points:Array<{t:number,v:number|null}>}>} series Séries affichées, triées par horodatage.
+ * @returns {{timestamp:number,values:Array<{name:string,value:number|null}>}}
+ */
+export function buildChartSelection(timestamp,series){
+ return {
+  timestamp,
+  values:series.map(item=>{
+   let low=0,high=item.points.length;
+   while(low<high){
+    const middle=(low+high)>>1;
+    if(item.points[middle].t<timestamp)low=middle+1;
+    else high=middle;
+   }
+   const point=item.points[low];
+   return {name:item.name,value:point?.t===timestamp&&Number.isFinite(point.v)?point.v:null};
+  })
+ };
+}
+
 function accessibleDataTable(title,series){
- const rows=series.flatMap(s=>s.points.filter(point=>Number.isFinite(point.v)).slice(-12).map(point=>
-  `<tr><th scope="row">${escapeHtml(s.name)}</th><td>${new Date(point.t).toLocaleString('fr-FR')}</td><td>${point.v.toFixed(2).replace('.',',')}</td></tr>`
+ const rows=series.flatMap(item=>sampleChartPoints(item.points).map(point=>
+  `<tr><th scope="row">${escapeHtml(item.name)}</th><td>${new Date(point.t).toLocaleString('fr-FR')}</td><td>${point.v.toFixed(2).replace('.',',')}</td></tr>`
  ));
  if(!rows.length)return '';
- return `<details class="chart-data"><summary>Consulter les valeurs du graphique en tableau (12 derniers points par courbe)</summary><div class="chart-table-scroll"><table><caption>${escapeHtml(title)} — valeurs numériques, relevés les plus récents</caption><thead><tr><th scope="col">Série</th><th scope="col">Date et heure</th><th scope="col">Valeur</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`;
+ const pointCount=series.reduce((sum,item)=>sum+item.points.filter(point=>Number.isFinite(point.v)).length,0);
+ return `<details class="chart-data"><summary>Consulter les valeurs en tableau (échantillon réparti sur la période)</summary><div class="chart-table-scroll"><p class="chart-table-note">${pointCount} valeur(s) disponibles. Jusqu’à 24 points par série, répartis du premier au dernier relevé pour représenter toute la période ; les trous restent expliqués séparément.</p><table><caption>${escapeHtml(title)} — valeurs numériques et horodatages</caption><thead><tr><th scope="col">Série</th><th scope="col">Date et heure</th><th scope="col">Valeur</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`;
 }
+
 function drawChart(id,title,series,selectedDate,$){
- const el=$(id),all=series.flatMap(s=>s.points.filter(p=>Number.isFinite(p.v)));
+ const el=$(id);
+ const view=viewStates.get(id)||{factor:1,center:.5,hiddenSeries:new Set()};
+ if(!(view.hiddenSeries instanceof Set))view.hiddenSeries=new Set();
+ let visibleSeries=series.filter((item,index)=>!view.hiddenSeries.has(index));
+ if(!visibleSeries.length){view.hiddenSeries.clear();visibleSeries=series;}
+ viewStates.set(id,view);
+ const all=visibleSeries.flatMap(item=>item.points.filter(point=>Number.isFinite(point.v)));
  if(!all.length){el.innerHTML='<p class="note">Pas de données disponibles pour cette période.</p>';return}
  const W=700,H=215,L=48,R=12,T=18,B=30;
  const daily=!!selectedDate;
+ const observedBounds=minMax(all.map(point=>point.t));
  let x0,x1;
  if(daily){x0=dayStart(selectedDate);x1=dayStart(shiftDay(selectedDate,1))}
- else{const timeBounds=minMax(all.map(p=>p.t));if(!timeBounds){el.innerHTML='<p class="note">Aucune date exploitable pour cette période.</p>';return}x0=timeBounds.min;x1=timeBounds.max;if(x0===x1)x1=x0+3600000}
+ else{
+  if(!observedBounds){el.innerHTML='<p class="note">Aucune date exploitable pour cette période.</p>';return}
+  x0=observedBounds.min;x1=observedBounds.max;
+  if(x0===x1)x1=x0+3600000;
+ }
  const baseX0=x0,baseX1=x1,baseSpan=baseX1-baseX0;
- const view=viewStates.get(id)||{factor:1,center:.5};viewStates.set(id,view);
  const viewSpan=baseSpan/view.factor;
  x0=baseX0+(baseSpan-viewSpan)*view.center;x1=x0+viewSpan;
- const valueBounds=minMax(all.map(p=>p.v));if(!valueBounds){el.innerHTML='<p class="note">Aucune valeur numérique exploitable pour cette période.</p>';return}let y0=valueBounds.min,y1=valueBounds.max;if(y0===y1){y0-=1;y1+=1}
+ const valueBounds=minMax(all.map(point=>point.v));
+ if(!valueBounds){el.innerHTML='<p class="note">Aucune valeur numérique exploitable pour cette période.</p>';return}
+ let y0=valueBounds.min,y1=valueBounds.max;
+ if(y0===y1){y0-=1;y1+=1}
  const margin=(y1-y0)*.1;y0-=margin;y1+=margin;
- const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+ const X=timestamp=>L+(timestamp-x0)/(x1-x0)*(W-L-R);
+ const Y=value=>T+(1-(value-y0)/(y1-y0))*(H-T-B);
  let svg='';
- for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4,y=Y(v);svg+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-7}" y="${y+3}" text-anchor="end">${v.toFixed(1)}</text>`}
- if(daily){for(let h=0;h<=24;h+=3){const tick=new Date(x0);tick.setHours(h,0,0,0);const x=X(tick.getTime());svg+=`<line class="gridline" x1="${x}" x2="${x}" y1="${T}" y2="${H-B}"/><text x="${x}" y="${H-10}" text-anchor="${h===0?'start':h===24?'end':'middle'}">${pad(h)}h</text>`}}
- else{const span=x1-x0,withHour=span<=3*86400000;for(let i=0;i<=4;i++){const t=x0+span*i/4,x=X(t);svg+=`<text x="${x}" y="${H-10}" text-anchor="${i===0?'start':i===4?'end':'middle'}">${fmtTick(t,withHour)}</text>`}}
- /* seuil de trou calculé série par série : le trait est interrompu quand des relevés manquent */
- const gaps=new Map(),blockedIndexes=new Map();
- for(const s of series){
-  blockedIndexes.set(s,createBlockedTimeIndex(s.points));
-  const dts=[];for(let i=1;i<s.points.length&&dts.length<400;i++)dts.push(s.points[i].t-s.points[i-1].t);
-  dts.sort((a,b)=>a-b);
-  gaps.set(s,Math.max(4*3600000,6*(dts.length?dts[Math.floor(dts.length/2)]:0)));
+ for(let i=0;i<=4;i++){
+  const value=y0+(y1-y0)*i/4,y=Y(value);
+  svg+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-7}" y="${y+3}" text-anchor="end">${value.toFixed(1)}</text>`;
  }
- for(const s of series){
-  /** @type {Array<{t:number,v:number,blocked?:boolean}>} */
-  const pts=s.points.filter(p=>typeof p.v === 'number' && Number.isFinite(p.v));if(!pts.length)continue;
-  const gap=gaps.get(s);
-  // Chaque relevé réel est tracé pour les historiques usuels ; au-delà de 5 000, affichage allégé.
-  const step=pts.length>5000?Math.ceil(pts.length/5000):1;
-  const sel=pts.filter((p,i)=>i%step===0||i===pts.length-1);
-  let d='',/** @type {{t:number,v:number,blocked?:boolean}|null} */ prev=null,segLen=0,dots='';
-  sel.forEach(p=>{
-   const blockedBetween=prev!==null&&hasBlockedBetween(s.points,prev.t,p.t,blockedIndexes.get(s));
-   if(prev===null||p.t-prev.t>gap||blockedBetween){if(segLen===1)dots+=`<circle cx="${X(prev.t).toFixed(1)}" cy="${Y(prev.v).toFixed(1)}" r="1.8" fill="${s.color}"/>`;d+=`M${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`;segLen=1}
-   else{d+=`L${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`;segLen++}
-   prev=p;
-  });
-  if(segLen===1&&prev)dots+=`<circle cx="${X(prev.t).toFixed(1)}" cy="${Y(prev.v).toFixed(1)}" r="1.8" fill="${s.color}"/>`;
-  svg+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.8" stroke-linejoin="round"/>${dots}`;
- }
- const legend=series.map(s=>`<span><i class="dot" style="background:${s.color}"></i>${s.name}</span>`).join('');
- el.innerHTML=`<div class="chart-toolbar"><div class="legend">${legend}</div><div class="zoom-controls"><button type="button" data-zoom="out" aria-label="Dézoomer" ${view.factor<=1?'disabled':''}>−</button><span>${view.factor.toFixed(1).replace('.0','')}×</span><button type="button" data-zoom="in" aria-label="Zoomer" ${view.factor>=20?'disabled':''}>+</button><button type="button" data-zoom="left" aria-label="Déplacer vers la gauche" ${view.factor<=1?'disabled':''}>◀</button><button type="button" data-zoom="right" aria-label="Déplacer vers la droite" ${view.factor<=1?'disabled':''}>▶</button><button type="button" data-zoom="reset" ${view.factor<=1?'disabled':''}>Réinitialiser</button></div></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${svg}<line id="${id}Cur" class="gridline" y1="${T}" y2="${H-B}" x1="0" x2="0" style="display:none"/></svg><div class="tip" aria-hidden="true"></div>${accessibleDataTable(title,series)}${continuityDiagnostics(series)}`;
- el.querySelectorAll('[data-zoom]').forEach(button=>button.addEventListener('click',()=>{const action=button.dataset.zoom;if(action==='in'){view.factor=Math.min(20,view.factor*1.6);}else if(action==='out'){view.factor=Math.max(1,view.factor/1.6);if(view.factor===1)view.center=.5;}else if(action==='left'){view.center=Math.max(0,view.center-.18/view.factor);}else if(action==='right'){view.center=Math.min(1,view.center+.18/view.factor);}else{view.factor=1;view.center=.5;}drawChart(id,title,series,selectedDate,$);}));
- /* Recherche dichotomique : évite de parcourir tout l'historique à chaque mouvement du doigt. */
- const nearest=(points,t)=>{let lo=0,hi=points.length;while(lo<hi){const mid=(lo+hi)>>1;if(points[mid].t<t)lo=mid+1;else hi=mid;}let best=null;for(let k=Math.max(0,lo-1);k<Math.min(points.length,lo+2);k++){const p=points[k];if(Number.isFinite(p.v)){const dd=Math.abs(p.t-t);if(!best||dd<best.dd)best={dd,t:p.t,v:p.v};}}return best;};
- const nearestPoints=series.map(s=>({series:s,points:s.points.filter(p=>Number.isFinite(p.v))}));
- /* Infobulle : pour chaque courbe, le relevé le plus proche du doigt */
- const svgEl=el.querySelector('svg'),tip=el.querySelector('.tip'),cursor=el.querySelector('#'+id+'Cur');
- const move=e=>{
-  const rect=svgEl.getBoundingClientRect(),w=rect.width||W;
-  const tVal=x0+((e.clientX-rect.left)*(W/w)-L)/(W-L-R)*(x1-x0);
-  let txt=null,tShown=null;
-  for(const entry of nearestPoints){
-   const s=entry.series,q=nearest(entry.points,tVal);
-   if(q&&q.dd<=Math.max(1800000,(x1-x0)/50)){if(txt===null){txt=fmtPoint(q.t,daily)+' · ';tShown=q.t}txt+=`${s.name} ${q.v.toFixed(1)}  `}
+ if(daily){
+  for(let hour=0;hour<=24;hour+=3){
+   const tick=new Date(x0);tick.setHours(hour,0,0,0);
+   const x=X(tick.getTime());
+   svg+=`<line class="gridline" x1="${x}" x2="${x}" y1="${T}" y2="${H-B}"/><text x="${x}" y="${H-10}" text-anchor="${hour===0?'start':hour===24?'end':'middle'}">${pad(hour)}h</text>`;
   }
-  if(txt===null)return;
-  tip.textContent=txt.trim();tip.style.display='block';
-  const cr=el.getBoundingClientRect();
-  tip.style.left=Math.max(0,Math.min(e.clientX-cr.left+8,cr.width-tip.offsetWidth-2))+'px';tip.style.top='22px';
-  const cx=X(tShown);cursor.setAttribute('x1',cx);cursor.setAttribute('x2',cx);cursor.style.display='block';
+ }else{
+  const span=x1-x0,withHour=span<=3*86400000;
+  for(let i=0;i<=4;i++){
+   const timestamp=x0+span*i/4,x=X(timestamp);
+   svg+=`<text x="${x}" y="${H-10}" text-anchor="${i===0?'start':i===4?'end':'middle'}">${fmtTick(timestamp,withHour)}</text>`;
+  }
+ }
+ /* Les trous de mesure et les longues interruptions ne sont jamais interpolés. */
+ const gaps=new Map(),blockedIndexes=new Map();
+ for(const item of visibleSeries){
+  blockedIndexes.set(item,createBlockedTimeIndex(item.points));
+  const deltas=[];
+  for(let i=1;i<item.points.length&&deltas.length<400;i++)deltas.push(item.points[i].t-item.points[i-1].t);
+  deltas.sort((a,b)=>a-b);
+  gaps.set(item,Math.max(4*3600000,6*(deltas.length?deltas[Math.floor(deltas.length/2)]:0)));
+ }
+ for(const item of visibleSeries){
+  const points=item.points.filter(point=>typeof point.v==='number'&&Number.isFinite(point.v));
+  if(!points.length)continue;
+  const gap=gaps.get(item);
+  const step=points.length>5000?Math.ceil(points.length/5000):1;
+  const selected=points.filter((point,index)=>index%step===0||index===points.length-1);
+  let path='',/** @type {{t:number,v:number,blocked?:boolean}|null} */ previous=null,segmentLength=0,dots='';
+  selected.forEach(point=>{
+   const blockedBetween=previous!==null&&hasBlockedBetween(item.points,previous.t,point.t,blockedIndexes.get(item));
+   if(previous===null||point.t-previous.t>gap||blockedBetween){
+    if(segmentLength===1)dots+=`<circle cx="${X(previous.t).toFixed(1)}" cy="${Y(previous.v).toFixed(1)}" r="1.8" fill="${item.color}"/>`;
+    path+=`M${X(point.t).toFixed(1)} ${Y(point.v).toFixed(1)}`;
+    segmentLength=1;
+   }else{
+    path+=`L${X(point.t).toFixed(1)} ${Y(point.v).toFixed(1)}`;
+    segmentLength++;
+   }
+   previous=point;
+  });
+  if(segmentLength===1&&previous)dots+=`<circle cx="${X(previous.t).toFixed(1)}" cy="${Y(previous.v).toFixed(1)}" r="1.8" fill="${item.color}"/>`;
+  svg+=`<path d="${path}" fill="none" stroke="${item.color}" stroke-width="1.8" stroke-linejoin="round"/>${dots}`;
+ }
+ const controls=series.map((item,index)=>
+  `<label class="chart-series-option"><input type="checkbox" data-series-index="${index}" ${view.hiddenSeries.has(index)?'':'checked'}><span class="dot" style="background:${item.color}" aria-hidden="true"></span><span>${escapeHtml(item.name)}</span></label>`
+ ).join('');
+ const observedPeriod=observedBounds
+  ?`${new Date(observedBounds.min).toLocaleString('fr-FR')} → ${new Date(observedBounds.max).toLocaleString('fr-FR')}`
+  :'Période indisponible';
+ const selectionTimes=Array.from(new Set(visibleSeries.flatMap(item=>item.points
+  .map(point=>point.t).filter(timestamp=>Number.isFinite(timestamp))))).sort((a,b)=>a-b);
+ const initialIndex=Math.max(0,selectionTimes.length-1);
+ el.innerHTML=`<div class="chart-toolbar">
+  <fieldset class="chart-series-controls"><legend>Séries affichées</legend>${controls}</fieldset>
+  <div class="chart-period-summary"><strong>Période observée</strong><span>${observedPeriod}</span><span>${all.length} valeur(s) · ${visibleSeries.length} série(s) visible(s)</span></div>
+  <div class="zoom-controls"><button type="button" data-zoom="out" aria-label="Dézoomer" ${view.factor<=1?'disabled':''}>−</button><span>${view.factor.toFixed(1).replace('.0','')}×</span><button type="button" data-zoom="in" aria-label="Zoomer" ${view.factor>=20?'disabled':''}>+</button><button type="button" data-zoom="left" aria-label="Déplacer vers la gauche" ${view.factor<=1?'disabled':''}>◀</button><button type="button" data-zoom="right" aria-label="Déplacer vers la droite" ${view.factor<=1?'disabled':''}>▶</button><button type="button" data-zoom="reset" ${view.factor<=1?'disabled':''}>Réinitialiser</button></div>
+ </div>
+ <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(title)}. Période ${escapeHtml(observedPeriod)}. Valeurs et dates accessibles dans le sélecteur et le tableau.">${svg}<line id="${id}Cur" class="gridline" y1="${T}" y2="${H-B}" x1="0" x2="0" style="display:none"/></svg>
+ <div class="chart-point-selector"><label for="${id}Point">Sélectionner un instant du graphique (clavier ou tactile)</label><input id="${id}Point" type="range" min="0" max="${Math.max(0,selectionTimes.length-1)}" value="${initialIndex}" step="1" ${selectionTimes.length<=1?'disabled':''}><output id="${id}Selection" for="${id}Point" role="status" aria-live="polite"></output></div>
+ <div class="tip" aria-hidden="true"></div>${accessibleDataTable(title,visibleSeries)}${continuityDiagnostics(visibleSeries)}`;
+ el.querySelectorAll('[data-zoom]').forEach(button=>button.addEventListener('click',()=>{
+  const action=button.dataset.zoom;
+  if(action==='in')view.factor=Math.min(20,view.factor*1.6);
+  else if(action==='out'){view.factor=Math.max(1,view.factor/1.6);if(view.factor===1)view.center=.5}
+  else if(action==='left')view.center=Math.max(0,view.center-.18/view.factor);
+  else if(action==='right')view.center=Math.min(1,view.center+.18/view.factor);
+  else{view.factor=1;view.center=.5}
+  drawChart(id,title,series,selectedDate,$);
+ }));
+ el.querySelectorAll('[data-series-index]').forEach(input=>input.addEventListener('change',()=>{
+  const index=Number(input.dataset.seriesIndex);
+  if(input.checked)view.hiddenSeries.delete(index);
+  else{
+   if(visibleSeries.length<=1){input.checked=true;return}
+   view.hiddenSeries.add(index);
+  }
+  drawChart(id,title,series,selectedDate,$);
+ }));
+ const svgElement=el.querySelector('svg');
+ const tip=el.querySelector('.tip');
+ const cursor=el.querySelector('#'+id+'Cur');
+ const selectionInput=el.querySelector('#'+id+'Point');
+ const selectionOutput=el.querySelector('#'+id+'Selection');
+ const renderSelection=(index,announce)=>{
+  if(!selectionTimes.length)return;
+  const safeIndex=Math.max(0,Math.min(selectionTimes.length-1,index));
+  const timestamp=selectionTimes[safeIndex];
+  const selection=buildChartSelection(timestamp,visibleSeries);
+  const values=selection.values.map(entry=>
+   `${entry.name} : ${entry.value===null?'non disponible':entry.value.toFixed(1)}`
+  ).join(' · ');
+  const message=`${new Date(timestamp).toLocaleString('fr-FR')} · ${values}`;
+  selectionInput.value=String(safeIndex);
+  selectionOutput.textContent=message;
+  selectionOutput.setAttribute('aria-live',announce?'polite':'off');
+  tip.textContent=message;
+  tip.setAttribute('aria-hidden','false');
+  tip.style.display='block';
+  const x=X(timestamp);
+  cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);cursor.style.display='block';
  };
- svgEl.addEventListener('pointermove',move);svgEl.addEventListener('pointerdown',move);
- svgEl.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){tip.style.display='none';cursor.style.display='none'}});
+ selectionInput.addEventListener('input',()=>renderSelection(Number(selectionInput.value),true));
+ if(selectionTimes.length)renderSelection(initialIndex,true);
+ const move=event=>{
+  const rect=svgElement.getBoundingClientRect(),width=rect.width||W;
+  const timeValue=x0+((event.clientX-rect.left)*(W/width)-L)/(W-L-R)*(x1-x0);
+  let low=0,high=selectionTimes.length;
+  while(low<high){
+   const middle=(low+high)>>1;
+   if(selectionTimes[middle]<timeValue)low=middle+1;
+   else high=middle;
+  }
+  let best=Math.min(low,selectionTimes.length-1);
+  if(low>0&&Math.abs(selectionTimes[low-1]-timeValue)<Math.abs(selectionTimes[best]-timeValue))best=low-1;
+  if(selectionTimes.length)renderSelection(best,false);
+  const container=el.getBoundingClientRect();
+  tip.style.left=Math.max(0,Math.min(event.clientX-container.left+8,container.width-tip.offsetWidth-2))+'px';
+  tip.style.top='22px';
+ };
+ svgElement.addEventListener('pointermove',move);
+ svgElement.addEventListener('pointerdown',move);
+ svgElement.addEventListener('pointerleave',event=>{
+  if(event.pointerType==='mouse'){
+   tip.style.display='none';tip.setAttribute('aria-hidden','true');cursor.style.display='none';
+  }
+ });
 }
 function seriesFor(data,key,name,color,derive=null,invalid=null){
  const points=data.map(r=>{
@@ -228,9 +357,9 @@ export function renderCharts(data,selectedDate,$){
  const viewModel=buildChartViewModel(data,selectedDate);
  const chartData=viewModel.records;
  const chartDate=viewModel.selectedDate;
- drawChart('chartRH','Humidité relative',[
+ drawChart('chartRH','Humidité relative (%)',[
   seriesFor(chartData,'sh','Salon',COLORS[0],r=>isPlausibleHumidity(r.sh)?r.sh:null,r=>Number.isFinite(r.sh)&&!isPlausibleHumidity(r.sh)),seriesFor(chartData,'h1','Sonde résistances',COLORS[1],r=>isPlausibleHumidity(r.h1)?r.h1:null,r=>Number.isFinite(r.h1)&&!isPlausibleHumidity(r.h1)),seriesFor(chartData,'he','Air entrant',COLORS[2],r=>isPlausibleHumidity(r.he)?r.he:null,r=>Number.isFinite(r.he)&&!isPlausibleHumidity(r.he))],chartDate,$);
- drawChart('chartVmiAbs','Humidité absolue exportée par VMI+ (valeurs brutes, unité à confirmer)',[
+ drawChart('chartVmiAbs','Humidité absolue exportée par VMI+ (unité brute non confirmée)',[
   seriesFor(chartData,'vmiAbsP0','P0 sortie résistance',COLORS[1]),
   seriesFor(chartData,'vmiAbsP1','P1 entrée air',COLORS[2])],chartDate,$);
  drawChart('chartHA','Humidité absolue calculée (g/m³)',[
@@ -239,12 +368,12 @@ export function renderCharts(data,selectedDate,$){
   // mais n'est pas mélangée à cette comparaison psychrométrique.
   seriesFor(chartData,'sh','Salon',COLORS[0],r=>isPlausibleTemperature(r.st)&&isPlausibleHumidity(r.sh)?absoluteHumidity(r.st,r.sh):null,r=>(Number.isFinite(r.st)&&!isPlausibleTemperature(r.st))||(Number.isFinite(r.sh)&&!isPlausibleHumidity(r.sh))),
   seriesFor(chartData,'he','Air entrant',COLORS[2],r=>isPlausibleTemperature(r.te)&&isPlausibleHumidity(r.he)?absoluteHumidity(r.te,r.he):null,r=>(Number.isFinite(r.te)&&!isPlausibleTemperature(r.te))||(Number.isFinite(r.he)&&!isPlausibleHumidity(r.he)))],chartDate,$);
- drawChart('chartTemp','Températures',[
+ drawChart('chartTemp','Températures (°C)',[
   // Composition historique V13 : salon, P0 et P1. La température extérieure
   // reste conservée dans les données mais n'élargit pas l'échelle de ce graphique.
   seriesFor(chartData,'st','Salon',COLORS[0],r=>isPlausibleTemperature(r.st)?r.st:null,r=>Number.isFinite(r.st)&&!isPlausibleTemperature(r.st)),
   seriesFor(chartData,'t1','P0 sortie résistance',COLORS[1],r=>isPlausibleTemperature(r.t1)?r.t1:null,r=>Number.isFinite(r.t1)&&!isPlausibleTemperature(r.t1)),
   seriesFor(chartData,'te','P1 entrée air',COLORS[2],r=>isPlausibleTemperature(r.te)?r.te:null,r=>Number.isFinite(r.te)&&!isPlausibleTemperature(r.te))],chartDate,$);
- drawChart('chartRPM','Régime ventilateur',[seriesFor(chartData,'rpm','Régime',COLORS[0])],chartDate,$);
+ drawChart('chartRPM','Régime ventilateur (tr/min)',[seriesFor(chartData,'rpm','Régime',COLORS[0])],chartDate,$);
  drawChart('chartDebit','Débit VMI+ (m³/h)',[seriesFor(chartData,'debit','Débit exporté',COLORS[1])],chartDate,$);
 }

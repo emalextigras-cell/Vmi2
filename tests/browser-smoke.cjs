@@ -111,6 +111,22 @@ async function main() {
     }
     await page.setViewportSize({ width: 1280, height: 900 });
 
+    await page.getByRole('link', { name: 'Historique', exact: true }).click();
+    await page.locator('#historyStatus[role="status"][aria-live="polite"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-days="30"]').getAttribute('aria-pressed'), 'true');
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.locator('#historique').evaluate(element => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth
+      }));
+      assert.ok(
+        dimensions.scrollWidth <= dimensions.clientWidth,
+        `L’écran Historique ne doit pas déborder horizontalement à ${width}px : ${JSON.stringify(dimensions)}`
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+
     await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
     await page.locator('#diagnostic').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#diagnostic');

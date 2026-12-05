@@ -358,13 +358,15 @@
 <section class="card" id="historique">
  <h2>Historique</h2>
  <p class="note">La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
- <div class="row">
-  <b>Jour :</b><button class="outline" id="prev">◀</button><input type="date" id="dayPicker"><button class="outline" id="next">▶</button><button class="outline" id="clearDay">Annuler le jour</button>
+ <div class="history-period-controls" role="group" aria-label="Choix de la période des graphiques et de l’historique">
+  <div class="row">
+   <label for="dayPicker">Jour précis :</label><button class="outline" id="prev" aria-label="Jour précédent">◀</button><input type="date" id="dayPicker"><button class="outline" id="next" aria-label="Jour suivant">▶</button><button class="outline" id="clearDay">Annuler le jour</button>
+  </div>
+  <div class="row">
+   <span class="history-period-label">Période relative :</span><button class="outline" data-days="7" aria-pressed="false">7 jours</button><button class="outline" data-days="30" aria-pressed="true">30 jours</button><button class="outline" data-days="90" aria-pressed="false">90 jours</button><button class="outline" data-days="0" aria-pressed="false">Tout</button>
+  </div>
  </div>
- <div class="row">
-  <b>Période :</b><button class="outline" data-days="7">7 jours</button><button class="outline" data-days="30">30 jours</button><button class="outline" data-days="90">90 jours</button><button class="outline" data-days="0">Tout</button>
- </div>
- <div id="historyStatus" class="status"></div>
+ <div id="historyStatus" class="status" role="status" aria-live="polite"></div>
 
  <div id="fresh" class="advice"></div>
 
@@ -385,9 +387,10 @@
  </details>
  <details id="historyCharts" class="history-charts" open>
   <summary>Explorer les graphiques et la télémétrie</summary>
+  <p class="note">Les séries sont comparables uniquement lorsqu’elles partagent la même unité. Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
- <h3>Humidité absolue exportée par VMI+ (valeurs brutes, unité différente du calcul g/m³ à confirmer)</h3><div id="chartVmiAbs" class="chart"></div>
- <h3>Humidité absolue calculée (g/m³)</h3><div id="chartHA" class="chart"></div>
+ <h3>Humidité absolue exportée par VMI+ (unité brute non confirmée)</h3><p class="note">Valeurs brutes du fichier VMI+ ; l’unité source n’est pas confirmée. Ne pas les comparer directement aux valeurs calculées en g/m³.</p><div id="chartVmiAbs" class="chart"></div>
+ <h3>Humidité absolue calculée (g/m³)</h3><p class="note">Calcul VMI2 à partir de la température et de l’humidité relative de chaque sonde. Ce n’est pas une mesure directe. Pour cette comparaison, les séries affichées sont l’intérieur (Salon) et l’air entrant.</p><div id="chartHA" class="chart"></div>
  <h3>Températures (°C)</h3><div id="chartTemp" class="chart"></div>
  <h3>Régime ventilateur (tr/min)</h3><div id="chartRPM" class="chart"></div>
  <h3>Débit VMI+ (m³/h)</h3><div id="chartDebit" class="chart"></div>
