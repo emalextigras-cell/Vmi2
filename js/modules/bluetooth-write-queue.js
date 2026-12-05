@@ -2,18 +2,76 @@
 
 /**
  * createBleWriteQueue — contrat d'entrée/sortie documenté pour l'analyse statique de l'IDE.
- * @param {{isConnected: Function, getCharacteristic: Function, getConnectionToken?: Function, sleep: Function, onSuccess?: Function, onError?: Function, delayMs?: number}} options Dépendances et paramètres de la file d'écriture BLE.
- * @returns {{write: Function}} File d'écriture séquentielle.
+ * @param {{isConnected: Function, getCharacteristic: Function, getConnectionToken?: Function, getSessionIdentity?: Function, sleep: Function, onSuccess?: Function, onError?: Function, onWriteTimeout?: Function, delayMs?: number, writeTimeoutMs?: number, setTimeoutFn?: Function, clearTimeoutFn?: Function}} options Dépendances et paramètres de la file d'écriture BLE.
+ * @returns {{write: Function, cancelPending: Function}} File d'écriture séquentielle.
  */
 export function createBleWriteQueue({
   isConnected,
   getCharacteristic,
   getConnectionToken = () => null,
+  getSessionIdentity = () => null,
   sleep,
   onSuccess = () => {},
   onError = () => {},
-  delayMs = 350
+  onWriteTimeout = () => {},
+  delayMs = 350,
+  writeTimeoutMs = 5000,
+  setTimeoutFn = setTimeout,
+  clearTimeoutFn = clearTimeout
 }) {
+  if (!Number.isFinite(writeTimeoutMs) || writeTimeoutMs <= 0) {
+    throw new RangeError('writeTimeoutMs doit être un nombre fini strictement positif.');
+  }
+  if (typeof setTimeoutFn !== 'function' || typeof clearTimeoutFn !== 'function') {
+    throw new TypeError('Les fonctions de temporisation BLE doivent être valides.');
+  }
+
+  let cancelActiveWrite = null;
+
+  async function writeWithTimeout(operation, sessionIdentity) {
+    let timer = null;
+    let settled = false;
+    let rejectCancellation;
+    const cancellation = new Promise((resolve, reject) => { rejectCancellation = reject; });
+    const cancel = error => {
+      if (settled) return false;
+      settled = true;
+      rejectCancellation(error);
+      return true;
+    };
+    cancelActiveWrite = cancel;
+    try {
+      await Promise.race([
+        Promise.resolve().then(operation),
+        new Promise((resolve, reject) => {
+          timer = setTimeoutFn(() => {
+            const error = new Error(`Délai dépassé : écriture GATT non terminée en ${writeTimeoutMs} ms. La session doit être fermée et reconnectée manuellement.`);
+            /** @type {Error & {code:string}} */ (error).code = 'BLE_WRITE_TIMEOUT';
+            reject(error);
+          }, writeTimeoutMs);
+        }),
+        cancellation
+      ]);
+    } catch (error) {
+      if (error?.code === 'BLE_WRITE_TIMEOUT') {
+        settled = true;
+        try { await onWriteTimeout(error, sessionIdentity); } catch { /* Préserver l'erreur de timeout initiale. */ }
+      }
+      throw error;
+    } finally {
+      settled = true;
+      if (timer !== null) clearTimeoutFn(timer);
+      if (cancelActiveWrite === cancel) cancelActiveWrite = null;
+    }
+  }
+
+  function cancelPending(error = new Error('Écriture annulée : session Bluetooth terminée.')) {
+    const codedError = /** @type {Error & {code?: string}} */ (error);
+    if (!codedError.code) codedError.code = 'BLE_SESSION_CHANGED';
+    if (!cancelActiveWrite) return false;
+    return cancelActiveWrite(error);
+  }
+
   let tail = Promise.resolve();
 
   function write(bytes) {
@@ -22,6 +80,7 @@ export function createBleWriteQueue({
     const payload = new Uint8Array(bytes);
     // Une écriture appartient à la session active au moment de sa mise en file.
     const connectionToken = getConnectionToken();
+    const sessionIdentity = getSessionIdentity();
     const task = tail.then(async () => {
       const ensureSession = () => {
         if (getConnectionToken() !== connectionToken || !isConnected()) {
@@ -39,18 +98,21 @@ export function createBleWriteQueue({
       const characteristic = getCharacteristic();
       if (!characteristic) throw new Error('Caractéristique Bluetooth indisponible.');
 
-      if (characteristic.properties?.write &&
-          typeof characteristic.writeValueWithResponse === 'function') {
-        await characteristic.writeValueWithResponse(payload);
-      } else if (characteristic.properties?.writeWithoutResponse &&
-                 typeof characteristic.writeValueWithoutResponse === 'function') {
-        await characteristic.writeValueWithoutResponse(payload);
-      } else if (typeof characteristic.writeValue === 'function') {
-        // Repli historique conservé pour les navigateurs exposant l'ancienne API.
-        await characteristic.writeValue(payload);
-      } else {
+      await writeWithTimeout(() => {
+        if (characteristic.properties?.write &&
+            typeof characteristic.writeValueWithResponse === 'function') {
+          return characteristic.writeValueWithResponse(payload);
+        }
+        if (characteristic.properties?.writeWithoutResponse &&
+            typeof characteristic.writeValueWithoutResponse === 'function') {
+          return characteristic.writeValueWithoutResponse(payload);
+        }
+        if (typeof characteristic.writeValue === 'function') {
+          // Repli historique conservé pour les navigateurs exposant l'ancienne API.
+          return characteristic.writeValue(payload);
+        }
         throw new Error('Cette caractéristique Bluetooth ne permet pas l’écriture.');
-      }
+      }, sessionIdentity);
 
       // Une réponse d'écriture tardive ne doit pas valider une ancienne session.
       ensureSession();
@@ -71,5 +133,5 @@ export function createBleWriteQueue({
     return result;
   }
 
-  return { write };
+  return { write, cancelPending };
 }

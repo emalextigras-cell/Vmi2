@@ -161,3 +161,147 @@ test('annule la validation si la connexion tombe pendant le délai de sécurité
   releaseDelay();
   assert.equal(await pending, false);
 });
+
+
+test('une écriture GATT bloquée expire, invalide la session et annule les écritures en attente', async () => {
+  let generation = 7;
+  let connected = true;
+  let timeoutCallback;
+  let releaseWrite;
+  let writeStarted;
+  let writeCalls = 0;
+  let successCalls = 0;
+  const started = new Promise(resolve => { writeStarted = resolve; });
+  const timeoutErrors = [];
+  const queue = createBleWriteQueue({
+    isConnected: () => connected,
+    getConnectionToken: () => generation,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse() {
+        writeCalls++;
+        writeStarted();
+        return new Promise(resolve => { releaseWrite = resolve; });
+      }
+    }),
+    sleep: immediate,
+    writeTimeoutMs: 1200,
+    setTimeoutFn: callback => { timeoutCallback = callback; return 1; },
+    clearTimeoutFn: () => {},
+    onWriteTimeout: error => {
+      timeoutErrors.push(error.code);
+      generation++;
+      connected = false;
+    },
+    onSuccess: () => successCalls++
+  });
+
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await started;
+  timeoutCallback();
+
+  assert.equal(await first, false);
+  assert.equal(await second, false);
+  assert.deepEqual(timeoutErrors, ['BLE_WRITE_TIMEOUT']);
+  assert.equal(writeCalls, 1);
+  assert.equal(successCalls, 0);
+
+  releaseWrite();
+  await Promise.resolve();
+  assert.equal(successCalls, 0);
+});
+
+test('la file reprend uniquement après une nouvelle session explicite', async () => {
+  let generation = 1;
+  let connected = true;
+  let timeoutCallback;
+  let releaseFirstWrite;
+  let writeStarted;
+  let callCount = 0;
+  const started = new Promise(resolve => { writeStarted = resolve; });
+  const queue = createBleWriteQueue({
+    isConnected: () => connected,
+    getConnectionToken: () => generation,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse() {
+        callCount++;
+        if (callCount === 1) {
+          writeStarted();
+          return new Promise(resolve => { releaseFirstWrite = resolve; });
+        }
+        return Promise.resolve();
+      }
+    }),
+    sleep: immediate,
+    writeTimeoutMs: 1000,
+    setTimeoutFn: callback => { timeoutCallback = callback; return 1; },
+    clearTimeoutFn: () => {},
+    onWriteTimeout: () => { generation++; connected = false; }
+  });
+
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await started;
+  timeoutCallback();
+  assert.equal(await first, false);
+  assert.equal(await second, false);
+  assert.equal(callCount, 1);
+
+  releaseFirstWrite();
+  await Promise.resolve();
+  generation++;
+  connected = true;
+  assert.equal(await queue.write(new Uint8Array([3])), true);
+  assert.equal(callCount, 2);
+});
+
+test('refuse une durée de timeout GATT nulle, négative ou non finie', () => {
+  for (const writeTimeoutMs of [0, -1, NaN, Infinity, -Infinity]) {
+    assert.throws(() => createBleWriteQueue({
+      isConnected: () => true,
+      getCharacteristic: () => null,
+      sleep: immediate,
+      writeTimeoutMs
+    }), RangeError);
+  }
+});
+
+
+test('annule immédiatement l’écriture active et les opérations suivantes à la fermeture de session', async () => {
+  let generation = 12;
+  let connected = true;
+  let calls = 0;
+  let releaseWrite;
+  let signalWriteStarted;
+  const writeStarted = new Promise(resolve => { signalWriteStarted = resolve; });
+  const queue = createBleWriteQueue({
+    isConnected: () => connected,
+    getConnectionToken: () => generation,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse() {
+        calls++;
+        signalWriteStarted();
+        return new Promise(resolve => { releaseWrite = resolve; });
+      }
+    }),
+    sleep: immediate
+  });
+
+  const first = queue.write(new Uint8Array([1]));
+  const second = queue.write(new Uint8Array([2]));
+  await writeStarted;
+  connected = false;
+  generation++;
+  assert.equal(queue.cancelPending(new Error('liaison interrompue')), true);
+
+  assert.equal(await first, false);
+  assert.equal(await second, false);
+  assert.equal(calls, 1);
+  releaseWrite();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  assert.equal(queue.cancelPending(), false);
+});

@@ -16,7 +16,9 @@ import { createReconnectHandler } from './bluetooth-runtime.js';
 /**
  * @param {{
  *  navigatorRef?: {bluetooth?: {requestDevice: Function, getDevices?: Function}},
- *  storageRef?: {getItem: Function, setItem: Function}, sleep: Function,
+ *  storageRef?: {getItem: Function, setItem: Function},
+ *  sessionStorageRef?: {getItem: Function, setItem: Function, removeItem: Function} | null,
+ *  writeTimeoutMs?: number, sleep: Function,
  *  setStatus: Function, log: Function, showError: Function,
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
@@ -32,6 +34,8 @@ export function createBluetoothService(deps) {
   const now = deps.now ?? Date.now;
   const setTimeoutFn = deps.setTimeoutFn ?? setTimeout;
   const clearTimeoutFn = deps.clearTimeoutFn ?? clearTimeout;
+  const sessionStorageRef = deps.sessionStorageRef ?? (() => { try { return globalThis.sessionStorage ?? null; } catch { return null; } })();
+  const writeTimeoutLatchKey = 'vmi_gatt_write_timeout_requires_manual_connect';
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
   const clearIntervalFn = deps.clearIntervalFn ?? clearInterval;
 
@@ -52,9 +56,16 @@ export function createBluetoothService(deps) {
   let freshnessTimer = null;
   let pollingToken = null;
   let autoHistoryDone = false;
+  let writeTimeoutRequiresManualConnect = (() => {
+    try { return sessionStorageRef?.getItem(writeTimeoutLatchKey) === '1'; }
+    catch { return false; }
+  })();
 
   const responseGate = createBleResponseGate({
-    onDiagnostic: (category, metadata) => deps.onDiagnostic?.(category, metadata)
+    onDiagnostic: (category, metadata) => {
+      deps.onDiagnostic?.(category, metadata);
+      if (category === 'response_timeout') disconnectAfterCorrelationLoss();
+    }
   });
   const connected = () => !!(
     characteristicCommand && device && device.gatt && device.gatt.connected
@@ -64,8 +75,30 @@ export function createBluetoothService(deps) {
     isConnected: connected,
     getCharacteristic: () => characteristicCommand,
     getConnectionToken: () => generation,
+    getSessionIdentity: () => device,
     sleep: deps.sleep,
+    writeTimeoutMs: deps.writeTimeoutMs ?? 5000,
+    setTimeoutFn,
+    clearTimeoutFn,
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
+    onWriteTimeout: (error, writeDevice) => {
+      if (writeDevice !== device) return;
+      const failedDevice = device;
+      writeTimeoutRequiresManualConnect = true;
+      try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
+      manualDisconnect = true;
+      cleanupConnection();
+      deps.onManualConnectSettled(false);
+      deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: deps.writeTimeoutMs ?? 5000, errorName: error?.name || 'Error' });
+      deps.setStatus('Résultat indéterminé : la VMI a peut-être reçu la commande. Ne fais pas de nouvel envoi avant vérification de son état. Reconnexion manuelle requise.');
+      if (failedDevice?.gatt?.connected) {
+        try { failedDevice.gatt.disconnect(); }
+        catch (disconnectError) {
+          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
+          deps.log('Échec de fermeture GATT après timeout d’écriture : ' + (disconnectError?.message || disconnectError));
+        }
+      }
+    },
     onError: error => {
       if (error && error.code === 'BLE_SESSION_CHANGED') {
         deps.log('Commande Bluetooth en attente annulée après changement de session.');
@@ -85,9 +118,28 @@ export function createBluetoothService(deps) {
   }
 
   function disconnectAfterCorrelationLoss() {
-    if (!responseGate.isInvalidated || !connected()) return;
-    deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
-    device.gatt.disconnect();
+    if (!responseGate.isInvalidated) return;
+    const failedDevice = device;
+    const wasConnected = connected();
+    const needsManualConnect = !writeTimeoutRequiresManualConnect;
+    writeTimeoutRequiresManualConnect = true;
+    try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
+    manualDisconnect = true;
+    clearTimeoutFn(reconnectTimer);
+    reconnectTimer = null;
+    if (wasConnected || characteristicCommand || notificationHandler || disconnectHandler) {
+      deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
+      cleanupConnection();
+    }
+    if (failedDevice?.gatt?.connected) {
+      try { failedDevice.gatt.disconnect(); }
+      catch (error) {
+        deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+        deps.log('Échec de fermeture GATT après perte de corrélation : ' + (error.message || error));
+      }
+    }
+    if (needsManualConnect) deps.onManualConnectSettled(false);
+    deps.setStatus('Réponse VMI absente : résultat indéterminé, la demande a peut-être été reçue. Ne fais pas de nouvel envoi avant vérification de l’état. Reconnexion manuelle requise.');
   }
 
   async function sendAndWait(register, value, expectedKind = BLE_RESPONSE_KIND_BY_REGISTER[register], timeoutMs = 5000) {
@@ -101,21 +153,24 @@ export function createBluetoothService(deps) {
       return { written: false, responded: false };
     }
     const response = responseGate.waitFor(expectedKind, timeoutMs);
+    const responseOutcome = response.then(
+      responseValue => ({ responseValue }),
+      error => ({ error })
+    );
     const written = await send(register, value);
     if (!written) {
       responseGate.cancel(new Error('Écriture BLE non confirmée.'));
-      await response.catch(() => {});
+      await responseOutcome;
       disconnectAfterCorrelationLoss();
       return { written: false, responded: false };
     }
-    try {
-      const valueReceived = await response;
-      return { written: true, responded: true, response: valueReceived };
-    } catch (error) {
-      deps.log('Réponse VMI attendue absente : ' + (error.message || error));
+    const outcome = await responseOutcome;
+    if ('error' in outcome) {
+      deps.log('Réponse VMI attendue absente : ' + (outcome.error.message || outcome.error));
       disconnectAfterCorrelationLoss();
       return { written: true, responded: false, response: null };
     }
+    return { written: true, responded: true, response: outcome.responseValue };
   }
 
   async function writeFrameAndWait(bytes, expectedKind, timeoutMs = 5000) {
@@ -128,21 +183,24 @@ export function createBluetoothService(deps) {
       return false;
     }
     const response = responseGate.waitFor(expectedKind, timeoutMs);
+    const responseOutcome = response.then(
+      responseValue => ({ responseValue }),
+      error => ({ error })
+    );
     const written = await writeFrame(bytes);
     if (!written) {
       responseGate.cancel(new Error('Écriture BLE non confirmée.'));
-      await response.catch(() => {});
+      await responseOutcome;
       disconnectAfterCorrelationLoss();
       return false;
     }
-    try {
-      await response;
-      return true;
-    } catch (error) {
-      deps.log('Accusé VMI absent : ' + (error.message || error));
+    const outcome = await responseOutcome;
+    if ('error' in outcome) {
+      deps.log('Accusé VMI absent : ' + (outcome.error.message || outcome.error));
       disconnectAfterCorrelationLoss();
       return false;
     }
+    return true;
   }
 
   async function setClock(date = new Date()) {
@@ -168,6 +226,14 @@ export function createBluetoothService(deps) {
   }
 
   function cleanupConnection() {
+    const writeWasPending = writeQueue.cancelPending(new Error('Écriture annulée : session Bluetooth terminée.'));
+    if (writeWasPending && !writeTimeoutRequiresManualConnect) {
+      writeTimeoutRequiresManualConnect = true;
+      try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
+      manualDisconnect = true;
+      deps.onManualConnectSettled(false);
+      deps.onDiagnostic?.('gatt_write_interrupted', {});
+    }
     generation++;
     responseGate.cancel(new Error('Session Bluetooth terminée.'));
     clearIntervalFn(freshnessTimer);
@@ -176,6 +242,7 @@ export function createBluetoothService(deps) {
     staleDisconnectRequested = false;
     clearIntervalFn(pollTimer);
     clearTimeoutFn(reconnectTimer);
+    reconnectTimer = null;
     pollingToken = null;
     deps.onSessionCleanup();
     detachListeners();
@@ -306,6 +373,8 @@ export function createBluetoothService(deps) {
       }
       responseGate.reset();
       connectedAt = now();
+      writeTimeoutRequiresManualConnect = false;
+      try { sessionStorageRef?.removeItem(writeTimeoutLatchKey); } catch {}
       staleDisconnectRequested = false;
       deps.setStatus('Connecté à ' + (device.name || 'la VMI') + '. Synchronisation des données…', true);
       deps.onConnected({ token, device: targetDevice });
@@ -404,6 +473,10 @@ export function createBluetoothService(deps) {
 
   async function autoConnectAuthorizedDevice() {
     const intent = connectionIntent;
+    if (writeTimeoutRequiresManualConnect) {
+      deps.setStatus('Une opération Bluetooth est restée sans confirmation. Vérifie l’état de la VMI, puis appuie sur « Se connecter ».');
+      return;
+    }
     if (connectionRequestPending) return;
     if (!navigatorRef.bluetooth || typeof navigatorRef.bluetooth.getDevices !== 'function') {
       deps.setStatus('Autorisation Bluetooth requise : appuie sur « Se connecter ».');

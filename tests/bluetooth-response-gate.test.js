@@ -86,3 +86,25 @@ test('une notification ne traverse jamais une session invalidée puis réinitial
   assert.equal(gate.notify('state', { fresh: true }), true);
   assert.deepEqual(await waiting, { fresh: true });
 });
+
+
+test('invalide la corrélation avant de notifier le diagnostic de timeout', async () => {
+  let gate;
+  const observed = [];
+  gate = createBleResponseGate({
+    onDiagnostic: (category, metadata) => observed.push({
+      category,
+      metadata,
+      invalidated: gate.isInvalidated,
+      pendingKind: gate.pendingKind
+    })
+  });
+
+  await assert.rejects(gate.waitFor('state', 5), /reconnexion requise/);
+  assert.deepEqual(observed, [{
+    category: 'response_timeout',
+    metadata: { expectedKind: 'state', timeoutMs: 5 },
+    invalidated: true,
+    pendingKind: null
+  }]);
+});

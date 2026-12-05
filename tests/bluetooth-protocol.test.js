@@ -26,3 +26,16 @@ test('crc correspond au dernier octet des trames capturées', () => {
   const clock = [0xA5, 0xB6, 0x1A, 0x06, 0x06, 0x1A, 0x0B, 0x0C, 0x0E, 0x1F, 0x00];
   assert.equal(crc(clock), 0x16);
 });
+
+test('frame accepte les octets aux bornes inclusives', () => {
+  assert.equal(hex(frame(0, 0)).slice(10, 12), '00');
+  assert.equal(frame(255, 255)[5], 255);
+  assert.equal(frame(255, 255)[9], 255);
+});
+
+test('frame refuse les registres et valeurs non entiers ou hors plage octet', () => {
+  for (const value of [-1, 256, 1.5, NaN, Infinity, -Infinity, '1', null]) {
+    assert.throws(() => frame(value, 0), RangeError);
+    assert.throws(() => frame(0, value), RangeError);
+  }
+});
