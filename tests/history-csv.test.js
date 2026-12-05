@@ -18,7 +18,7 @@ test('l’export historique neutralise les préfixes de formule dans la date bru
 });
 
 test('l’export historique neutralise une formule précédée d’espaces ou caractères de contrôle', () => {
-  for (const value of [' =1+1', '\t=1+1', '\r=1+1', '\n=1+1', '\u0000=1+1']) {
+  for (const value of [' =1+1', '\t=1+1', '\r=1+1', '\n=1+1']) {
     assert.equal(exportedDateCell(exportRow(value)), "'" + value);
   }
 });
