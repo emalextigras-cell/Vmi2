@@ -90,7 +90,7 @@ export function createBluetoothService(deps) {
       cleanupConnection();
       deps.onManualConnectSettled(false);
       deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: deps.writeTimeoutMs ?? 5000, errorName: error?.name || 'Error' });
-      deps.setStatus('Écriture Bluetooth expirée : reconnexion manuelle requise.');
+      deps.setStatus('Résultat indéterminé : la VMI a peut-être reçu la commande. Ne fais pas de nouvel envoi avant vérification de son état. Reconnexion manuelle requise.');
       if (failedDevice?.gatt?.connected) {
         try { failedDevice.gatt.disconnect(); }
         catch (disconnectError) {
@@ -139,7 +139,7 @@ export function createBluetoothService(deps) {
       }
     }
     if (needsManualConnect) deps.onManualConnectSettled(false);
-    deps.setStatus('Session BLE invalidée. Reconnexion manuelle requise.');
+    deps.setStatus('Réponse VMI absente : résultat indéterminé, la demande a peut-être été reçue. Ne fais pas de nouvel envoi avant vérification de l’état. Reconnexion manuelle requise.');
   }
 
   async function sendAndWait(register, value, expectedKind = BLE_RESPONSE_KIND_BY_REGISTER[register], timeoutMs = 5000) {
@@ -474,7 +474,7 @@ export function createBluetoothService(deps) {
   async function autoConnectAuthorizedDevice() {
     const intent = connectionIntent;
     if (writeTimeoutRequiresManualConnect) {
-      deps.setStatus('Une écriture Bluetooth a expiré. Appuie sur « Se connecter » pour rétablir explicitement la liaison.');
+      deps.setStatus('Une opération Bluetooth est restée sans confirmation. Vérifie l’état de la VMI, puis appuie sur « Se connecter ».');
       return;
     }
     if (connectionRequestPending) return;
