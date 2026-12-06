@@ -133,6 +133,32 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.ok(h.statuses.includes('Connexion impossible.'));
 });
 
+test('identifie une erreur NotSupportedError lors de l’activation des notifications de télémesure', async () => {
+  const failure = new Error('notifications non prises en charge');
+  failure.name = 'NotSupportedError';
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() { throw failure; }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server });
+
+  await h.service.connectBLE();
+
+  assert.deepEqual(h.diagnostics[0], {
+    category: 'gatt_connect_error',
+    metadata: { errorName: 'NotSupportedError', stage: 'notifications.telemetry' }
+  });
+  assert.ok(h.statuses.some(status => status.includes('activation des notifications de télémesure')));
+  assert.equal(h.device.gatt.connected, false);
+});
+
 test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', async () => {
   const failure = new Error('service indisponible');
   const closeFailure = new Error('déconnexion refusée');
