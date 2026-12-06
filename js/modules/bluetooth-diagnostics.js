@@ -149,5 +149,5 @@ export function formatBleDiagnosticSnapshot(snapshot = {}) {
     ].filter(Boolean);
     lines.push(`  +${Math.round((event.offsetMs || 0) / 1000)} s · ${BLE_DIAGNOSTIC_CATEGORIES[event.category] || 'Événement'}${details.length ? ' · ' + details.join(' · ') : ''}`);
   }
-  return lines.join('\\n');
+  return lines.join('\n');
 }
