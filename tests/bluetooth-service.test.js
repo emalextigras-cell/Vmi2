@@ -127,10 +127,10 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.equal(h.disconnectedWhileListenerAttached, false);
   assert.equal(h.cleanupCalls, 1);
   assert.deepEqual(h.diagnostics[0], {
-    category: 'gatt_connect_error', metadata: { errorName: 'Error' }
+    category: 'gatt_connect_error', metadata: { errorName: 'Error', stage: 'service.command' }
   });
   assert.equal(h.errors.find(error => error instanceof Error), failure);
-  assert.ok(h.statuses.includes('Connexion impossible.'));
+  assert.ok(h.statuses.some(status => status.includes('découverte du service de commande')));
 });
 
 test('identifie une erreur NotSupportedError lors de l’activation des notifications de télémesure', async () => {
