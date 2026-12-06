@@ -414,10 +414,10 @@ export function createBluetoothService(deps) {
       const timeoutPromise = new Promise((resolve, reject) => {
         timeoutId = setTimeoutFn(() => {
           connectionTimedOut = true;
-          const error = new Error('Délai maximal de connexion GATT dépassé.');
-          error.name = 'TimeoutError';
-          error.stage = activeConnectionStage;
-          error.timeoutMs = connectionTimeoutMs;
+          const error = Object.assign(
+            new Error('Délai maximal de connexion GATT dépassé.'),
+            { name: 'TimeoutError', stage: activeConnectionStage, timeoutMs: connectionTimeoutMs }
+          );
           reject(error);
         }, connectionTimeoutMs);
       });
