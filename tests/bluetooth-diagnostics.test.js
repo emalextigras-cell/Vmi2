@@ -75,9 +75,12 @@ test('ne conserve ni octets bruts, ni payload, ni mesures, ni identifiant de pé
 test('formate un résumé lisible sans exposer de payload', () => {
   const tracker = createBleDiagnosticTracker({ now: () => 1000 });
   tracker.record('frame_invalid_checksum', { type: 0x30, length: 116, reason: 'checksum' });
+  tracker.record('gatt_connect_error', { errorName: 'NotSupportedError', stage: 'notifications.telemetry' });
   const output = formatBleDiagnosticSnapshot(tracker.snapshot());
   assert.match(output, /XOR invalides : 1/);
   assert.match(output, /type 0x30/);
   assert.match(output, /116 octets/);
+  assert.match(output, /NotSupportedError/);
+  assert.match(output, /étape notifications.telemetry/);
   assert.doesNotMatch(output, /payload|A5 B6/);
 });
