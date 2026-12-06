@@ -456,11 +456,12 @@ export function createBluetoothService(deps) {
       return true;
     } catch (error) {
       if (!sessionIsCurrent(token, targetDevice)) return false;
-      deps.onDiagnostic?.('gatt_connect_error', {
+      const diagnostic = {
         errorName: error?.name || 'Error',
-        stage: error?.stage || activeConnectionStage,
-        timeoutMs: error?.timeoutMs
-      });
+        stage: error?.stage || activeConnectionStage
+      };
+      if (error?.timeoutMs !== undefined) diagnostic.timeoutMs = error.timeoutMs;
+      deps.onDiagnostic?.('gatt_connect_error', diagnostic);
       cleanupConnection();
       if (targetDevice.gatt && targetDevice.gatt.connected) {
         try {
