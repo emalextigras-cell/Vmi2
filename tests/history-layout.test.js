@@ -16,6 +16,9 @@ test('les graphiques historiques sont regroupés dans Graphiques et la chronolog
   assert.match(graphMarkup, /id="chartRH"/);
   assert.match(graphMarkup, /id="telemetryTransitionTable"/);
   assert.match(graphMarkup, /class="history-period-controls"/);
+  assert.match(graphMarkup, /id="dayPicker"/, 'Le sélecteur commun doit rester dans Graphiques');
+  assert.match(historyMarkup, /href="#dayPicker">modifier la période dans Graphiques<\/a>/i, 'Historique doit proposer un accès explicite au filtre partagé');
+  assert.match(historyMarkup, /période de la chronologie est partagée avec les graphiques/i);
   assert.doesNotMatch(historyMarkup, /id="historyCharts"/);
   assert.match(html, /<details id="historyCharts" class="history-charts" open>/);
   assert.match(app, /buildHistoryChronology\(/);
