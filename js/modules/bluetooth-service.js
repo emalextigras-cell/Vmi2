@@ -18,7 +18,7 @@ import { createReconnectHandler } from './bluetooth-runtime.js';
  *  navigatorRef?: {bluetooth?: {requestDevice: Function, getDevices?: Function}},
  *  storageRef?: {getItem: Function, setItem: Function},
  *  sessionStorageRef?: {getItem: Function, setItem: Function, removeItem: Function} | null,
- *  writeTimeoutMs?: number, sleep: Function,
+ *  writeTimeoutMs?: number, connectionTimeoutMs?: number, sleep: Function,
  *  setStatus: Function, log: Function, showError: Function,
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
@@ -36,6 +36,8 @@ export function createBluetoothService(deps) {
   const clearTimeoutFn = deps.clearTimeoutFn ?? clearTimeout;
   const sessionStorageRef = deps.sessionStorageRef ?? (() => { try { return globalThis.sessionStorage ?? null; } catch { return null; } })();
   const writeTimeoutLatchKey = 'vmi_gatt_write_timeout_requires_manual_connect';
+  const connectionTimeoutMs = Number.isFinite(deps.connectionTimeoutMs) && deps.connectionTimeoutMs > 0
+    ? deps.connectionTimeoutMs : 30000;
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
   const clearIntervalFn = deps.clearIntervalFn ?? clearInterval;
 
@@ -326,13 +328,17 @@ export function createBluetoothService(deps) {
     return token === generation && device === expectedDevice;
   }
 
-  async function connectCharacteristics(server, token, targetDevice) {
+  async function connectCharacteristics(server, token, targetDevice, setStage) {
+    setStage('service.command');
     const serviceCommand = await server.getPrimaryService(SVC_C);
     if (!sessionIsCurrent(token, targetDevice)) return false;
+    setStage('characteristic.command');
     const command = await serviceCommand.getCharacteristic(CH_C);
     if (!sessionIsCurrent(token, targetDevice)) return false;
+    setStage('service.telemetry');
     const serviceTelemetry = await server.getPrimaryService(SVC_T);
     if (!sessionIsCurrent(token, targetDevice)) return false;
+    setStage('characteristic.telemetry');
     const telemetry = await serviceTelemetry.getCharacteristic(CH_T);
     if (!sessionIsCurrent(token, targetDevice)) return false;
 
@@ -344,13 +350,15 @@ export function createBluetoothService(deps) {
     notificationCharacteristics = [telemetry, command];
     telemetry.addEventListener('characteristicvaluechanged', notificationHandler);
     command.addEventListener('characteristicvaluechanged', notificationHandler);
+    setStage('notifications.telemetry');
     await telemetry.startNotifications();
     if (!sessionIsCurrent(token, targetDevice)) return false;
+    setStage('notifications.command');
     try {
       await command.startNotifications();
     } catch (error) {
       if (!sessionIsCurrent(token, targetDevice)) return false;
-      deps.onDiagnostic?.('gatt_notifications_error', { errorName: error?.name || 'Error' });
+      deps.onDiagnostic?.('gatt_notifications_error', { errorName: error?.name || 'Error', stage: 'notifications.command' });
       deps.log('Notifications canal commande non disponibles : ' + error.message);
     }
     if (!sessionIsCurrent(token, targetDevice)) return false;
@@ -377,6 +385,12 @@ export function createBluetoothService(deps) {
     generation++;
     const token = generation;
     const isCurrent = () => sessionIsCurrent(token, targetDevice) && intent === connectionIntent;
+    let activeConnectionStage = 'gatt.connect';
+    let connectionTimedOut = false;
+    let timeoutId = null;
+    const setStage = stage => {
+      if (stage) activeConnectionStage = stage;
+    };
     clearTimeoutFn(reconnectTimer);
     detachListeners();
     characteristicCommand = null;
@@ -389,12 +403,38 @@ export function createBluetoothService(deps) {
     device.addEventListener('gattserverdisconnected', disconnectHandler);
     deps.setStatus('Connexion à ' + (device.name || 'la VMI') + '…');
     try {
-      const server = await device.gatt.connect();
-      if (!isCurrent()) {
-        if (sessionIsCurrent(token, targetDevice)) cleanupConnection();
-        return false;
-      }
-      const ready = await connectCharacteristics(server, token, targetDevice);
+      const setupPromise = (async () => {
+        setStage('gatt.connect');
+        const server = await targetDevice.gatt.connect();
+        if (!isCurrent()) return false;
+        const ready = await connectCharacteristics(server, token, targetDevice, setStage);
+        if (!ready || !isCurrent()) return false;
+        return true;
+      })();
+      const timeoutPromise = new Promise((resolve, reject) => {
+        timeoutId = setTimeoutFn(() => {
+          connectionTimedOut = true;
+          const error = Object.assign(
+            new Error('Délai maximal de connexion GATT dépassé.'),
+            { name: 'TimeoutError', stage: activeConnectionStage, timeoutMs: connectionTimeoutMs }
+          );
+          reject(error);
+        }, connectionTimeoutMs);
+      });
+      const closeLateConnection = () => {
+        if (!connectionTimedOut || !targetDevice.gatt?.connected) return;
+        try {
+          targetDevice.gatt.disconnect();
+        } catch (disconnectError) {
+          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
+          deps.log('Échec de fermeture GATT après résolution tardive : ' +
+            (disconnectError.message || disconnectError));
+        }
+      };
+      // Une promesse Web Bluetooth peut se résoudre après le timeout. Elle ne
+      // doit jamais réactiver une session devenue obsolète ni laisser le lien ouvert.
+      setupPromise.then(closeLateConnection, closeLateConnection);
+      const ready = await Promise.race([setupPromise, timeoutPromise]);
       if (!ready || !isCurrent()) {
         if (sessionIsCurrent(token, targetDevice)) cleanupConnection();
         return false;
@@ -416,7 +456,12 @@ export function createBluetoothService(deps) {
       return true;
     } catch (error) {
       if (!sessionIsCurrent(token, targetDevice)) return false;
-      deps.onDiagnostic?.('gatt_connect_error', { errorName: error?.name || 'Error' });
+      const diagnostic = {
+        errorName: error?.name || 'Error',
+        stage: error?.stage || activeConnectionStage
+      };
+      if (error?.timeoutMs !== undefined) diagnostic.timeoutMs = error.timeoutMs;
+      deps.onDiagnostic?.('gatt_connect_error', diagnostic);
       cleanupConnection();
       if (targetDevice.gatt && targetDevice.gatt.connected) {
         try {
@@ -429,9 +474,10 @@ export function createBluetoothService(deps) {
       }
       if (intent !== connectionIntent) return false;
       throw error;
+    } finally {
+      clearTimeoutFn(timeoutId);
     }
   }
-
   function onDisconnect() {
     const wasIntentional = intentionalDisconnect;
     if (!wasIntentional && !manualDisconnect) {
