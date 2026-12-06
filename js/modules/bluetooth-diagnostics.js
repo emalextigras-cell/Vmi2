@@ -15,6 +15,9 @@ export const BLE_DIAGNOSTIC_CATEGORIES = Object.freeze({
   response_timeout: 'Timeouts de réponse',
   gatt_connect_error: 'Erreurs de connexion GATT',
   gatt_notifications_error: 'Erreurs d’activation des notifications',
+  gatt_write_error: 'Erreurs d’écriture GATT',
+  gatt_write_timeout: 'Timeouts d’écriture GATT',
+  gatt_write_interrupted: 'Écritures GATT interrompues',
   gatt_disconnect_unexpected: 'Déconnexions GATT inattendues',
   gatt_disconnect_error: 'Erreurs de fermeture GATT'
 });
