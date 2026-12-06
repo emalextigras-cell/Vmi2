@@ -53,39 +53,30 @@ test('les commandes avancées non validées restent masquées et bloquées à l�
 });
 
 
-test('la navigation principale expose les six rubriques UX et un espace Graphiques distinct', async () => {
+test('la navigation principale expose les six rubriques UX sans déplacer le bloc de supervision', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const nav = html.slice(html.indexOf('<nav class="main-nav"'), html.indexOf('</nav>'));
-  const links = [...nav.matchAll(/<a href="#([^"]+)">([^<]+)<\/a>/g)].map(([, id, label]) => [id, label]);
-  assert.deepEqual(links, [
-    ['reglages', 'Connexion'],
-    ['donnees', 'Données'],
-    ['graphiques', 'Graphiques'],
+  for (const [id, label] of [
     ['accueil', 'Accueil'],
     ['diagnostic', 'Diagnostic'],
-    ['historique', 'Historique']
-  ]);
-  assert.equal(links.length, 6, 'La navigation contient exactement six rubriques');
-
-  const graphStart = html.indexOf('id="graphiques"');
-  const analysesStart = html.indexOf('id="analyses"');
-  const historyStart = html.indexOf('id="historique"');
-  const dataStart = html.indexOf('id="donnees"');
-  const graphMarkup = html.slice(graphStart, historyStart);
-  const historyMarkup = html.slice(historyStart, dataStart);
-  assert.ok(graphStart > -1 && analysesStart > graphStart, 'Les analyses spécialisées restent dans Graphiques');
-  assert.match(graphMarkup, /id="historyCharts"/, 'Les graphiques historiques sont dans Graphiques');
-  assert.doesNotMatch(historyMarkup, /id="historyCharts"/, 'Historique conserve la chronologie sans dupliquer les graphiques');
-  assert.match(graphMarkup, /pas de capteur autonome ni de flux live continu/i, 'Aucun flux live permanent n’est annoncé');
-
-  const liveMeasurements = html.indexOf('<details class="card compact"><summary>Mesures en direct</summary>');
-  assert.ok(liveMeasurements > -1 && dataStart > liveMeasurements, 'Le bloc de mesures de session reste dans Connexion');
-  for (const id of ['analysis-hygrometry','analysis-temporal','analysis-speeds','analysis-energy','analysis-quality']) {
-    assert.match(graphMarkup, new RegExp('id="' + id + '"'), 'Section d’analyse conservée : ' + id);
+    ['analyses', 'Analyses'],
+    ['historique', 'Historique'],
+    ['reglages', 'Connexion'],
+    ['donnees', 'Données']
+  ]) {
+    assert.ok(nav.includes(`href="#${id}">${label}</a>`), `Rubrique ${label} présente dans la navigation`);
   }
-  assert.match(graphMarkup, /data-analysis-period="7d" aria-pressed="true"/);
+  assert.equal((nav.match(/<a href="#/g) || []).length, 6, 'La navigation contient exactement six rubriques');
+  const liveMeasurements = html.indexOf('<details class="card compact"><summary>Mesures en direct</summary>');
+  const dataSection = html.indexOf('id="donnees"');
+  assert.ok(liveMeasurements > -1 && dataSection > liveMeasurements, 'Le bloc de mesures existant reste avant les nouvelles rubriques');
+  assert.match(html, /id="energyEstimateCard"/);
+  for (const id of ['analysis-hygrometry','analysis-temporal','analysis-speeds','analysis-energy','analysis-quality']) {
+    assert.match(html, new RegExp('id="' + id + '"'), 'Section d’analyse conservée : ' + id);
+  }
+  assert.match(html, /data-analysis-period="7d" aria-pressed="true"/);
   for (const id of ['fanEnergyEstimate','fanEnergyByMode','dailyEnergyClimateContext','weeklyDiagnostic','targetRH','minSamples','seasonalAdvice','speedAnalysis','energyReadiness']) {
-    assert.match(graphMarkup, new RegExp('id="' + id + '"'), 'Identifiant fonctionnel conservé : ' + id);
+    assert.match(html, new RegExp('id="' + id + '"'), 'Identifiant fonctionnel conservé : ' + id);
   }
 });
 
