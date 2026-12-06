@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('la navigation principale expose les six rubriques UX validées', async () => {
+test('la navigation principale expose les six rubriques UX validées dans l’ordre décidé', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const navStart = html.indexOf('<nav class="main-nav"');
   const navEnd = html.indexOf('</nav>', navStart);
@@ -16,15 +16,18 @@ test('la navigation principale expose les six rubriques UX validées', async () 
   }));
 
   assert.deepEqual(links, [
+    { id: 'reglages', label: 'Connexion' },
+    { id: 'donnees', label: 'Données' },
+    { id: 'graphiques', label: 'Graphiques' },
     { id: 'accueil', label: 'Accueil' },
     { id: 'diagnostic', label: 'Diagnostic' },
-    { id: 'analyses', label: 'Analyses' },
-    { id: 'historique', label: 'Historique' },
-    { id: 'reglages', label: 'Connexion' },
-    { id: 'donnees', label: 'Données' }
+    { id: 'historique', label: 'Historique' }
   ]);
 
   for (const { id } of links) {
     assert.match(html, new RegExp('id="' + id + '"'), 'cible #' + id + ' présente');
   }
+  const graphStart = html.indexOf('id="graphiques"');
+  const historyStart = html.indexOf('<section class="card" id="historique">');
+  assert.ok(graphStart > -1 && historyStart > graphStart, 'Graphiques précède la chronologie Historique');
 });
