@@ -82,7 +82,11 @@ export function createBluetoothService(deps) {
       const register = payload[5];
       return {
         stage: 'gatt.write',
-        operation: [0x03, 0x06, 0x07].includes(register) ? 'register-read' : 'manual-register-write',
+        operation: [0x2C, 0x20, 0x22].includes(register)
+          ? 'history-transfer'
+          : [0x03, 0x06, 0x07].includes(register)
+            ? 'register-read'
+            : 'manual-register-write',
         register
       };
     }
