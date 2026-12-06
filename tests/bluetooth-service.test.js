@@ -515,3 +515,85 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
   assert.equal(h.disconnectCalls, 1);
   assert.ok(h.manualConnectSettled.includes(false));
 });
+
+
+for (const blockedStage of [
+  'service.command',
+  'characteristic.command',
+  'service.telemetry',
+  'characteristic.telemetry',
+  'notifications.telemetry',
+  'notifications.command'
+]) {
+  test(`le watchdog ferme proprement une préparation GATT bloquée à l’étape ${blockedStage}`, async () => {
+    const makeCharacteristic = () => ({
+      properties: { write: true },
+      addEventListener() {},
+      removeEventListener() {},
+      async startNotifications() {},
+      async writeValueWithResponse() {}
+    });
+    const command = makeCharacteristic();
+    const telemetry = makeCharacteristic();
+    let serviceCalls = 0;
+    let characteristicCalls = 0;
+    const server = {
+      getPrimaryService: async () => {
+        serviceCalls++;
+        if ((blockedStage === 'service.command' && serviceCalls === 1) ||
+            (blockedStage === 'service.telemetry' && serviceCalls === 2)) {
+          return new Promise(() => {});
+        }
+        return {
+          getCharacteristic: async () => {
+            characteristicCalls++;
+            if ((blockedStage === 'characteristic.command' && characteristicCalls === 1) ||
+                (blockedStage === 'characteristic.telemetry' && characteristicCalls === 2)) {
+              return new Promise(() => {});
+            }
+            return characteristicCalls === 1 ? command : telemetry;
+          }
+        };
+      }
+    };
+    if (blockedStage === 'notifications.telemetry') {
+      telemetry.startNotifications = () => new Promise(() => {});
+    }
+    if (blockedStage === 'notifications.command') {
+      command.startNotifications = () => new Promise(() => {});
+    }
+
+    const timers = [];
+    const h = makeService({
+      server,
+      connectionTimeoutMs: 30000,
+      setTimeoutFn: (callback, delay) => {
+        const timer = { callback, delay, cleared: false };
+        timers.push(timer);
+        return timer;
+      },
+      clearTimeoutFn: timer => { if (timer) timer.cleared = true; }
+    });
+
+    const attempt = h.service.connectBLE();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    const watchdog = timers.find(timer => timer.delay === 30000 && !timer.cleared);
+    assert.ok(watchdog, 'le watchdog doit être actif pendant chaque étape de préparation GATT');
+    watchdog.callback();
+    await attempt;
+
+    const diagnostic = h.diagnostics.find(event => event.category === 'gatt_connect_error');
+    assert.deepEqual(diagnostic, {
+      category: 'gatt_connect_error',
+      metadata: {
+        errorName: 'TimeoutError',
+        stage: blockedStage,
+        timeoutMs: 30000
+      }
+    });
+    assert.equal(h.device.gatt.connected, false, 'la liaison doit être fermée après le timeout');
+    assert.equal(h.listeners.has('gattserverdisconnected'), false, 'l’écouteur de déconnexion doit être retiré');
+    assert.ok(h.manualConnectSettled.includes(false), 'une nouvelle tentative manuelle doit être possible');
+    assert.equal(watchdog.cleared, true, 'le watchdog doit être nettoyé après expiration');
+  });
+}
