@@ -132,10 +132,12 @@ export function createBluetoothService(deps) {
         deps.log('Commande Bluetooth en attente annulée après changement de session.');
         return;
       }
-      deps.onDiagnostic?.('gatt_write_error', {
-        errorName: error?.name || 'Error',
-        ...describeWriteOperation(payload)
-      });
+      if (error?.code !== 'BLE_WRITE_TIMEOUT') {
+        deps.onDiagnostic?.('gatt_write_error', {
+          errorName: error?.name || 'Error',
+          ...describeWriteOperation(payload)
+        });
+      }
       deps.showError('Échec de l’envoi Bluetooth : ' + (error.message || error));
       deps.log('Erreur commande : ' + (error.message || error));
     }
