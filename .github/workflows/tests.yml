@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  node-tests:
+  node-tests-matrix:
     name: Tests JavaScript (${{ matrix.timezone }})
     runs-on: ubuntu-24.04
     strategy:
@@ -55,3 +55,19 @@ jobs:
         run: npm run test:browser
       - name: Vérifier les types JSDoc
         run: ./node_modules/.bin/tsc --noEmit -p jsconfig.json
+
+  node-tests:
+    name: node-tests
+    if: always()
+    needs:
+      - node-tests-matrix
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Vérifier la réussite des deux environnements
+        env:
+          MATRIX_RESULT: ${{ needs.node-tests-matrix.result }}
+        run: |
+          if [ "$MATRIX_RESULT" != "success" ]; then
+            echo "::error::Les tests UTC et Europe/Paris doivent tous deux réussir."
+            exit 1
+          fi
