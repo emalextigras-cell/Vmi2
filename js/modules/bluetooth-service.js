@@ -80,15 +80,10 @@ export function createBluetoothService(deps) {
     const frameType = payload[2];
     if (frameType === 0x10) {
       const register = payload[5];
-      return {
-        stage: 'gatt.write',
-        operation: [0x2C, 0x20, 0x22].includes(register)
-          ? 'history-transfer'
-          : [0x03, 0x06, 0x07].includes(register)
-            ? 'register-read'
-            : 'manual-register-write',
-        register
-      };
+      let operation = 'manual-register-write';
+      if ([0x2C, 0x20, 0x22].includes(register)) operation = 'history-transfer';
+      else if ([0x03, 0x06, 0x07].includes(register)) operation = 'register-read';
+      return { stage: 'gatt.write', operation, register };
     }
     if (frameType === 0x1A) return { stage: 'gatt.write', operation: 'clock-sync' };
     if ([0x2C, 0x20, 0x22].includes(frameType)) return { stage: 'gatt.write', operation: 'history-transfer' };
