@@ -27,7 +27,10 @@ const MAX_EVENT_TEXT = 48;
 const ALLOWED_REASONS = new Set(['truncated', 'length', 'checksum', 'sequence-gap', 'chunk-gap', 'out-of-order', 'unknown']);
 const ALLOWED_GATT_STAGES = new Set([
   'requestDevice', 'gatt.connect', 'service.command', 'characteristic.command',
-  'service.telemetry', 'characteristic.telemetry', 'notifications.telemetry', 'notifications.command'
+  'service.telemetry', 'characteristic.telemetry', 'notifications.telemetry', 'notifications.command', 'gatt.write'
+]);
+const ALLOWED_GATT_OPERATIONS = new Set([
+  'register-read', 'manual-register-write', 'clock-sync', 'history-transfer', 'unknown'
 ]);
 
 function safeInteger(value, max = 65535) {
@@ -49,6 +52,8 @@ function sanitizeMetadata(metadata = {}) {
   const expectedKind = safeText(metadata.expectedKind);
   const reason = ALLOWED_REASONS.has(metadata.reason) ? metadata.reason : undefined;
   const errorName = safeText(metadata.errorName);
+  const register = safeInteger(metadata.register, 255);
+  const operation = ALLOWED_GATT_OPERATIONS.has(metadata.operation) ? metadata.operation : undefined;
   const stage = ALLOWED_GATT_STAGES.has(metadata.stage) ? metadata.stage : undefined;
   if (type !== undefined) clean.type = type;
   if (length !== undefined) clean.length = length;
@@ -58,6 +63,8 @@ function sanitizeMetadata(metadata = {}) {
   if (expectedKind) clean.expectedKind = expectedKind;
   if (reason) clean.reason = reason;
   if (errorName) clean.errorName = errorName;
+  if (register !== undefined) clean.register = register;
+  if (operation) clean.operation = operation;
   if (stage) clean.stage = stage;
   return clean;
 }
@@ -136,6 +143,8 @@ export function formatBleDiagnosticSnapshot(snapshot = {}) {
       event.expectedKind,
       event.timeoutMs === undefined ? null : `${event.timeoutMs} ms`,
       event.errorName,
+      event.operation,
+      event.register === undefined ? null : `registre ${event.register}`,
       event.stage ? `étape ${event.stage}` : null
     ].filter(Boolean);
     lines.push(`  +${Math.round((event.offsetMs || 0) / 1000)} s · ${BLE_DIAGNOSTIC_CATEGORIES[event.category] || 'Événement'}${details.length ? ' · ' + details.join(' · ') : ''}`);
