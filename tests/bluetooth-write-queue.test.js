@@ -305,3 +305,24 @@ test('annule immédiatement l’écriture active et les opérations suivantes à
   assert.equal(calls, 1);
   assert.equal(queue.cancelPending(), false);
 });
+
+
+test('transmet le payload figé au gestionnaire d’erreur sans modifier la file', async () => {
+  const failures = [];
+  const payload = new Uint8Array([0xA5, 0xB6, 0x10, 0x06, 0x05, 0x03, 0, 0, 0, 0, 0]);
+  const queue = createBleWriteQueue({
+    isConnected: () => true,
+    getCharacteristic: () => ({
+      properties: { write: true },
+      writeValueWithResponse: async () => { throw Object.assign(new Error('GATT operation failed for unknown reason.'), { name: 'NotSupportedError' }); }
+    }),
+    sleep: immediate,
+    onError: (error, failedPayload) => failures.push({ error, failedPayload })
+  });
+
+  assert.equal(await queue.write(payload), false);
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].error.name, 'NotSupportedError');
+  assert.deepEqual(Array.from(failures[0].failedPayload), Array.from(payload));
+  assert.notEqual(failures[0].failedPayload, payload);
+});

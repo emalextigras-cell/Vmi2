@@ -28,7 +28,7 @@ export function createBleWriteQueue({
 
   let cancelActiveWrite = null;
 
-  async function writeWithTimeout(operation, sessionIdentity) {
+  async function writeWithTimeout(operation, sessionIdentity, payload) {
     let timer = null;
     let settled = false;
     let rejectCancellation;
@@ -55,7 +55,7 @@ export function createBleWriteQueue({
     } catch (error) {
       if (error?.code === 'BLE_WRITE_TIMEOUT') {
         settled = true;
-        try { await onWriteTimeout(error, sessionIdentity); } catch { /* Préserver l'erreur de timeout initiale. */ }
+        try { await onWriteTimeout(error, sessionIdentity, payload); } catch { /* Préserver l'erreur de timeout initiale. */ }
       }
       throw error;
     } finally {
@@ -112,7 +112,7 @@ export function createBleWriteQueue({
           return characteristic.writeValue(payload);
         }
         throw new Error('Cette caractéristique Bluetooth ne permet pas l’écriture.');
-      }, sessionIdentity);
+      }, sessionIdentity, payload);
 
       // Une réponse d'écriture tardive ne doit pas valider une ancienne session.
       ensureSession();
@@ -125,7 +125,7 @@ export function createBleWriteQueue({
     });
 
     const result = task.catch(error => {
-      onError(error);
+      onError(error, payload);
       return false;
     });
     // La file reste utilisable même après un échec d'écriture.

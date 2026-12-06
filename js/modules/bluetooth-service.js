@@ -72,6 +72,24 @@ export function createBluetoothService(deps) {
     characteristicCommand && device && device.gatt && device.gatt.connected
   );
 
+  function describeWriteOperation(payload) {
+    if (!(payload instanceof Uint8Array) || payload.length < 6 ||
+        payload[0] !== 0xA5 || payload[1] !== 0xB6) {
+      return { stage: 'gatt.write', operation: 'unknown' };
+    }
+    const frameType = payload[2];
+    if (frameType === 0x10) {
+      const register = payload[5];
+      let operation = 'manual-register-write';
+      if ([0x2C, 0x20, 0x22].includes(register)) operation = 'history-transfer';
+      else if ([0x03, 0x06, 0x07].includes(register)) operation = 'register-read';
+      return { stage: 'gatt.write', operation, register };
+    }
+    if (frameType === 0x1A) return { stage: 'gatt.write', operation: 'clock-sync' };
+    if ([0x2C, 0x20, 0x22].includes(frameType)) return { stage: 'gatt.write', operation: 'history-transfer' };
+    return { stage: 'gatt.write', operation: 'unknown' };
+  }
+
   const writeQueue = createBleWriteQueue({
     isConnected: connected,
     getCharacteristic: () => characteristicCommand,
@@ -82,7 +100,7 @@ export function createBluetoothService(deps) {
     setTimeoutFn,
     clearTimeoutFn,
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
-    onWriteTimeout: (error, writeDevice) => {
+    onWriteTimeout: (error, writeDevice, payload) => {
       if (writeDevice !== device) return;
       const failedDevice = device;
       writeTimeoutRequiresManualConnect = true;
@@ -90,7 +108,11 @@ export function createBluetoothService(deps) {
       manualDisconnect = true;
       cleanupConnection();
       deps.onManualConnectSettled(false);
-      deps.onDiagnostic?.('gatt_write_timeout', { timeoutMs: deps.writeTimeoutMs ?? 5000, errorName: error?.name || 'Error' });
+      deps.onDiagnostic?.('gatt_write_timeout', {
+        timeoutMs: deps.writeTimeoutMs ?? 5000,
+        errorName: error?.name || 'Error',
+        ...describeWriteOperation(payload)
+      });
       deps.setStatus('Résultat indéterminé : la VMI a peut-être reçu la commande. Ne fais pas de nouvel envoi avant vérification de son état. Reconnexion manuelle requise.');
       if (failedDevice?.gatt?.connected) {
         try { failedDevice.gatt.disconnect(); }
@@ -100,10 +122,16 @@ export function createBluetoothService(deps) {
         }
       }
     },
-    onError: error => {
+    onError: (error, payload) => {
       if (error && error.code === 'BLE_SESSION_CHANGED') {
         deps.log('Commande Bluetooth en attente annulée après changement de session.');
         return;
+      }
+      if (error?.code !== 'BLE_WRITE_TIMEOUT') {
+        deps.onDiagnostic?.('gatt_write_error', {
+          errorName: error?.name || 'Error',
+          ...describeWriteOperation(payload)
+        });
       }
       deps.showError('Échec de l’envoi Bluetooth : ' + (error.message || error));
       deps.log('Erreur commande : ' + (error.message || error));

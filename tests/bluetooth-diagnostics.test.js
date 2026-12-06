@@ -84,3 +84,40 @@ test('formate un résumé lisible sans exposer de payload', () => {
   assert.match(output, /étape notifications.telemetry/);
   assert.doesNotMatch(output, /payload|A5 B6/);
 });
+
+
+test('compte et formate les erreurs, timeouts et interruptions d’écriture GATT', () => {
+  const tracker = createBleDiagnosticTracker({ now: () => 1000 });
+  tracker.record('gatt_write_error', {
+    errorName: 'NotSupportedError',
+    stage: 'gatt.write',
+    operation: 'register-read',
+    register: 3,
+    message: 'must not be retained'
+  });
+  tracker.record('gatt_write_timeout', {
+    errorName: 'Error',
+    stage: 'gatt.write',
+    operation: 'history-transfer',
+    timeoutMs: 5000
+  });
+  tracker.record('gatt_write_interrupted', { stage: 'gatt.write' });
+
+  const snapshot = tracker.snapshot();
+  assert.equal(snapshot.counters.gatt_write_error, 1);
+  assert.equal(snapshot.counters.gatt_write_timeout, 1);
+  assert.equal(snapshot.counters.gatt_write_interrupted, 1);
+  assert.equal(snapshot.lastByCategory.gatt_write_error.register, 3);
+  assert.equal(snapshot.lastByCategory.gatt_write_error.operation, 'register-read');
+  assert.doesNotMatch(JSON.stringify(snapshot), /must not be retained|message/);
+
+  const output = formatBleDiagnosticSnapshot(snapshot);
+  assert.match(output, /Erreurs d’écriture GATT : 1/);
+  assert.match(output, /NotSupportedError/);
+  assert.match(output, /register-read/);
+  assert.match(output, /registre 3/);
+  assert.match(output, /Timeouts d’écriture GATT : 1/);
+  assert.match(output, /Écritures GATT interrompues : 1/);
+  assert.ok(output.split(String.fromCharCode(10)).length > 5);
+  assert.equal(output.includes(String.fromCharCode(92) + 'n'), false);
+});
