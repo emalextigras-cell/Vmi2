@@ -223,6 +223,7 @@ test('un timeout GATT ferme la session et impose une reconnexion manuelle sans r
   assert.equal(h.device.gatt.connected, false);
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_write_timeout'));
+  assert.equal(h.diagnostics.some(event => event.category === 'gatt_write_error'), false);
   assert.ok(h.statuses.some(status => status.includes('Résultat indéterminé') && status.includes('Ne fais pas de nouvel envoi')));
   assert.ok(h.manualConnectSettled.includes(false), 'le bouton de reconnexion manuelle doit être réactivé');
 
