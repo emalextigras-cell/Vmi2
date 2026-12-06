@@ -383,3 +383,37 @@ test('une déconnexion physique pendant une écriture annule la file et interdit
   await Promise.resolve();
   assert.equal(writes, 1);
 });
+
+
+test('enregistre une erreur GATT d’écriture avec le registre sans conserver la valeur envoyée', async () => {
+  const failure = new Error('GATT operation failed for unknown reason.');
+  failure.name = 'NotSupportedError';
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() { throw failure; }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, isCommandPending: () => true });
+
+  await h.service.connectBLE();
+  const result = await h.service.writeFrame(new Uint8Array([0xA5, 0xB6, 0x10, 0x06, 0x05, 0x03, 0, 0, 0, 77, 0]));
+  assert.equal(result, false);
+  const event = h.diagnostics.find(item => item.category === 'gatt_write_error');
+  assert.deepEqual(event, {
+    category: 'gatt_write_error',
+    metadata: {
+      errorName: 'NotSupportedError',
+      stage: 'gatt.write',
+      operation: 'register-read',
+      register: 3
+    }
+  });
+  assert.equal(JSON.stringify(h.diagnostics).includes('77'), false);
+});
