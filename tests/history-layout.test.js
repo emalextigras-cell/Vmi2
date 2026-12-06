@@ -2,25 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('les graphiques historiques sont regroupés dans Graphiques et la chronologie reste dans Historique', async () => {
+test('la chronologie est la vue principale et les graphiques deviennent secondaires', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  const graphSection = html.indexOf('id="graphiques"');
-  const charts = html.indexOf('id="historyCharts"');
-  const historySection = html.indexOf('<section class="card" id="historique">');
   const chronology = html.indexOf('id="historyChronology"');
-  const dataSection = html.indexOf('<section class="card data-section" id="donnees"');
-  assert.ok(graphSection > -1 && charts > graphSection && historySection > charts && chronology > historySection);
-  const graphMarkup = html.slice(graphSection, historySection);
-  const historyMarkup = html.slice(historySection, dataSection);
-  assert.match(graphMarkup, /id="chartRH"/);
-  assert.match(graphMarkup, /id="telemetryTransitionTable"/);
-  assert.match(graphMarkup, /class="history-period-controls"/);
-  assert.match(graphMarkup, /id="dayPicker"/, 'Le sélecteur commun doit rester dans Graphiques');
-  assert.match(historyMarkup, /href="#dayPicker">modifier la période dans Graphiques<\/a>/i, 'Historique doit proposer un accès explicite au filtre partagé');
-  assert.match(historyMarkup, /période de la chronologie est partagée avec les graphiques/i);
-  assert.doesNotMatch(historyMarkup, /id="historyCharts"/);
+  const charts = html.indexOf('id="historyCharts"');
+  assert.ok(chronology > -1 && charts > chronology);
+  assert.match(html.slice(charts, html.indexOf('</section>', charts)), /id="chartRH"/);
   assert.match(html, /<details id="historyCharts" class="history-charts" open>/);
+  assert.match(html.slice(charts, html.indexOf('</section>', charts)), /id="telemetryTransitionTable"/);
   assert.match(app, /buildHistoryChronology\(/);
   assert.match(app, /renderHistoryChronologyView\(chronology/);
 });
