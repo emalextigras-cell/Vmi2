@@ -113,6 +113,9 @@ async function main() {
 
     await page.getByRole('link', { name: 'Historique', exact: true }).click();
     await page.locator('#historyStatus[role="status"][aria-live="polite"]').waitFor({ state: 'visible' });
+    await page.getByRole('link', { name: 'modifier la période dans Graphiques', exact: true }).click();
+    assert.equal(new URL(page.url()).hash, '#dayPicker', 'Le lien depuis Historique doit mener directement au sélecteur partagé.');
+    await page.locator('#dayPicker').waitFor({ state: 'visible' });
     assert.equal(await page.locator('[data-days="30"]').getAttribute('aria-pressed'), 'true');
     for (const width of [320, 360]) {
       await page.setViewportSize({ width, height: 900 });
