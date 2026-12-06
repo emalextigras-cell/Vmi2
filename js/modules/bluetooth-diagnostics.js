@@ -22,6 +22,10 @@ export const BLE_DIAGNOSTIC_CATEGORIES = Object.freeze({
 const MAX_COUNTER = Number.MAX_SAFE_INTEGER;
 const MAX_EVENT_TEXT = 48;
 const ALLOWED_REASONS = new Set(['truncated', 'length', 'checksum', 'sequence-gap', 'chunk-gap', 'out-of-order', 'unknown']);
+const ALLOWED_GATT_STAGES = new Set([
+  'requestDevice', 'gatt.connect', 'service.command', 'characteristic.command',
+  'service.telemetry', 'characteristic.telemetry', 'notifications.telemetry', 'notifications.command'
+]);
 
 function safeInteger(value, max = 65535) {
   return Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
@@ -42,6 +46,7 @@ function sanitizeMetadata(metadata = {}) {
   const expectedKind = safeText(metadata.expectedKind);
   const reason = ALLOWED_REASONS.has(metadata.reason) ? metadata.reason : undefined;
   const errorName = safeText(metadata.errorName);
+  const stage = ALLOWED_GATT_STAGES.has(metadata.stage) ? metadata.stage : undefined;
   if (type !== undefined) clean.type = type;
   if (length !== undefined) clean.length = length;
   if (sequence !== undefined) clean.sequence = sequence;
@@ -50,6 +55,7 @@ function sanitizeMetadata(metadata = {}) {
   if (expectedKind) clean.expectedKind = expectedKind;
   if (reason) clean.reason = reason;
   if (errorName) clean.errorName = errorName;
+  if (stage) clean.stage = stage;
   return clean;
 }
 
@@ -126,7 +132,8 @@ export function formatBleDiagnosticSnapshot(snapshot = {}) {
       event.chunkIndex === undefined ? null : `fragment ${event.chunkIndex}`,
       event.expectedKind,
       event.timeoutMs === undefined ? null : `${event.timeoutMs} ms`,
-      event.errorName
+      event.errorName,
+      event.stage ? `étape ${event.stage}` : null
     ].filter(Boolean);
     lines.push(`  +${Math.round((event.offsetMs || 0) / 1000)} s · ${BLE_DIAGNOSTIC_CATEGORIES[event.category] || 'Événement'}${details.length ? ' · ' + details.join(' · ') : ''}`);
   }

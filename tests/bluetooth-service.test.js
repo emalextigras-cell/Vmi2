@@ -127,10 +127,36 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.equal(h.disconnectedWhileListenerAttached, false);
   assert.equal(h.cleanupCalls, 1);
   assert.deepEqual(h.diagnostics[0], {
-    category: 'gatt_connect_error', metadata: { errorName: 'Error' }
+    category: 'gatt_connect_error', metadata: { errorName: 'Error', stage: 'service.command' }
   });
   assert.equal(h.errors.find(error => error instanceof Error), failure);
-  assert.ok(h.statuses.includes('Connexion impossible.'));
+  assert.ok(h.statuses.some(status => status.includes('découverte du service de commande')));
+});
+
+test('identifie une erreur NotSupportedError lors de l’activation des notifications de télémesure', async () => {
+  const failure = new Error('notifications non prises en charge');
+  failure.name = 'NotSupportedError';
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() { throw failure; }
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server });
+
+  await h.service.connectBLE();
+
+  assert.deepEqual(h.diagnostics[0], {
+    category: 'gatt_connect_error',
+    metadata: { errorName: 'NotSupportedError', stage: 'notifications.telemetry' }
+  });
+  assert.ok(h.statuses.some(status => status.includes('activation des notifications de télémesure')));
+  assert.equal(h.device.gatt.connected, false);
 });
 
 test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', async () => {
