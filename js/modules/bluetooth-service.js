@@ -299,6 +299,7 @@ export function createBluetoothService(deps) {
     return token === generation && device === expectedDevice;
   }
 
+  /** @param {(stage: string) => void} [setStage] */
   async function connectCharacteristics(server, token, targetDevice, setStage = () => {}) {
     setStage('service.command');
     const serviceCommand = await server.getPrimaryService(SVC_C);
