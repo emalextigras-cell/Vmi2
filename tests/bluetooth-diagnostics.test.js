@@ -118,6 +118,6 @@ test('compte et formate les erreurs, timeouts et interruptions d’écriture GAT
   assert.match(output, /registre 3/);
   assert.match(output, /Timeouts d’écriture GATT : 1/);
   assert.match(output, /Écritures GATT interrompues : 1/);
-  assert.ok(output.split('\n').length > 5);
-  assert.equal(output.includes('\\n'), false);
+  assert.ok(output.split(String.fromCharCode(10)).length > 5);
+  assert.equal(output.includes(String.fromCharCode(92) + 'n'), false);
 });
