@@ -128,7 +128,7 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.equal(h.disconnectedWhileListenerAttached, false);
   assert.equal(h.cleanupCalls, 1);
   assert.deepEqual(h.diagnostics[0], {
-    category: 'gatt_connect_error', metadata: { errorName: 'Error' }
+    category: 'gatt_connect_error', metadata: { errorName: 'Error', stage: 'service.command' }
   });
   assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.statuses.includes('Connexion impossible.'));
@@ -154,7 +154,7 @@ test('signale une erreur NotSupportedError pendant l’activation des notificati
 
   assert.deepEqual(h.diagnostics[0], {
     category: 'gatt_connect_error',
-    metadata: { errorName: 'NotSupportedError' }
+    metadata: { errorName: 'NotSupportedError', stage: 'notifications.telemetry' }
   });
   assert.ok(h.statuses.includes('Connexion impossible.'));
   assert.equal(h.device.gatt.connected, false);
