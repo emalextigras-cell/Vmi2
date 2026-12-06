@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
   const statuses = [];
   const errors = [];
@@ -54,6 +54,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, se
     onAutoHistory: () => {},
     onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
     writeTimeoutMs,
+    connectionTimeoutMs,
     setTimeoutFn,
     clearTimeoutFn,
     sessionStorageRef,
@@ -416,4 +417,101 @@ test('enregistre une erreur GATT d’écriture avec le registre sans conserver l
     }
   });
   assert.equal(JSON.stringify(h.diagnostics).includes('77'), false);
+});
+
+
+test('un timeout de connexion GATT libère la demande et permet une nouvelle tentative manuelle', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  let shouldHang = true;
+  const server = {
+    async getPrimaryService() {
+      if (shouldHang) return new Promise(() => {});
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const timers = [];
+  const h = makeService({
+    server,
+    connectionTimeoutMs: 30000,
+    setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
+    clearTimeoutFn: () => {}
+  });
+
+  const firstAttempt = h.service.connectBLE();
+  await Promise.resolve();
+  await Promise.resolve();
+  const watchdog = timers.find(timer => timer.delay === 30000);
+  assert.ok(watchdog, 'le watchdog de connexion doit être armé après le choix de l’appareil');
+  watchdog.callback();
+  await firstAttempt;
+
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.disconnectCalls, 1);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.ok(h.diagnostics.some(event =>
+    event.category === 'gatt_connect_error' &&
+    event.metadata.errorName === 'TimeoutError' &&
+    event.metadata.stage === 'service.command' &&
+    event.metadata.timeoutMs === 30000
+  ));
+  assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être réactivé après expiration');
+
+  shouldHang = false;
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'une nouvelle action manuelle doit pouvoir retenter la connexion');
+  assert.equal(h.device.gatt.connected, true);
+});
+
+test('une connexion GATT qui se résout après expiration est immédiatement refermée', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const timers = [];
+  const h = makeService({
+    server,
+    connectionTimeoutMs: 15000,
+    setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
+    clearTimeoutFn: () => {}
+  });
+  let resolveConnect;
+  h.device.gatt.connect = function () {
+    h.device.gatt.connected = false;
+    h.device.gatt.connectCalls = (h.device.gatt.connectCalls || 0) + 1;
+    return new Promise(resolve => {
+      resolveConnect = () => {
+        h.device.gatt.connected = true;
+        resolve(server);
+      };
+    });
+  };
+
+  const attempt = h.service.connectBLE();
+  await Promise.resolve();
+  const watchdog = timers.find(timer => timer.delay === 15000);
+  assert.ok(watchdog, 'le watchdog doit être armé pendant gatt.connect()');
+  watchdog.callback();
+  await attempt;
+  assert.equal(h.device.gatt.connected, false);
+
+  resolveConnect();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.device.gatt.connected, false, 'la résolution tardive ne doit pas laisser la VMI connectée');
+  assert.equal(h.disconnectCalls, 1);
+  assert.ok(h.manualConnectSettled.includes(false));
 });
