@@ -411,12 +411,10 @@ export function createBluetoothService(deps) {
       });
       return false;
     }
-    if (command.properties?.notify === true || command.properties?.indicate === true) {
-      deps.onDiagnostic?.('gatt_notifications_ready', {
-        ...commandDetails, elapsedMs: commandElapsedMs,
-        gattConnected: Boolean(targetDevice.gatt?.connected)
-      });
-    }
+    deps.onDiagnostic?.('gatt_notifications_ready', {
+      ...commandDetails, elapsedMs: commandElapsedMs,
+      gattConnected: Boolean(targetDevice.gatt?.connected)
+    });
     characteristicCommand = command;
     return true;
   }
