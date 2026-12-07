@@ -142,7 +142,7 @@ test('compte une déconnexion GATT inattendue', async () => {
       return { getCharacteristic: async () => characteristic };
     }
   };
-  const h = makeService({ server });
+  const h = makeService({ server, isCommandPending: () => true });
 
   await h.service.connectBLE();
   assert.equal(h.device.gatt.connected, true);
@@ -189,7 +189,7 @@ test('une déconnexion manuelle ferme le GATT et publie immédiatement l’état
       return { getCharacteristic: async () => characteristic };
     }
   };
-  const h = makeService({ server });
+  const h = makeService({ server, isCommandPending: () => true });
 
   await h.service.connectBLE();
   assert.equal(h.service.connected(), true);
