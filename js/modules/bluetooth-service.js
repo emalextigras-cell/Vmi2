@@ -431,11 +431,6 @@ export function createBluetoothService(deps) {
     return true;
   }
 
-  function preferredDeviceId() {
-    try { return storageRef.getItem('vmi_bluetooth_device_id') || ''; }
-    catch { return ''; }
-  }
-
   function rememberDevice(targetDevice) {
     try {
       if (targetDevice && targetDevice.id) {
