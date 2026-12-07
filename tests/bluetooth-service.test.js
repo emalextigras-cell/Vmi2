@@ -2,8 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, now = Date.now, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = null, clearTimeoutFn = () => {}, setIntervalFn = null, now = Date.now, getLastStateAt = () => 0, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
+  const scheduledTimeouts = [];
+  const intervals = [];
+  const scheduleTimeout = setTimeoutFn ?? ((callback, delay) => {
+    const timer = { callback, delay };
+    scheduledTimeouts.push(timer);
+    return timer;
+  });
+  const scheduleInterval = setIntervalFn ?? ((callback, delay) => {
+    const timer = { callback, delay };
+    intervals.push(timer);
+    return timer;
+  });
   const statuses = [];
   const errors = [];
   const logs = [];
@@ -48,7 +60,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     onConnected: () => {},
     onManualConnectRequested: () => {},
     onManualConnectSettled: isConnected => manualConnectSettled.push(isConnected),
-    getLastStateAt: () => 0,
+    getLastStateAt,
     isDownloadActive: () => false,
     isCommandPending,
     onAutoHistory: () => {},
@@ -56,14 +68,15 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     now,
     writeTimeoutMs,
     connectionTimeoutMs,
-    setTimeoutFn,
+    setTimeoutFn: scheduleTimeout,
     clearTimeoutFn,
     sessionStorageRef,
-    setIntervalFn: () => 2,
+    setIntervalFn: scheduleInterval,
     clearIntervalFn: () => {}
   });
   return {
     service, device, listeners, statuses, errors, logs, diagnostics, manualConnectSettled,
+    scheduledTimeouts, intervals,
     get cleanupCalls() { return cleanupCalls; },
     get disconnectCalls() { return disconnectCalls; },
     get connectCalls() { return connectCalls; },
@@ -138,6 +151,9 @@ test('compte une déconnexion GATT inattendue', async () => {
 
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_unexpected'));
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.match(h.statuses.at(-1), /Connexion perdue.*Appuie sur/);
+  assert.equal(h.connectCalls, 1, 'aucune reconnexion automatique ne doit démarrer');
+  assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
 });
 
 test('compte un échec de déconnexion GATT demandé manuellement', async () => {
@@ -158,6 +174,32 @@ test('compte un échec de déconnexion GATT demandé manuellement', async () => 
   await h.service.connectBLE();
   assert.throws(() => h.service.disconnect(), /déconnexion refusée/);
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
+});
+
+test('une déconnexion manuelle ferme le GATT et publie immédiatement l’état déconnecté', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server });
+
+  await h.service.connectBLE();
+  assert.equal(h.service.connected(), true);
+  h.service.disconnect();
+
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.service.connected(), false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.equal(h.statuses.at(-1), 'Déconnecté.');
+  assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
 });
 
 test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () => {
@@ -566,6 +608,40 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
   assert.ok(h.manualConnectSettled.includes(false));
 });
 
+
+test('le watchdog de télémétrie ferme la liaison et exige une reprise manuelle', async () => {
+  let now = 1000;
+  let commandPending = true;
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    now: () => now,
+    isCommandPending: () => commandPending
+  });
+
+  await h.service.connectBLE();
+  commandPending = false;
+  now = 36000;
+  h.intervals.find(timer => timer.delay === 5000).callback();
+
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.service.connected(), false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.match(h.statuses.at(-1), /VMI silencieuse.*Appuie sur/);
+  assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
+  assert.equal(h.connectCalls, 1);
+});
 
 test('signale une activation de notifications qui se résout après le timeout', async () => {
   let resolveNotifications;
