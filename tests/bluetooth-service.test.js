@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, now = Date.now, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
   const statuses = [];
   const errors = [];
@@ -53,6 +53,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     isCommandPending,
     onAutoHistory: () => {},
     onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
+    now,
     writeTimeoutMs,
     connectionTimeoutMs,
     setTimeoutFn,
@@ -69,6 +70,51 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     get disconnectedWhileListenerAttached() { return disconnectedWhileListenerAttached; }
   };
 }
+
+test('diagnostique le début et la confirmation de l’activation des notifications', async () => {
+  let now = 1000;
+  const command = {
+    properties: { write: true, notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const telemetry = {
+    properties: { notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {}
+  };
+  let serviceCalls = 0;
+  const server = {
+    async getPrimaryService() {
+      serviceCalls++;
+      return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+    }
+  };
+  const h = makeService({ server, now: () => now += 25 });
+
+  await h.service.connectBLE();
+
+  const starts = h.diagnostics.filter(event => event.category === 'gatt_notifications_start');
+  const ready = h.diagnostics.filter(event => event.category === 'gatt_notifications_ready');
+  assert.equal(starts.length, 2);
+  assert.deepEqual(starts[0].metadata, {
+    stage: 'notifications.telemetry',
+    channel: 'telemetry',
+    notify: true,
+    indicate: false,
+    gattConnected: true,
+    listenerAttached: true
+  });
+  assert.equal(ready.length, 2);
+  assert.equal(ready[0].metadata.channel, 'telemetry');
+  assert.equal(ready[0].metadata.elapsedMs, 25);
+  assert.equal(ready[0].metadata.gattConnected, true);
+  assert.equal(ready[1].metadata.channel, 'command');
+  assert.equal(h.service.connected(), true);
+});
 
 test('compte une déconnexion GATT inattendue', async () => {
   const characteristic = {
@@ -526,7 +572,7 @@ for (const blockedStage of [
 ]) {
   test(`le watchdog ferme proprement une préparation GATT bloquée à l’étape ${blockedStage}`, async () => {
     const makeCharacteristic = () => ({
-      properties: { write: true },
+      properties: { write: true, notify: true, indicate: false },
       addEventListener() {},
       removeEventListener() {},
       async startNotifications() {},
@@ -590,6 +636,17 @@ for (const blockedStage of [
         timeoutMs: 30000
       }
     });
+    if (blockedStage === 'notifications.telemetry') {
+      const start = h.diagnostics.find(event => event.category === 'gatt_notifications_start');
+      assert.deepEqual(start.metadata, {
+        stage: 'notifications.telemetry',
+        channel: 'telemetry',
+        notify: true,
+        indicate: false,
+        gattConnected: true,
+        listenerAttached: true
+      });
+    }
     assert.equal(h.device.gatt.connected, false, 'la liaison doit être fermée après le timeout');
     assert.equal(h.listeners.has('gattserverdisconnected'), false, 'l’écouteur de déconnexion doit être retiré');
     assert.ok(h.manualConnectSettled.includes(false), 'une nouvelle tentative manuelle doit être possible');
