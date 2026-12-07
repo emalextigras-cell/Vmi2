@@ -568,6 +568,10 @@ export function createBluetoothService(deps) {
     }
   }
 
+  /**
+   * Compatibilité d'API : la reconnexion automatique est volontairement désactivée.
+   * Toute prise de liaison doit suivre une action explicite sur « Se connecter ».
+   */
   async function autoConnectAuthorizedDevice() {
     if (writeTimeoutRequiresManualConnect) {
       deps.setStatus('Une opération Bluetooth est restée sans confirmation. Vérifie l’état de la VMI, puis appuie sur « Se connecter ».');
