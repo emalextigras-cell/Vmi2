@@ -350,18 +350,73 @@ export function createBluetoothService(deps) {
     notificationCharacteristics = [telemetry, command];
     telemetry.addEventListener('characteristicvaluechanged', notificationHandler);
     command.addEventListener('characteristicvaluechanged', notificationHandler);
+    const notificationDetails = (characteristic, channel) => ({
+      stage: channel === 'telemetry' ? 'notifications.telemetry' : 'notifications.command',
+      channel,
+      notify: characteristic.properties?.notify === true,
+      indicate: characteristic.properties?.indicate === true,
+      gattConnected: Boolean(targetDevice.gatt?.connected),
+      listenerAttached: true
+    });
+
     setStage('notifications.telemetry');
-    await telemetry.startNotifications();
-    if (!sessionIsCurrent(token, targetDevice)) return false;
+    const telemetryStartedAt = now();
+    const telemetryDetails = notificationDetails(telemetry, 'telemetry');
+    deps.onDiagnostic?.('gatt_notifications_start', telemetryDetails);
+    try {
+      await telemetry.startNotifications();
+    } catch (error) {
+      deps.onDiagnostic?.('gatt_notifications_error', {
+        ...telemetryDetails,
+        errorName: error?.name || 'Error',
+        elapsedMs: Math.max(0, now() - telemetryStartedAt),
+        gattConnected: Boolean(targetDevice.gatt?.connected)
+      });
+      throw error;
+    }
+    const telemetryElapsedMs = Math.max(0, now() - telemetryStartedAt);
+    if (!sessionIsCurrent(token, targetDevice)) {
+      deps.onDiagnostic?.('gatt_notifications_late', {
+        ...telemetryDetails, elapsedMs: telemetryElapsedMs,
+        gattConnected: Boolean(targetDevice.gatt?.connected)
+      });
+      return false;
+    }
+    deps.onDiagnostic?.('gatt_notifications_ready', {
+      ...telemetryDetails, elapsedMs: telemetryElapsedMs,
+      gattConnected: Boolean(targetDevice.gatt?.connected)
+    });
+
     setStage('notifications.command');
+    const commandStartedAt = now();
+    const commandDetails = notificationDetails(command, 'command');
+    deps.onDiagnostic?.('gatt_notifications_start', commandDetails);
     try {
       await command.startNotifications();
     } catch (error) {
+      deps.onDiagnostic?.('gatt_notifications_error', {
+        ...commandDetails,
+        errorName: error?.name || 'Error',
+        elapsedMs: Math.max(0, now() - commandStartedAt),
+        gattConnected: Boolean(targetDevice.gatt?.connected)
+      });
       if (!sessionIsCurrent(token, targetDevice)) return false;
-      deps.onDiagnostic?.('gatt_notifications_error', { errorName: error?.name || 'Error' });
       deps.log('Notifications canal commande non disponibles : ' + error.message);
     }
-    if (!sessionIsCurrent(token, targetDevice)) return false;
+    const commandElapsedMs = Math.max(0, now() - commandStartedAt);
+    if (!sessionIsCurrent(token, targetDevice)) {
+      deps.onDiagnostic?.('gatt_notifications_late', {
+        ...commandDetails, elapsedMs: commandElapsedMs,
+        gattConnected: Boolean(targetDevice.gatt?.connected)
+      });
+      return false;
+    }
+    if (command.properties?.notify === true || command.properties?.indicate === true) {
+      deps.onDiagnostic?.('gatt_notifications_ready', {
+        ...commandDetails, elapsedMs: commandElapsedMs,
+        gattConnected: Boolean(targetDevice.gatt?.connected)
+      });
+    }
     characteristicCommand = command;
     return true;
   }
