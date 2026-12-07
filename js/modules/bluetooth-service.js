@@ -391,8 +391,10 @@ export function createBluetoothService(deps) {
     const commandStartedAt = now();
     const commandDetails = notificationDetails(command, 'command');
     deps.onDiagnostic?.('gatt_notifications_start', commandDetails);
+    let commandNotificationsReady = false;
     try {
       await command.startNotifications();
+      commandNotificationsReady = true;
     } catch (error) {
       deps.onDiagnostic?.('gatt_notifications_error', {
         ...commandDetails,
@@ -411,10 +413,12 @@ export function createBluetoothService(deps) {
       });
       return false;
     }
-    deps.onDiagnostic?.('gatt_notifications_ready', {
-      ...commandDetails, elapsedMs: commandElapsedMs,
-      gattConnected: Boolean(targetDevice.gatt?.connected)
-    });
+    if (commandNotificationsReady) {
+      deps.onDiagnostic?.('gatt_notifications_ready', {
+        ...commandDetails, elapsedMs: commandElapsedMs,
+        gattConnected: Boolean(targetDevice.gatt?.connected)
+      });
+    }
     characteristicCommand = command;
     return true;
   }
