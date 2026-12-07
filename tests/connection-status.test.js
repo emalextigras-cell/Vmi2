@@ -12,6 +12,8 @@ test('classe les états Bluetooth détaillés sans confondre connexion, synchron
   assert.equal(classifyConnectionUiState('Déconnexion demandée.', true), 'disconnecting');
   assert.equal(classifyConnectionUiState('Synchronisation terminée. Bluetooth déconnecté.'), 'disconnected');
   assert.equal(classifyConnectionUiState('Connexion impossible.'), 'error');
+  assert.equal(classifyConnectionUiState('Connexion perdue. Appuie sur « Se connecter » pour reprendre.'), 'disconnected');
+  assert.equal(classifyConnectionUiState('VMI silencieuse. Connexion fermée. Appuie sur « Se connecter » pour reprendre.'), 'disconnected');
   assert.equal(classifyConnectionUiState('Synchronisation incomplète. Connexion Bluetooth conservée.', true), 'error');
   assert.equal(classifyConnectionUiState('VMI silencieuse, reconnexion…'), 'connecting');
 });
