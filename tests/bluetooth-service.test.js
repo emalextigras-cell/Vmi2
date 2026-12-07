@@ -176,6 +176,17 @@ test('compte un échec de déconnexion GATT demandé manuellement', async () => 
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
 });
 
+test('aucune liaison autorisée n’est reprise automatiquement au démarrage', async () => {
+  const h = makeService({
+    server: { getPrimaryService: async () => ({ getCharacteristic: async () => ({}) }) }
+  });
+
+  await h.service.autoConnectAuthorizedDevice();
+
+  assert.equal(h.connectCalls, 0);
+  assert.match(h.statuses.at(-1), /Connexion automatique désactivée.*Se connecter/);
+});
+
 test('une déconnexion manuelle ferme le GATT et publie immédiatement l’état déconnecté', async () => {
   const characteristic = {
     properties: { write: true },
@@ -200,6 +211,10 @@ test('une déconnexion manuelle ferme le GATT et publie immédiatement l’état
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
   assert.equal(h.statuses.at(-1), 'Déconnecté.');
   assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
+
+  await h.service.connectBLE();
+  assert.equal(h.service.connected(), true, 'une nouvelle tentative manuelle doit fonctionner');
+  assert.equal(h.connectCalls, 2);
 });
 
 test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () => {
