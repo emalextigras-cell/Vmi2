@@ -1,12 +1,17 @@
-name: Deploy BLE diagnostic probe to GitHub Pages
+name: Deploy VMI2 to GitHub Pages
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'docs/ble-notification-probe.html'
-      - '.github/workflows/deploy-ble-probe-pages.yml'
+      - 'index.html'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'css/**'
+      - 'js/**'
+      - 'vendor/**'
+      - '.github/workflows/deploy-vmi2-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +23,6 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -34,12 +38,14 @@ jobs:
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Préparer uniquement la page de diagnostic
+      - name: Préparer l'application VMI2
         run: |
           mkdir -p _site
-          cp docs/ble-notification-probe.html _site/index.html
+          cp index.html manifest.json sw.js _site/
+          cp -R css js vendor _site/
+          touch _site/.nojekyll
 
-      - name: Téléverser l'artefact GitHub Pages
+      - name: Téléverser l'application
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
