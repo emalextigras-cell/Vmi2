@@ -14,6 +14,9 @@ export const BLE_DIAGNOSTIC_CATEGORIES = Object.freeze({
   history_gap: 'Lacunes du flux historique',
   response_timeout: 'Timeouts de réponse',
   gatt_connect_error: 'Erreurs de connexion GATT',
+  gatt_notifications_start: 'Débuts d’activation des notifications',
+  gatt_notifications_ready: 'Notifications activées',
+  gatt_notifications_late: 'Résolutions tardives des notifications',
   gatt_notifications_error: 'Erreurs d’activation des notifications',
   gatt_write_error: 'Erreurs d’écriture GATT',
   gatt_write_timeout: 'Timeouts d’écriture GATT',
@@ -49,7 +52,13 @@ function sanitizeMetadata(metadata = {}) {
   const sequence = safeInteger(metadata.sequence);
   const chunkIndex = safeInteger(metadata.chunkIndex, 255);
   const timeoutMs = safeInteger(metadata.timeoutMs, 3600000);
+  const elapsedMs = safeInteger(metadata.elapsedMs, 3600000);
   const expectedKind = safeText(metadata.expectedKind);
+  const channel = ['telemetry', 'command'].includes(metadata.channel) ? metadata.channel : undefined;
+  const notify = typeof metadata.notify === 'boolean' ? metadata.notify : undefined;
+  const indicate = typeof metadata.indicate === 'boolean' ? metadata.indicate : undefined;
+  const gattConnected = typeof metadata.gattConnected === 'boolean' ? metadata.gattConnected : undefined;
+  const listenerAttached = typeof metadata.listenerAttached === 'boolean' ? metadata.listenerAttached : undefined;
   const reason = ALLOWED_REASONS.has(metadata.reason) ? metadata.reason : undefined;
   const errorName = safeText(metadata.errorName);
   const register = safeInteger(metadata.register, 255);
@@ -60,7 +69,13 @@ function sanitizeMetadata(metadata = {}) {
   if (sequence !== undefined) clean.sequence = sequence;
   if (chunkIndex !== undefined) clean.chunkIndex = chunkIndex;
   if (timeoutMs !== undefined) clean.timeoutMs = timeoutMs;
+  if (elapsedMs !== undefined) clean.elapsedMs = elapsedMs;
   if (expectedKind) clean.expectedKind = expectedKind;
+  if (channel) clean.channel = channel;
+  if (notify !== undefined) clean.notify = notify;
+  if (indicate !== undefined) clean.indicate = indicate;
+  if (gattConnected !== undefined) clean.gattConnected = gattConnected;
+  if (listenerAttached !== undefined) clean.listenerAttached = listenerAttached;
   if (reason) clean.reason = reason;
   if (errorName) clean.errorName = errorName;
   if (register !== undefined) clean.register = register;
@@ -142,6 +157,12 @@ export function formatBleDiagnosticSnapshot(snapshot = {}) {
       event.chunkIndex === undefined ? null : `fragment ${event.chunkIndex}`,
       event.expectedKind,
       event.timeoutMs === undefined ? null : `${event.timeoutMs} ms`,
+      event.elapsedMs === undefined ? null : `durée ${event.elapsedMs} ms`,
+      event.channel === 'telemetry' ? 'canal télémétrie' : event.channel === 'command' ? 'canal commande' : null,
+      event.notify === undefined ? null : `notify ${event.notify ? 'oui' : 'non'}`,
+      event.indicate === undefined ? null : `indicate ${event.indicate ? 'oui' : 'non'}`,
+      event.gattConnected === undefined ? null : `GATT connecté ${event.gattConnected ? 'oui' : 'non'}`,
+      event.listenerAttached === undefined ? null : `écouteur ${event.listenerAttached ? 'installé' : 'absent'}`,
       event.errorName,
       event.operation,
       event.register === undefined ? null : `registre ${event.register}`,

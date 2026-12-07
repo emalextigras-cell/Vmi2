@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
+function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, now = Date.now, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
   const statuses = [];
   const errors = [];
@@ -53,6 +53,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     isCommandPending,
     onAutoHistory: () => {},
     onDiagnostic: (category, metadata) => diagnostics.push({ category, metadata }),
+    now,
     writeTimeoutMs,
     connectionTimeoutMs,
     setTimeoutFn,
@@ -69,6 +70,51 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     get disconnectedWhileListenerAttached() { return disconnectedWhileListenerAttached; }
   };
 }
+
+test('diagnostique le début et la confirmation de l’activation des notifications', async () => {
+  let now = 1000;
+  const command = {
+    properties: { write: true, notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const telemetry = {
+    properties: { notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {}
+  };
+  let serviceCalls = 0;
+  const server = {
+    async getPrimaryService() {
+      serviceCalls++;
+      return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+    }
+  };
+  const h = makeService({ server, now: () => now += 25 });
+
+  await h.service.connectBLE();
+
+  const starts = h.diagnostics.filter(event => event.category === 'gatt_notifications_start');
+  const ready = h.diagnostics.filter(event => event.category === 'gatt_notifications_ready');
+  assert.equal(starts.length, 2);
+  assert.deepEqual(starts[0].metadata, {
+    stage: 'notifications.telemetry',
+    channel: 'telemetry',
+    notify: true,
+    indicate: false,
+    gattConnected: true,
+    listenerAttached: true
+  });
+  assert.equal(ready.length, 2);
+  assert.equal(ready[0].metadata.channel, 'telemetry');
+  assert.equal(ready[0].metadata.elapsedMs, 25);
+  assert.equal(ready[0].metadata.gattConnected, true);
+  assert.equal(ready[1].metadata.channel, 'command');
+  assert.equal(h.service.connected(), true);
+});
 
 test('compte une déconnexion GATT inattendue', async () => {
   const characteristic = {
@@ -152,7 +198,12 @@ test('signale une erreur NotSupportedError pendant l’activation des notificati
 
   await h.service.connectBLE();
 
-  assert.deepEqual(h.diagnostics[0], {
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_notifications_start' &&
+    event.metadata.stage === 'notifications.telemetry'));
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_notifications_error' &&
+    event.metadata.channel === 'telemetry' &&
+    event.metadata.errorName === 'NotSupportedError'));
+  assert.deepEqual(h.diagnostics.find(event => event.category === 'gatt_connect_error'), {
     category: 'gatt_connect_error',
     metadata: { errorName: 'NotSupportedError', stage: 'notifications.telemetry' }
   });
@@ -516,6 +567,57 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
 });
 
 
+test('signale une activation de notifications qui se résout après le timeout', async () => {
+  let resolveNotifications;
+  const command = {
+    properties: { write: true, notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const telemetry = {
+    properties: { notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      return new Promise(resolve => { resolveNotifications = resolve; });
+    }
+  };
+  let serviceCalls = 0;
+  const server = {
+    async getPrimaryService() {
+      serviceCalls++;
+      return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+    }
+  };
+  const timers = [];
+  const h = makeService({
+    server,
+    connectionTimeoutMs: 30000,
+    setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
+    clearTimeoutFn: () => {}
+  });
+
+  const attempt = h.service.connectBLE();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  const watchdog = timers.find(timer => timer.delay === 30000);
+  assert.ok(watchdog);
+  watchdog.callback();
+  await attempt;
+  assert.equal(h.device.gatt.connected, false);
+
+  resolveNotifications();
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_notifications_late' &&
+    event.metadata.channel === 'telemetry' &&
+    event.metadata.gattConnected === false));
+  assert.equal(h.diagnostics.some(event => event.category === 'gatt_notifications_ready' &&
+    event.metadata.channel === 'telemetry'), false);
+  assert.equal(h.service.connected(), false);
+});
+
 for (const blockedStage of [
   'service.command',
   'characteristic.command',
@@ -526,7 +628,7 @@ for (const blockedStage of [
 ]) {
   test(`le watchdog ferme proprement une préparation GATT bloquée à l’étape ${blockedStage}`, async () => {
     const makeCharacteristic = () => ({
-      properties: { write: true },
+      properties: { write: true, notify: true, indicate: false },
       addEventListener() {},
       removeEventListener() {},
       async startNotifications() {},
@@ -590,6 +692,17 @@ for (const blockedStage of [
         timeoutMs: 30000
       }
     });
+    if (blockedStage === 'notifications.telemetry') {
+      const start = h.diagnostics.find(event => event.category === 'gatt_notifications_start');
+      assert.deepEqual(start.metadata, {
+        stage: 'notifications.telemetry',
+        channel: 'telemetry',
+        notify: true,
+        indicate: false,
+        gattConnected: true,
+        listenerAttached: true
+      });
+    }
     assert.equal(h.device.gatt.connected, false, 'la liaison doit être fermée après le timeout');
     assert.equal(h.listeners.has('gattserverdisconnected'), false, 'l’écouteur de déconnexion doit être retiré');
     assert.ok(h.manualConnectSettled.includes(false), 'une nouvelle tentative manuelle doit être possible');

@@ -121,3 +121,42 @@ test('compte et formate les erreurs, timeouts et interruptions d’écriture GAT
   assert.ok(output.split(String.fromCharCode(10)).length > 5);
   assert.equal(output.includes(String.fromCharCode(92) + 'n'), false);
 });
+
+
+test('conserve les métadonnées autorisées d’activation des notifications sans identifiant', () => {
+  const tracker = createBleDiagnosticTracker({ now: () => 1000 });
+  tracker.record('gatt_notifications_start', {
+    stage: 'notifications.telemetry',
+    channel: 'telemetry',
+    notify: true,
+    indicate: false,
+    gattConnected: true,
+    listenerAttached: true,
+    deviceId: 'private-device-id'
+  });
+  tracker.record('gatt_notifications_ready', {
+    stage: 'notifications.telemetry',
+    channel: 'telemetry',
+    notify: true,
+    indicate: false,
+    gattConnected: true,
+    listenerAttached: true,
+    elapsedMs: 125
+  });
+
+  const snapshot = tracker.snapshot();
+  assert.equal(snapshot.counters.gatt_notifications_start, 1);
+  assert.equal(snapshot.counters.gatt_notifications_ready, 1);
+  assert.equal(snapshot.lastByCategory.gatt_notifications_start.notify, true);
+  assert.equal(snapshot.lastByCategory.gatt_notifications_start.indicate, false);
+  assert.equal(snapshot.lastByCategory.gatt_notifications_ready.elapsedMs, 125);
+  assert.doesNotMatch(JSON.stringify(snapshot), /private-device-id|deviceId/);
+
+  const output = formatBleDiagnosticSnapshot(snapshot);
+  assert.match(output, /Débuts d’activation des notifications : 1/);
+  assert.match(output, /Notifications activées : 1/);
+  assert.match(output, /canal télémétrie/);
+  assert.match(output, /notify oui/);
+  assert.match(output, /indicate non/);
+  assert.match(output, /durée 125 ms/);
+});
