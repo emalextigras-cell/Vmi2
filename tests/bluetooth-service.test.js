@@ -198,7 +198,12 @@ test('signale une erreur NotSupportedError pendant l’activation des notificati
 
   await h.service.connectBLE();
 
-  assert.deepEqual(h.diagnostics[0], {
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_notifications_start' &&
+    event.metadata.stage === 'notifications.telemetry'));
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_notifications_error' &&
+    event.metadata.channel === 'telemetry' &&
+    event.metadata.errorName === 'NotSupportedError'));
+  assert.deepEqual(h.diagnostics.find(event => event.category === 'gatt_connect_error'), {
     category: 'gatt_connect_error',
     metadata: { errorName: 'NotSupportedError', stage: 'notifications.telemetry' }
   });
@@ -561,6 +566,57 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
   assert.ok(h.manualConnectSettled.includes(false));
 });
 
+
+test('signale une activation de notifications qui se résout après le timeout', async () => {
+  let resolveNotifications;
+  const command = {
+    properties: { write: true, notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const telemetry = {
+    properties: { notify: true, indicate: false },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      return new Promise(resolve => { resolveNotifications = resolve; });
+    }
+  };
+  let serviceCalls = 0;
+  const server = {
+    async getPrimaryService() {
+      serviceCalls++;
+      return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+    }
+  };
+  const timers = [];
+  const h = makeService({
+    server,
+    connectionTimeoutMs: 30000,
+    setTimeoutFn: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
+    clearTimeoutFn: () => {}
+  });
+
+  const attempt = h.service.connectBLE();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  const watchdog = timers.find(timer => timer.delay === 30000);
+  assert.ok(watchdog);
+  watchdog.callback();
+  await attempt;
+  assert.equal(h.device.gatt.connected, false);
+
+  resolveNotifications();
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+
+  assert.ok(h.diagnostics.some(event => event.category === 'gatt_notifications_late' &&
+    event.metadata.channel === 'telemetry' &&
+    event.metadata.gattConnected === false));
+  assert.equal(h.diagnostics.some(event => event.category === 'gatt_notifications_ready' &&
+    event.metadata.channel === 'telemetry'), false);
+  assert.equal(h.service.connected(), false);
+});
 
 for (const blockedStage of [
   'service.command',
