@@ -1,15 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderVmiAssistant } from '../js/modules/assistant-renderer.js';
-import { renderVmiRecommendationList, renderVmiContextualAssistant } from '../js/modules/assistant-view.js';
+import { renderVmiRecommendationList, renderVmiContextualAssistant, renderVmiAnalysisExplanations, getVmiComplementaryRecommendations } from '../js/modules/assistant-view.js';
 
 function makeElement() {
   return {
     className: '',
     textContent: '',
     children: [],
-    replaceChildren() { this.children = []; },
-    append(...items) { this.children.push(...items); }
+    parentNode: null,
+    replaceChildren(...items) {
+      this.children.forEach(child => { child.parentNode = null; });
+      this.children = [];
+      this.append(...items);
+    },
+    append(...items) {
+      items.forEach(item => {
+        if (item && typeof item === 'object') item.parentNode = this;
+        this.children.push(item);
+      });
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const index = this.parentNode.children.indexOf(this);
+      if (index >= 0) this.parentNode.children.splice(index, 1);
+      this.parentNode = null;
+    }
   };
 }
 
@@ -170,7 +186,7 @@ test('associe le constat à des détails complémentaires de la même analyse', 
   assert.equal(container.children.length, 1);
   const panel = container.children[0];
   assert.equal(panel.className, 'diagnosis-context');
-  assert.equal(panel.children[0].textContent, 'Approfondir avec l’assistant');
+  assert.equal(panel.children[0].textContent, 'Comprendre ce constat');
   assert.equal(panel.children.at(-1).children.length, 2);
   assert.match(panel.children.at(-1).children[0].textContent, /Écart médian/);
   assert.doesNotMatch(panel.children.at(-1).children.map(item => item.textContent).join(' '), /détail déjà affiché|autre constat déjà affiché/);
@@ -187,4 +203,83 @@ test('ne déclenche pas de second diagnostic si aucun détail contextuel n’exi
 
   assert.equal(container.children.length, 1);
   assert.match(container.children[0].children.at(-1).children[0].textContent, /Aucun détail complémentaire/);
+});
+
+
+test('les onze codes de constat actuels ouvrent les explications adaptées', () => {
+  const cases = [
+    ['coverage-limited', 'Fiabilité des données'],
+    ['air-drying-potential', 'Humidité et évolution intérieure'],
+    ['air-moisture-potential', 'Humidité et évolution intérieure'],
+    ['mixed-air-conditions', 'Humidité et évolution intérieure'],
+    ['hourly-comparison-limited', 'Variations selon l’heure et changements rapides'],
+    ['trend-insufficient-data', 'Humidité et évolution intérieure'],
+    ['trend-calendar-span-limited', 'Humidité et évolution intérieure'],
+    ['indoor-moisture-rising', 'Humidité et évolution intérieure'],
+    ['indoor-moisture-falling', 'Humidité et évolution intérieure'],
+    ['trend-not-sustained', 'Humidité et évolution intérieure'],
+    ['favorable-time-window', 'Variations selon l’heure et changements rapides']
+  ];
+  const sections = [
+    { id: 'quality', title: 'Fiabilité des données', details: ['Détail qualité.'] },
+    { id: 'hygrometry', title: 'Humidité et évolution intérieure', details: ['Détail hygrométrique.'] },
+    { id: 'time', title: 'Variations selon l’heure et changements rapides', details: ['Détail temporel.'] }
+  ];
+  for (const [code, expectedTitle] of cases) {
+    const container = makeElement();
+    renderVmiContextualAssistant(container, { code, title: 'Constat de test' }, { sections }, {
+      documentRef: { createElement: () => makeElement() }
+    });
+    assert.equal(container.children.length, 1, code);
+    assert.equal(container.children[0].children[0].textContent, 'Comprendre ce constat', code);
+    assert.equal(container.children[0].children[2].textContent, expectedTitle, code);
+  }
+});
+
+test('les explications vitesses, débit, saisons et énergie restent dans leurs rubriques et ne se dupliquent pas', () => {
+  const speedAnalysis = makeElement();
+  const seasonalAdvice = makeElement();
+  const energyCard = makeElement();
+  const documentRef = { createElement: () => makeElement() };
+  const summary = {
+    sections: [
+      { id: 'speeds', title: 'Vitesses manuelles 1, 2 et 3', summary: 'Résumé vitesses.', details: ['Détail vitesse.'] },
+      { id: 'airflow', title: 'Débit et renouvellement d’air', summary: 'Résumé débit.', details: ['Détail débit.'] },
+      { id: 'seasonal', title: 'Saisons et surventilation', summary: 'Résumé saisons.', details: ['Détail saison.'] },
+      { id: 'energy', title: 'Énergie estimée du ventilateur', summary: 'Résumé énergie.', details: ['Détail énergie.'] }
+    ]
+  };
+  const options = {
+    documentRef,
+    targets: { speeds: speedAnalysis, airflow: speedAnalysis, seasonal: seasonalAdvice, energy: energyCard }
+  };
+
+  renderVmiAnalysisExplanations(summary, options);
+  assert.equal(speedAnalysis.children.length, 2);
+  assert.equal(seasonalAdvice.children.length, 1);
+  assert.equal(energyCard.children.length, 1);
+  assert.deepEqual(
+    speedAnalysis.children.map(item => item.children[1].textContent),
+    ['Vitesses manuelles 1, 2 et 3', 'Débit et renouvellement d’air']
+  );
+
+  renderVmiAnalysisExplanations(summary, options);
+  assert.equal(speedAnalysis.children.length, 2);
+  assert.equal(seasonalAdvice.children.length, 1);
+  assert.equal(energyCard.children.length, 1);
+});
+
+test('les conseils déjà présents dans un constat ne sont pas répétés dans les conseils complémentaires', () => {
+  const findings = [{
+    title: 'Air entrant humide',
+    detail: 'L’air entrant est plus humide.',
+    recommendation: 'Surveiller les conditions météo.'
+  }];
+  const recommendations = [
+    { title: 'Air entrant humide', text: 'Autre texte.', reason: 'Même constat.' },
+    { title: 'Conseil déjà présent', text: 'Surveiller les conditions météo.', reason: 'Même action.' },
+    { title: 'Consolider l’historique', text: 'Garder un réglage stable.', reason: 'Effectif faible.' }
+  ];
+  const result = getVmiComplementaryRecommendations(recommendations, findings);
+  assert.deepEqual(result.map(item => item.title), ['Consolider l’historique']);
 });
