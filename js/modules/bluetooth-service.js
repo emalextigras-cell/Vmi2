@@ -52,7 +52,7 @@ export function createBluetoothService(deps) {
   let notificationHandler = null;
   let notificationCharacteristics = [];
   let disconnectHandler = null;
-  let pendingSetupDevice = null;
+  let pendingSetup = null;
   let closingDevice = null;
   let closePromise = null;
   let closeResolve = null;
@@ -291,6 +291,9 @@ export function createBluetoothService(deps) {
       disconnectHandler = null;
     }
     closingDevice = null;
+    if (source === 'gattserverdisconnected' && pendingSetup?.device === targetDevice) {
+      pendingSetup = null;
+    }
     intentionalDisconnect = false;
     deps.onDiagnostic?.('gatt_disconnect_confirmed', {
       source,
@@ -520,7 +523,8 @@ export function createBluetoothService(deps) {
     let timeoutId = null;
     const setStage = stage => { if (stage) activeConnectionStage = stage; };
     try {
-      pendingSetupDevice = targetDevice;
+      const setupRecord = { device: targetDevice, token };
+      pendingSetup = setupRecord;
       const setupPromise = (async () => {
         setStage('gatt.connect');
         const server = await targetDevice.gatt.connect();
@@ -537,16 +541,16 @@ export function createBluetoothService(deps) {
         }, connectionTimeoutMs);
       });
       const closeLateConnection = () => {
-        if (!connectionTimedOut || !targetDevice.gatt?.connected) return;
+        if (!connectionTimedOut || !targetDevice.gatt?.connected || generation !== token + 1) return;
         void closeConnection('Connexion GATT tardive fermée.');
       };
       setupPromise.then(
         () => {
-          if (pendingSetupDevice === targetDevice) pendingSetupDevice = null;
+          if (pendingSetup === setupRecord) pendingSetup = null;
           closeLateConnection();
         },
         () => {
-          if (pendingSetupDevice === targetDevice) pendingSetupDevice = null;
+          if (pendingSetup === setupRecord) pendingSetup = null;
           closeLateConnection();
         }
       );
@@ -596,7 +600,7 @@ export function createBluetoothService(deps) {
   }
 
   async function connectBLE() {
-    if (pendingSetupDevice) {
+    if (pendingSetup?.device) {
       deps.setStatus('Une opération GATT précédente n’est pas terminée. Attends sa résolution ou recharge l’application avant de réessayer.');
       return;
     }

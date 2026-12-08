@@ -248,12 +248,14 @@ test('interdit une nouvelle connexion tant que startNotifications de l’ancienn
 
   await h.service.disconnect();
   await h.service.connectBLE();
-  assert.equal(h.connectCalls, 1, 'l’opération startNotifications de la session précédente doit encore bloquer');
+  assert.equal(h.connectCalls, 2, 'la déconnexion GATT confirmée autorise une nouvelle session');
+  assert.equal(h.service.connected(), true);
 
   rejectNotifications(new Error('opération GATT annulée après déconnexion'));
   await firstConnection;
-  await h.service.connectBLE();
-  assert.equal(h.connectCalls, 2, 'une nouvelle connexion est possible après résolution de l’ancienne opération');
+  assert.equal(h.service.connected(), true, 'la résolution tardive de l’ancienne session ne doit pas fermer la nouvelle');
+  assert.equal(h.device.gatt.connected, true);
+  assert.equal(h.disconnectCalls, 1);
 });
 
 test('interdit une nouvelle connexion tant que l’événement GATT de fermeture est retardé', async () => {
