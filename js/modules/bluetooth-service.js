@@ -55,6 +55,7 @@ export function createBluetoothService(deps) {
   let pendingSetup = null;
   let closingDevice = null;
   let closePromise = null;
+  /** @type {((confirmed: boolean) => void) | null} */
   let closeResolve = null;
   let closeTimer = null;
   let closeStatusMessage = null;
@@ -305,7 +306,7 @@ export function createBluetoothService(deps) {
     const resolve = closeResolve;
     closeResolve = null;
     closePromise = null;
-    resolve?.(true);
+    if (resolve) resolve(true);
   }
 
   function closeConnection(statusMessage, pendingStatusMessage = 'Déconnexion GATT en cours…') {
@@ -341,7 +342,7 @@ export function createBluetoothService(deps) {
       const resolve = closeResolve;
       closeResolve = null;
       closePromise = null;
-      resolve?.(false);
+      if (resolve) resolve(false);
       // Keep the disconnect listener and the closing lock until a late event arrives.
     }, disconnectTimeoutMs);
 
@@ -356,7 +357,7 @@ export function createBluetoothService(deps) {
       const resolve = closeResolve;
       closeResolve = null;
       closePromise = null;
-      resolve?.(false);
+      if (resolve) resolve(false);
       // Keep the listener and lock: a later disconnect event can still confirm closure.
     }
     return pendingClose;
