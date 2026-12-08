@@ -70,8 +70,8 @@ export function renderVmiContextualAssistant(container, finding, assistantSummar
   const heading = documentRef.createElement('h5');
   const list = documentRef.createElement('ul');
   details.className = 'diagnosis-context';
-  summary.textContent = 'Approfondir avec l’assistant';
-  intro.textContent = 'Éléments complémentaires issus des mêmes résultats et de la même période. Aucun second diagnostic n’est calculé.';
+  summary.textContent = 'Comprendre ce constat';
+  intro.textContent = 'Explications complémentaires issues des mêmes résultats et de la même période. Aucun second diagnostic n’est calculé.';
   heading.textContent = section?.title || 'Contexte complémentaire';
 
   const findingTitles = new Set(
@@ -106,6 +106,102 @@ export function renderVmiContextualAssistant(container, finding, assistantSummar
   }
   details.append(list);
   container.append(details);
+}
+
+
+const ANALYSIS_EXPLANATION_SECTION_IDS = Object.freeze([
+  'speeds',
+  'airflow',
+  'seasonal',
+  'energy'
+]);
+const analysisExplanationNodes = new WeakMap();
+
+/**
+ * Écarte les conseils déjà formulés dans les constats pour éviter les répétitions exactes.
+ * @param {Array<{title?:string,text?:string}>} recommendations Conseils généraux calculés.
+ * @param {Array<{title?:string,detail?:string,recommendation?:string}>} findings Constats affichés.
+ * @returns {Array<{title?:string,text?:string}>}
+ */
+export function getVmiComplementaryRecommendations(recommendations, findings = []) {
+  const normalize = value => typeof value === 'string'
+    ? value.trim().replace(/\\s+/g, ' ').toLocaleLowerCase('fr-FR')
+    : '';
+  const existingFindingText = new Set(
+    (Array.isArray(findings) ? findings : [])
+      .flatMap(item => [item?.title, item?.detail, item?.recommendation])
+      .map(normalize)
+      .filter(Boolean)
+  );
+  return (Array.isArray(recommendations) ? recommendations : []).filter(item => {
+    if (!item || typeof item !== 'object') return false;
+    return ![item.title, item.text].some(value => {
+      const normalized = normalize(value);
+      return normalized && existingFindingText.has(normalized);
+    });
+  });
+}
+
+/**
+ * Replace les explications des vitesses, du débit, des saisons et de l'énergie
+ * dans leurs rubriques d'analyse existantes. Aucun écran Assistant indépendant.
+ * @param {{sections?:Array<{id:string,title:string,summary:string,details:string[]}>}|null} assistantSummary Résultats déjà calculés.
+ * @param {{targets?:Record<string,HTMLElement|null>,documentRef?:Document}} [options] Cibles existantes.
+ */
+export function renderVmiAnalysisExplanations(assistantSummary, {
+  targets = {},
+  documentRef = globalThis.document
+} = {}) {
+  if (!documentRef?.createElement) return;
+
+  const uniqueTargets = new Set(Object.values(targets).filter(Boolean));
+  for (const target of uniqueTargets) {
+    const previous = analysisExplanationNodes.get(target) || [];
+    previous.forEach(node => {
+      if (typeof node.remove === 'function') node.remove();
+      else if (node.parentNode?.removeChild) node.parentNode.removeChild(node);
+    });
+    analysisExplanationNodes.delete(target);
+  }
+
+  const sections = Array.isArray(assistantSummary?.sections) ? assistantSummary.sections : [];
+  const grouped = new Map();
+  for (const sectionId of ANALYSIS_EXPLANATION_SECTION_IDS) {
+    const target = targets[sectionId];
+    const section = sections.find(item => item?.id === sectionId);
+    if (!target || !section || typeof target.append !== 'function') continue;
+    if (!grouped.has(target)) grouped.set(target, []);
+    grouped.get(target).push(section);
+  }
+
+  for (const [target, targetSections] of grouped) {
+    const nodes = targetSections.map(section => {
+      const details = documentRef.createElement('details');
+      const summary = documentRef.createElement('summary');
+      const heading = documentRef.createElement('h4');
+      const paragraph = documentRef.createElement('p');
+      const list = documentRef.createElement('ul');
+      details.className = 'analysis-explanation';
+      summary.textContent = 'Explications complémentaires';
+      heading.textContent = String(section.title || 'Analyse complémentaire');
+      paragraph.textContent = String(section.summary || 'Aucun résumé disponible pour cette période.');
+      (Array.isArray(section.details) ? section.details : []).forEach(line => {
+        if (typeof line !== 'string' || !line.trim()) return;
+        const item = documentRef.createElement('li');
+        item.textContent = line;
+        list.append(item);
+      });
+      if (!list.children.length) {
+        const empty = documentRef.createElement('li');
+        empty.textContent = 'Aucun détail complémentaire disponible pour cette période.';
+        list.append(empty);
+      }
+      details.append(summary, heading, paragraph, list);
+      return details;
+    });
+    target.append(...nodes);
+    analysisExplanationNodes.set(target, nodes);
+  }
 }
 
 /**
