@@ -34,19 +34,19 @@ test('le module de conseils saisonniers est inclus dans le cache hors ligne', as
 });
 
 
-test('le panneau assistant est présent et son moteur est mis en cache hors ligne', async () => {
+test('l’assistant est contextuel au Diagnostic et ses données restent disponibles hors ligne', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('id="assistantVmi"'));
-  assert.ok(html.includes('Assistant intelligent VMI'));
-  assert.ok(html.includes('id="assistantRecommendations"'));
+  assert.ok(!html.includes('id="assistantVmi"'));
+  assert.ok(!html.includes('Assistant intelligent VMI'));
+  assert.ok(html.includes('id="diagnosisEvidence"'));
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'./js/modules/assistant-summary.js'"));
-  assert.ok(sw.includes("'./js/modules/assistant-renderer.js'"));
+  assert.ok(sw.includes("'./js/modules/assistant-view.js'"));
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("from './modules/assistant-renderer.js'"));
-  assert.ok(app.includes('renderVmiAssistant(analysisData,'));
-  const renderer = await readFile(new URL('../js/modules/assistant-renderer.js', import.meta.url), 'utf8');
-  assert.ok(renderer.includes("from './assistant-summary.js'"));
+  assert.ok(app.includes("from './modules/assistant-view.js'"));
+  assert.ok(app.includes('renderVmiContextualAssistant(article,item,assistantSummary,'));
+  const view = await readFile(new URL('../js/modules/assistant-view.js', import.meta.url), 'utf8');
+  assert.ok(view.includes('Approfondir avec l’assistant'));
 });
 
 test('l’assistant reste local, consomme le contexte partagé et ne modifie aucune commande Bluetooth', async () => {
