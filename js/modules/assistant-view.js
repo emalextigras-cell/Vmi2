@@ -119,9 +119,9 @@ const analysisExplanationNodes = new WeakMap();
 
 /**
  * Écarte les conseils déjà formulés dans les constats pour éviter les répétitions exactes.
- * @param {Array<{title?:string,text?:string}>} recommendations Conseils généraux calculés.
+ * @param {Array<{priority:string,title:string,text:string,reason:string}>} recommendations Conseils généraux calculés.
  * @param {Array<{title?:string,detail?:string,recommendation?:string}>} findings Constats affichés.
- * @returns {Array<{title?:string,text?:string}>}
+ * @returns {Array<{priority:string,title:string,text:string,reason:string}>}
  */
 export function getVmiComplementaryRecommendations(recommendations, findings = []) {
   const normalize = value => typeof value === 'string'
