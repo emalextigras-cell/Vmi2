@@ -125,7 +125,7 @@ const analysisExplanationNodes = new WeakMap();
  */
 export function getVmiComplementaryRecommendations(recommendations, findings = []) {
   const normalize = value => typeof value === 'string'
-    ? value.trim().replace(/\\s+/g, ' ').toLocaleLowerCase('fr-FR')
+    ? value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr-FR')
     : '';
   const existingFindingText = new Set(
     (Array.isArray(findings) ? findings : [])
