@@ -595,9 +595,11 @@ export function createBluetoothService(deps) {
     if (!wasIntentional) deps.onDiagnostic?.('gatt_disconnect_unexpected', {});
     intentionalDisconnect = false;
     cleanupConnection();
-    deps.setStatus(wasIntentional
-      ? 'Synchronisation terminée. Bluetooth déconnecté.'
-      : 'Connexion perdue. Appuie sur « Se connecter » pour reprendre.');
+    if (wasIntentional) {
+      deps.setStatus('Synchronisation terminée. Bluetooth déconnecté.');
+      return;
+    }
+    deps.setStatus('Connexion perdue. Appuie sur « Se connecter » pour reprendre.');
   }
 
   async function connectBLE() {
