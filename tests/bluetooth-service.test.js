@@ -320,7 +320,7 @@ test('verrouille la connexion si la fermeture GATT expire sans confirmation', as
   assert.equal(h.connectCalls, 2, 'la reprise redevient possible après confirmation tardive');
 });
 
-test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () =>
+test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () => {
   const failure = new Error('service indisponible');
   const h = makeService({
     server: { getPrimaryService: async () => { throw failure; } }
