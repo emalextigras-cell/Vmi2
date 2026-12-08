@@ -51,6 +51,10 @@ jobs:
           name: vmi2-pages
           path: _site
 
+      # L'API Actions peut mettre quelques secondes à exposer les métadonnées de l'artefact finalisé.
+      - name: Attendre la visibilité de l'artefact Pages
+        run: sleep 5
+
       - name: Déployer sur GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
