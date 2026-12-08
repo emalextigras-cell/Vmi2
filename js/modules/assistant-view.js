@@ -31,6 +31,7 @@ export function renderVmiRecommendationList(container, items, { documentRef = gl
   });
 }
 
+// Mapping explicite : un nouveau code de constat doit être associé volontairement à un contexte.
 const ASSISTANT_SECTION_BY_FINDING_CODE = Object.freeze({
   'coverage-limited': 'quality',
   'air-drying-potential': 'hygrometry',
