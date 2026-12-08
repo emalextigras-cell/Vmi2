@@ -1779,4 +1779,4 @@ $('themeBtn').onclick=()=>{
 };
 try{const theme=localStorage.getItem('vmi_modulaire_theme');if(theme)document.documentElement.dataset.theme=theme}catch(error){log('Préférence de thème non récupérée : '+(error?.message||error))}
 if(!bluetoothService.isAvailable())showError('Web Bluetooth indisponible : ouvre cette page en HTTPS dans Chrome sur Android.');
-init().then(()=>bluetoothService.autoConnectAuthorizedDevice()).catch(e=>recordError('Initialisation impossible : '+(e.message||e)));
+init().catch(e=>recordError('Initialisation impossible : '+(e.message||e)));

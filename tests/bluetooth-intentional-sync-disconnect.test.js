@@ -17,7 +17,8 @@ test('onDisconnect absorbe une déconnexion volontaire sans programmer de reconn
   assert.match(handler, /const wasIntentional\s*=\s*intentionalDisconnect;/);
   assert.match(handler, /intentionalDisconnect\s*=\s*false;/);
   assert.match(handler, /if\s*\(wasIntentional\)\s*\{[\s\S]*?deps\.setStatus\('Synchronisation terminée\. Bluetooth déconnecté\.'\);[\s\S]*?return;/);
-  assert.ok(handler.indexOf('if (wasIntentional)') < handler.indexOf('setTimeoutFn(reconnect, 4000)'));
+  assert.ok(handler.includes('if (wasIntentional)'));
+  assert.doesNotMatch(handler, /setTimeoutFn\(reconnect, 4000\)/, 'aucune reconnexion automatique ne doit être programmée');
 });
 
 test('une reconnexion ne réinitialise pas la synchronisation automatique', () => {

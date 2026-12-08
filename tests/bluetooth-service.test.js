@@ -2,8 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, setTimeoutFn = () => 1, clearTimeoutFn = () => {}, now = Date.now, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
+function makeService({ server, disconnectError = null, disconnectEvent = true, disconnectStaysConnected = false, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, disconnectTimeoutMs = 5000, setTimeoutFn = null, clearTimeoutFn = () => {}, setIntervalFn = null, now = Date.now, getLastStateAt = () => 0, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
+  const scheduledTimeouts = [];
+  const intervals = [];
+  const scheduleTimeout = setTimeoutFn ?? ((callback, delay) => {
+    const timer = { callback, delay };
+    scheduledTimeouts.push(timer);
+    return timer;
+  });
+  const scheduleInterval = setIntervalFn ?? ((callback, delay) => {
+    const timer = { callback, delay };
+    intervals.push(timer);
+    return timer;
+  });
   const statuses = [];
   const errors = [];
   const logs = [];
@@ -31,8 +43,8 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
         disconnectCalls++;
         disconnectedWhileListenerAttached ||= listeners.has('gattserverdisconnected');
         if (disconnectError) throw disconnectError;
-        this.connected = false;
-        listeners.get('gattserverdisconnected')?.();
+        if (!disconnectStaysConnected) this.connected = false;
+        if (disconnectEvent) listeners.get('gattserverdisconnected')?.();
       }
     }
   };
@@ -48,7 +60,7 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     onConnected: () => {},
     onManualConnectRequested: () => {},
     onManualConnectSettled: isConnected => manualConnectSettled.push(isConnected),
-    getLastStateAt: () => 0,
+    getLastStateAt,
     isDownloadActive: () => false,
     isCommandPending,
     onAutoHistory: () => {},
@@ -56,14 +68,16 @@ function makeService({ server, disconnectError = null, writeTimeoutMs = 5000, co
     now,
     writeTimeoutMs,
     connectionTimeoutMs,
-    setTimeoutFn,
+    disconnectTimeoutMs,
+    setTimeoutFn: scheduleTimeout,
     clearTimeoutFn,
     sessionStorageRef,
-    setIntervalFn: () => 2,
+    setIntervalFn: scheduleInterval,
     clearIntervalFn: () => {}
   });
   return {
     service, device, listeners, statuses, errors, logs, diagnostics, manualConnectSettled,
+    scheduledTimeouts, intervals,
     get cleanupCalls() { return cleanupCalls; },
     get disconnectCalls() { return disconnectCalls; },
     get connectCalls() { return connectCalls; },
@@ -129,7 +143,7 @@ test('compte une déconnexion GATT inattendue', async () => {
       return { getCharacteristic: async () => characteristic };
     }
   };
-  const h = makeService({ server });
+  const h = makeService({ server, isCommandPending: () => true });
 
   await h.service.connectBLE();
   assert.equal(h.device.gatt.connected, true);
@@ -138,6 +152,9 @@ test('compte une déconnexion GATT inattendue', async () => {
 
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_unexpected'));
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.match(h.statuses.at(-1), /Connexion perdue.*Appuie sur/);
+  assert.equal(h.connectCalls, 1, 'aucune reconnexion automatique ne doit démarrer');
+  assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
 });
 
 test('compte un échec de déconnexion GATT demandé manuellement', async () => {
@@ -156,8 +173,153 @@ test('compte un échec de déconnexion GATT demandé manuellement', async () => 
   const h = makeService({ server, disconnectError: new Error('déconnexion refusée') });
 
   await h.service.connectBLE();
-  assert.throws(() => h.service.disconnect(), /déconnexion refusée/);
+  assert.equal(await h.service.disconnect(), false);
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
+  assert.equal(h.listeners.has('gattserverdisconnected'), true, 'l’écouteur reste en place tant que la fermeture n’est pas confirmée');
+});
+
+test('aucune liaison autorisée n’est reprise automatiquement au démarrage', async () => {
+  const h = makeService({
+    server: { getPrimaryService: async () => ({ getCharacteristic: async () => ({}) }) }
+  });
+
+  await h.service.autoConnectAuthorizedDevice();
+
+  assert.equal(h.connectCalls, 0);
+  assert.match(h.statuses.at(-1), /Connexion automatique désactivée.*Se connecter/);
+});
+
+test('une déconnexion manuelle conserve l’écouteur jusqu’à confirmation GATT', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, isCommandPending: () => true });
+
+  await h.service.connectBLE();
+  assert.equal(h.service.connected(), true);
+  await h.service.disconnect();
+
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.service.connected(), false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.equal(h.disconnectedWhileListenerAttached, true);
+  assert.equal(h.statuses.at(-1), 'Déconnecté.');
+  assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
+
+  await h.service.connectBLE();
+  assert.equal(h.service.connected(), true, 'une nouvelle tentative manuelle doit fonctionner');
+  assert.equal(h.connectCalls, 2);
+});
+
+test('permet une nouvelle connexion après fermeture confirmée malgré startNotifications encore en attente', async () => {
+  let rejectNotifications;
+  let signalNotificationsStarted;
+  const notificationsStarted = new Promise(resolve => { signalNotificationsStarted = resolve; });
+  let notificationsCalls = 0;
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls > 1) return Promise.resolve();
+      signalNotificationsStarted();
+      return new Promise((resolve, reject) => { rejectNotifications = reject; });
+    },
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, isCommandPending: () => true });
+  const firstConnection = h.service.connectBLE();
+  await notificationsStarted;
+
+  await h.service.disconnect();
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'la déconnexion GATT confirmée autorise une nouvelle session');
+  assert.equal(h.service.connected(), true);
+
+  rejectNotifications(new Error('opération GATT annulée après déconnexion'));
+  await firstConnection;
+  assert.equal(h.service.connected(), true, 'la résolution tardive de l’ancienne session ne doit pas fermer la nouvelle');
+  assert.equal(h.device.gatt.connected, true);
+  assert.equal(h.disconnectCalls, 1);
+});
+
+test('interdit une nouvelle connexion tant que l’événement GATT de fermeture est retardé', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, disconnectEvent: false, isCommandPending: () => true });
+
+  await h.service.connectBLE();
+  const closing = h.service.disconnect();
+
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), true);
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 1, 'aucune nouvelle connexion avant la confirmation GATT');
+
+  h.listeners.get('gattserverdisconnected')?.();
+  assert.equal(await closing, true);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'une nouvelle tentative est possible après confirmation');
+});
+
+test('verrouille la connexion si la fermeture GATT expire sans confirmation', async () => {
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, disconnectEvent: false, disconnectStaysConnected: true, isCommandPending: () => true });
+
+  await h.service.connectBLE();
+  const closing = h.service.disconnect();
+  const timeout = h.scheduledTimeouts.find(timer => timer.delay === 5000);
+  assert.ok(timeout, 'un délai maximal de confirmation de fermeture doit être armé');
+
+  timeout.callback();
+  assert.equal(await closing, false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), true);
+  assert.ok(h.statuses.some(status => status.includes('Déconnexion GATT non confirmée')));
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 1, 'la fermeture incertaine interdit une nouvelle connexion');
+
+  h.device.gatt.connected = false;
+  h.listeners.get('gattserverdisconnected')?.();
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'la reprise redevient possible après confirmation tardive');
 });
 
 test('ferme le GATT et retire les écouteurs si la découverte du service échoue', async () => {
@@ -171,7 +333,7 @@ test('ferme le GATT et retire les écouteurs si la découverte du service échou
   assert.equal(h.disconnectCalls, 1);
   assert.equal(h.device.gatt.connected, false);
   assert.equal(h.listeners.has('gattserverdisconnected'), false);
-  assert.equal(h.disconnectedWhileListenerAttached, false);
+  assert.equal(h.disconnectedWhileListenerAttached, true);
   assert.equal(h.cleanupCalls, 1);
   assert.deepEqual(h.diagnostics[0], {
     category: 'gatt_connect_error', metadata: { errorName: 'Error', stage: 'service.command' }
@@ -224,7 +386,7 @@ test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', asy
   assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.logs.some(message => message.includes(closeFailure.message)));
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
-  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), true, 'l’écouteur reste attaché tant que la fermeture n’est pas confirmée');
 });
 
 
@@ -567,6 +729,40 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
 });
 
 
+test('le watchdog de télémétrie ferme la liaison et exige une reprise manuelle', async () => {
+  let now = 1000;
+  let commandPending = true;
+  const characteristic = {
+    properties: { write: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({
+    server,
+    now: () => now,
+    isCommandPending: () => commandPending
+  });
+
+  await h.service.connectBLE();
+  commandPending = false;
+  now = 36000;
+  h.intervals.find(timer => timer.delay === 5000).callback();
+
+  assert.equal(h.device.gatt.connected, false);
+  assert.equal(h.service.connected(), false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.match(h.statuses.at(-1), /VMI silencieuse.*Appuie sur/);
+  assert.equal(h.scheduledTimeouts.some(timer => timer.delay === 4000 || timer.delay === 7000), false);
+  assert.equal(h.connectCalls, 1);
+});
+
 test('signale une activation de notifications qui se résout après le timeout', async () => {
   let resolveNotifications;
   const command = {
@@ -709,3 +905,90 @@ for (const blockedStage of [
     assert.equal(watchdog.cleared, true, 'le watchdog doit être nettoyé après expiration');
   });
 }
+
+
+// Régression Android/Web Bluetooth : l'état GATT peut passer à false sans livrer l'événement attendu.
+test('libère un setup en attente quand le watchdog constate GATT déjà déconnecté', async () => {
+  let rejectFirstNotifications;
+  let notificationsCalls = 0;
+  let signalFirstNotifications;
+  const firstNotificationsStarted = new Promise(resolve => { signalFirstNotifications = resolve; });
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls === 1) {
+        signalFirstNotifications();
+        return new Promise((resolve, reject) => { rejectFirstNotifications = reject; });
+      }
+      return Promise.resolve();
+    },
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, disconnectEvent: false, isCommandPending: () => true });
+  const firstConnection = h.service.connectBLE();
+  await firstNotificationsStarted;
+
+  const closing = h.service.disconnect();
+  const watchdog = h.scheduledTimeouts.find(timer => timer.delay === 5000);
+  assert.ok(watchdog, 'le watchdog de fermeture doit être armé');
+  watchdog.callback();
+  assert.equal(await closing, true, 'l’état GATT déconnecté confirme la fermeture');
+
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'le setup précédent ne doit pas bloquer une nouvelle connexion');
+  assert.equal(h.service.connected(), true);
+  assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être libéré après fermeture confirmée');
+
+  rejectFirstNotifications(new Error('ancienne activation annulée'));
+  await firstConnection;
+  assert.equal(h.service.connected(), true, 'l’ancienne promesse ne doit pas affecter la nouvelle session');
+});
+
+test('libère le setup en attente après une déconnexion GATT inattendue', async () => {
+  let rejectFirstNotifications;
+  let notificationsCalls = 0;
+  let signalFirstNotifications;
+  const firstNotificationsStarted = new Promise(resolve => { signalFirstNotifications = resolve; });
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls === 1) {
+        signalFirstNotifications();
+        return new Promise((resolve, reject) => { rejectFirstNotifications = reject; });
+      }
+      return Promise.resolve();
+    },
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, isCommandPending: () => true });
+  const firstConnection = h.service.connectBLE();
+  await firstNotificationsStarted;
+
+  h.device.gatt.connected = false;
+  h.listeners.get('gattserverdisconnected')?.();
+  await h.service.connectBLE();
+
+  assert.equal(h.connectCalls, 2, 'la déconnexion inattendue confirmée doit libérer le verrou du setup');
+  assert.equal(h.service.connected(), true);
+  assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être libéré dès la déconnexion inattendue');
+
+  rejectFirstNotifications(new Error('ancienne activation annulée'));
+  await firstConnection;
+  assert.equal(h.service.connected(), true, 'la résolution tardive ne doit pas fermer la nouvelle session');
+});
