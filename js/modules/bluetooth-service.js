@@ -292,7 +292,9 @@ export function createBluetoothService(deps) {
       disconnectHandler = null;
     }
     closingDevice = null;
+    const wasConnecting = connectionRequestPending;
     connectionRequestPending = false;
+    if (wasConnecting) deps.onManualConnectSettled(false);
     if (pendingSetup?.device === targetDevice) {
       // Toute confirmation de fermeture libère l'ancien setup, même si Android
       // n'a pas émis gattserverdisconnected mais expose déjà connected === false.
@@ -595,6 +597,9 @@ export function createBluetoothService(deps) {
 
   function onDisconnect() {
     if (pendingSetup?.device === device) pendingSetup = null;
+    const wasConnecting = connectionRequestPending;
+    connectionRequestPending = false;
+    if (wasConnecting) deps.onManualConnectSettled(false);
     const wasIntentional = intentionalDisconnect;
     if (!wasIntentional) deps.onDiagnostic?.('gatt_disconnect_unexpected', {});
     intentionalDisconnect = false;

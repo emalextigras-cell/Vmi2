@@ -944,6 +944,7 @@ test('libère un setup en attente quand le watchdog constate GATT déjà déconn
   await h.service.connectBLE();
   assert.equal(h.connectCalls, 2, 'le setup précédent ne doit pas bloquer une nouvelle connexion');
   assert.equal(h.service.connected(), true);
+  assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être libéré après fermeture confirmée');
 
   rejectFirstNotifications(new Error('ancienne activation annulée'));
   await firstConnection;
@@ -984,6 +985,7 @@ test('libère le setup en attente après une déconnexion GATT inattendue', asyn
 
   assert.equal(h.connectCalls, 2, 'la déconnexion inattendue confirmée doit libérer le verrou du setup');
   assert.equal(h.service.connected(), true);
+  assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être libéré dès la déconnexion inattendue');
 
   rejectFirstNotifications(new Error('ancienne activation annulée'));
   await firstConnection;
