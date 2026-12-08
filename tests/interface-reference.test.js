@@ -46,7 +46,9 @@ test('l’assistant est contextuel au Diagnostic et ses données restent disponi
   assert.ok(app.includes("from './modules/assistant-view.js'"));
   assert.ok(app.includes('renderVmiContextualAssistant(article,item,assistantSummary,'));
   const view = await readFile(new URL('../js/modules/assistant-view.js', import.meta.url), 'utf8');
-  assert.ok(view.includes('Approfondir avec l’assistant'));
+  assert.ok(view.includes('Comprendre ce constat'));
+  assert.ok(view.includes('renderVmiAnalysisExplanations'));
+  assert.ok(app.includes('diagnosisAdditionalRecommendations'));
 });
 
 test('l’assistant reste local, consomme le contexte partagé et ne modifie aucune commande Bluetooth', async () => {
