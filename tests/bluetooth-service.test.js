@@ -224,11 +224,14 @@ test('interdit une nouvelle connexion tant que startNotifications de l’ancienn
   let rejectNotifications;
   let signalNotificationsStarted;
   const notificationsStarted = new Promise(resolve => { signalNotificationsStarted = resolve; });
+  let notificationsCalls = 0;
   const characteristic = {
     properties: { write: true, notify: true },
     addEventListener() {},
     removeEventListener() {},
     startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls > 1) return Promise.resolve();
       signalNotificationsStarted();
       return new Promise((resolve, reject) => { rejectNotifications = reject; });
     },
