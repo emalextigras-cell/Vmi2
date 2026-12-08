@@ -48,8 +48,11 @@ jobs:
       - name: Téléverser l'application
         uses: actions/upload-pages-artifact@v4
         with:
+          name: vmi2-pages
           path: _site
 
       - name: Déployer sur GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: vmi2-pages
