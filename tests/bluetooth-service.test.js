@@ -386,7 +386,7 @@ test('préserve l’erreur de connexion si la fermeture GATT échoue aussi', asy
   assert.equal(h.errors.find(error => error instanceof Error), failure);
   assert.ok(h.logs.some(message => message.includes(closeFailure.message)));
   assert.ok(h.diagnostics.some(event => event.category === 'gatt_disconnect_error'));
-  assert.equal(h.listeners.has('gattserverdisconnected'), false);
+  assert.equal(h.listeners.has('gattserverdisconnected'), true, 'l’écouteur reste attaché tant que la fermeture n’est pas confirmée');
 });
 
 
