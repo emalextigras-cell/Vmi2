@@ -10,21 +10,21 @@ test('le diagnostic possède une rubrique dédiée, une période et ses preuves 
   const diagnosticEnd = html.indexOf('</section>', diagnosticStart);
   const status = html.indexOf('id="diagnosisStatus"');
   const evidence = html.indexOf('id="diagnosisEvidence"');
-  const recommendations = html.indexOf('id="diagnosisRecommendations"');
+  const limits = html.indexOf('id="diagnosisLimits"');
   const period = html.indexOf('id="diagnosisPeriod"');
   const coverage = html.indexOf('id="coverageCard"');
 
   assert.ok(diagnosticStart > -1 && analysesStart > diagnosticStart);
   assert.ok(status > diagnosticStart && status < analysesStart);
-  assert.ok(evidence > status && evidence < recommendations);
-  assert.ok(recommendations > evidence && recommendations < analysesStart);
+  assert.ok(evidence > status && evidence < limits);
+  assert.doesNotMatch(html.slice(diagnosticStart, diagnosticEnd), /diagnosisRecommendations/);
   assert.ok(period > diagnosticStart && period < analysesStart);
   assert.ok(coverage > diagnosticStart && coverage < analysesStart);
   assert.ok(diagnosticEnd > diagnosticStart && diagnosticEnd < analysesStart);
   assert.doesNotMatch(html.slice(diagnosticStart, diagnosticEnd), /data-r=|data-v=|data-advanced=/);
   assert.ok(app.includes('function renderIntelligentDiagnosis(result, data = [], assistantSummary = null)'));
   assert.ok(app.includes('renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary)'));
-  assert.ok(app.includes('renderVmiRecommendationList($(\'diagnosisRecommendations\'), assistantSummary?.recommendations || [], { documentRef: document })'));
+  assert.ok(app.includes('renderVmiContextualAssistant(article,item,assistantSummary,'));
   assert.ok(app.includes("Périmètre du diagnostic (sélection Analyses) : '+fmtLocal(timestampBounds.min)"));
   assert.ok(app.includes("→ '+fmtLocal(timestampBounds.max)"));
 });
