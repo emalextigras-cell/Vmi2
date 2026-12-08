@@ -37,7 +37,7 @@ import { renderStateTelemetryChart, renderOperatingProfile } from './modules/blu
 const ADVANCED_COMMANDS_ENABLED = false;
 import { buildLiveFreshnessText } from './modules/live-freshness.js';
 import { formatDiagnosisConfidence } from './modules/diagnostic-confidence.js';
-import { renderVmiContextualAssistant } from './modules/assistant-view.js';
+import { renderVmiContextualAssistant, renderVmiAnalysisExplanations, renderVmiRecommendationList, getVmiComplementaryRecommendations } from './modules/assistant-view.js';
 import { buildVmiAssistantSummary } from './modules/assistant-summary.js';
 import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
 import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
@@ -1439,6 +1439,7 @@ function renderIntelligentDiagnosis(result, data = [], assistantSummary = null){
  }
 
  const box=$('diagnosisStatus'), evidence=$('diagnosisEvidence'), limits=$('diagnosisLimits');
+ const additionalRecommendations=$('diagnosisAdditionalRecommendations');
  const coverageValue=$('coverageValue'), coverageDescription=$('coverageDescription'), coverageMethod=$('coverageMethod');
  const available=result.status==='analysis-available';
  if(result.observedCoveragePercent!=null){
@@ -1561,6 +1562,21 @@ function renderIntelligentDiagnosis(result, data = [], assistantSummary = null){
    });
    evidence.append(article);
   });
+ }
+ if(additionalRecommendations){
+  const complementary=getVmiComplementaryRecommendations(
+   assistantSummary?.recommendations||[],
+   result.observations||[]
+  );
+  if(complementary.length){
+   renderVmiRecommendationList(additionalRecommendations,complementary,{documentRef:document});
+  }else{
+   additionalRecommendations.replaceChildren();
+   const empty=document.createElement('p');
+   empty.className='muted';
+   empty.textContent='Aucun conseil général complémentaire pour cette période.';
+   additionalRecommendations.append(empty);
+  }
  }
  const method=document.createElement('details');
  method.className='diagnosis-method';
@@ -1764,7 +1780,7 @@ function render(){
  renderCharts(filterAnalyticallyEligibleRecords(data),selectedDate,$);
  renderStateTelemetryPanel();
  renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary);
- renderTemporalAnalysis(analysisContext);renderTemporalAnalysisDetails(analysisContext,{format:fmt});analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderFreshness();
+ renderTemporalAnalysis(analysisContext);renderTemporalAnalysisDetails(analysisContext,{format:fmt});analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderVmiAnalysisExplanations(assistantSummary,{documentRef:document,targets:{speeds:$('speedAnalysis'),airflow:$('speedAnalysis'),seasonal:$('seasonalAdvice'),energy:$('energyEstimateCard')}});renderFreshness();
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;
 
