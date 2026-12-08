@@ -242,7 +242,7 @@ test('permet une nouvelle connexion après fermeture confirmée malgré startNot
       return { getCharacteristic: async () => characteristic };
     }
   };
-  const h = makeService({ server });
+  const h = makeService({ server, isCommandPending: () => true });
   const firstConnection = h.service.connectBLE();
   await notificationsStarted;
 
@@ -271,7 +271,7 @@ test('interdit une nouvelle connexion tant que l’événement GATT de fermeture
       return { getCharacteristic: async () => characteristic };
     }
   };
-  const h = makeService({ server, disconnectEvent: false });
+  const h = makeService({ server, disconnectEvent: false, isCommandPending: () => true });
 
   await h.service.connectBLE();
   const closing = h.service.disconnect();
@@ -302,7 +302,7 @@ test('verrouille la connexion si la fermeture GATT expire sans confirmation', as
       return { getCharacteristic: async () => characteristic };
     }
   };
-  const h = makeService({ server, disconnectEvent: false, disconnectStaysConnected: true });
+  const h = makeService({ server, disconnectEvent: false, disconnectStaysConnected: true, isCommandPending: () => true });
 
   await h.service.connectBLE();
   const closing = h.service.disconnect();
