@@ -277,6 +277,12 @@ label{font-size:.85rem;color:var(--muted);font-weight:600}
 .diagnosis-context h5{margin:8px 0;font-size:.84rem}
 .diagnosis-context ul{margin:6px 0 2px;padding-left:20px}
 .diagnosis-context li{margin:5px 0;color:var(--muted)}
+.analysis-explanation{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:.84rem}
+.analysis-explanation>summary{color:var(--accent);font-weight:700;cursor:pointer}
+.analysis-explanation h4{margin:9px 0 5px}
+.analysis-explanation p{margin:6px 0;color:var(--muted)}
+.analysis-explanation ul{margin:7px 0;padding-left:20px}
+.analysis-explanation li{margin:5px 0;color:var(--muted)}
 .diagnosis-proof dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:9px 0 2px}
 .diagnosis-proof dt{margin:0}.diagnosis-proof dd{margin:0;text-align:right;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
 .coverage-card{
