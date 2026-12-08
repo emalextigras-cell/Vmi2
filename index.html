@@ -74,9 +74,8 @@
  </section>
 
  <details class="assistant-details dashboard-details dashboard-secondary-details">
-  <summary>Synthèse, qualité des données et conseils</summary>
+  <summary>Qualité et indicateurs complémentaires</summary>
   <div class="dashboard-status">
-   <div><b>État du diagnostic</b><p id="dashboardAnalysisStatus" class="advice">Préparation du diagnostic…</p></div>
    <div><b>Historique local</b><p id="dashboardDataStatus">Chargement de l’historique…</p><p id="dashboardHistoryFreshness" class="note">Synchronisation non renseignée.</p></div>
    <div><b>Qualité et couverture</b><p id="dashboardCoverage">Calcul de la couverture…</p><p id="dashboardConfidence" class="note">Robustesse des données en cours de calcul.</p></div>
   </div>
@@ -86,14 +85,7 @@
    <article class="metric"><span>Évolution intérieure récente</span><b id="dashboardTrend">–</b><small id="dashboardTrendContext">Deux journées suffisamment documentées ne sont pas disponibles.</small></article>
    <article class="metric"><span>Humidité de l’air entrant par rapport à l’intérieur</span><b id="dashboardDeltaHA">–</b><small id="dashboardDeltaContext">Données insuffisantes pour comparer les deux flux.</small></article>
   </div>
-  <h3 class="dashboard-section-title">Conseils issus des analyses</h3>
-  <div id="dashboardRecommendations" class="diagnosis-list"><p>Les conseils apparaîtront lorsque l’historique sera exploitable.</p></div>
-  <details class="assistant-details dashboard-details">
-   <summary>Voir les constats, la période et les limites</summary>
-   <p id="dashboardAnalysisPeriod">Période analysée : en attente.</p>
-   <div id="dashboardFindings" class="diagnosis-list"></div>
-   <h4>Limites de l’interprétation</h4><ul id="dashboardLimits"></ul>
-  </details>
+  <p class="note"><a href="#diagnostic">Voir tous les constats et recommandations dans Diagnostic</a></p>
  </details>
 </section>
 <section class="card diagnostic-page" id="diagnostic" aria-labelledby="diagnosticTitle">
@@ -109,9 +101,6 @@
  <h3>Constats et vérifications</h3>
  <div id="diagnosisStatus" class="advice" role="status" aria-live="polite">Le diagnostic attend des mesures valides.</div>
  <div id="diagnosisEvidence" class="diagnosis-list">Les constats et pistes d’action apparaîtront avec un historique suffisant.</div>
- <h3>Recommandations conditionnelles</h3>
- <p class="note">Chaque conseil indique ce qui peut être vérifié et pourquoi il est proposé. Les réglages de la VMI restent entièrement manuels.</p>
- <div id="diagnosisRecommendations" class="diagnosis-list">Les recommandations apparaîtront avec l’analyse de l’historique.</div>
  <details class="diagnosis-limit"><summary>Comprendre les limites du diagnostic</summary><p id="diagnosisLimits" class="note">Le diagnostic est explicable et indicatif ; il ne pilote pas la VMI.</p></details>
 </section>
 <div id="errBanner" class="advice warn" style="display:none"></div>
@@ -280,15 +269,6 @@
   <p id="analysisPeriodStatus" class="note" role="status" aria-live="polite">Analyse initiale sur les 7 derniers jours disponibles.</p>
   <p class="note">La période du diagnostic suit la sélection ci-dessus. Les graphiques de l’Historique utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p>
  </div>
-  <section class="assistant-card" id="assistantVmi" aria-labelledby="assistantTitle">
-  <div class="assistant-heading"><div><h3 id="assistantTitle">Assistant intelligent VMI · synthèse générale</h3><p class="note">Synthèse pédagogique de l’historique et des calculs de l’application. Analyse locale, sans envoi de données.</p></div><span class="pill">Conseils expliqués</span></div>
-  <div id="assistantStatus" class="advice">Préparation de la synthèse…</div>
-  <p id="assistantOverview">L’assistant rassemble les résultats dès que l’historique est chargé.</p>
-  <h4>Conseils issus des analyses</h4>
-  <div id="assistantRecommendations" class="diagnosis-list"></div>
-  <details class="assistant-details"><summary>Comprendre tous les résultats et calculs</summary><div id="assistantSections"></div></details>
-  <details class="assistant-details"><summary>Limites et précautions de l’assistant</summary><ul id="assistantLimits"></ul></details>
- </section>
  <nav class="analysis-subnav" aria-label="Sections d’analyse">
   <a href="#analysis-hygrometry">Hygrométrie</a><a href="#analysis-temporal">Temporalité</a><a href="#analysis-speeds">Vitesses</a><a href="#analysis-energy">Énergie</a><a href="#analysis-quality">Qualité et données</a>
  </nav>
