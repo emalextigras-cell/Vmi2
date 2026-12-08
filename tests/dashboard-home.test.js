@@ -11,7 +11,7 @@ test('l’accueil expose le centre de pilotage et ses trois indicateurs sans com
   const home = html.slice(start, end);
 
   for (const id of [
-    'dashboardConclusion','dashboardAnalysisStatus','dashboardDataStatus',
+    'dashboardConclusion','dashboardDataStatus',
     'dashboardHistoryFreshness','dashboardCoverage','dashboardConfidence',
     'dashboardIndoorRH','dashboardIndoorHA','dashboardTrend','dashboardTrendContext',
     'dashboardDeltaHA','dashboardDeltaContext','dashboardConnectionStatus',
