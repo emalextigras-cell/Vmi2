@@ -220,6 +220,39 @@ test('une déconnexion manuelle conserve l’écouteur jusqu’à confirmation G
   assert.equal(h.connectCalls, 2);
 });
 
+test('interdit une nouvelle connexion tant que startNotifications de l’ancienne session reste en attente', async () => {
+  let rejectNotifications;
+  let signalNotificationsStarted;
+  const notificationsStarted = new Promise(resolve => { signalNotificationsStarted = resolve; });
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      signalNotificationsStarted();
+      return new Promise((resolve, reject) => { rejectNotifications = reject; });
+    },
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server });
+  const firstConnection = h.service.connectBLE();
+  await notificationsStarted;
+
+  await h.service.disconnect();
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 1, 'l’opération startNotifications de la session précédente doit encore bloquer');
+
+  rejectNotifications(new Error('opération GATT annulée après déconnexion'));
+  await firstConnection;
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'une nouvelle connexion est possible après résolution de l’ancienne opération');
+});
+
 test('interdit une nouvelle connexion tant que l’événement GATT de fermeture est retardé', async () => {
   const characteristic = {
     properties: { write: true },

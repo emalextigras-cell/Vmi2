@@ -52,6 +52,7 @@ export function createBluetoothService(deps) {
   let notificationHandler = null;
   let notificationCharacteristics = [];
   let disconnectHandler = null;
+  let pendingSetupDevice = null;
   let closingDevice = null;
   let closePromise = null;
   let closeResolve = null;
@@ -519,6 +520,7 @@ export function createBluetoothService(deps) {
     let timeoutId = null;
     const setStage = stage => { if (stage) activeConnectionStage = stage; };
     try {
+      pendingSetupDevice = targetDevice;
       const setupPromise = (async () => {
         setStage('gatt.connect');
         const server = await targetDevice.gatt.connect();
@@ -538,7 +540,16 @@ export function createBluetoothService(deps) {
         if (!connectionTimedOut || !targetDevice.gatt?.connected) return;
         void closeConnection('Connexion GATT tardive fermée.');
       };
-      setupPromise.then(closeLateConnection, closeLateConnection);
+      setupPromise.then(
+        () => {
+          if (pendingSetupDevice === targetDevice) pendingSetupDevice = null;
+          closeLateConnection();
+        },
+        () => {
+          if (pendingSetupDevice === targetDevice) pendingSetupDevice = null;
+          closeLateConnection();
+        }
+      );
       const ready = await Promise.race([setupPromise, timeoutPromise]);
       if (!ready || !isCurrent()) {
         if (sessionIsCurrent(token, targetDevice)) {
@@ -585,6 +596,10 @@ export function createBluetoothService(deps) {
   }
 
   async function connectBLE() {
+    if (pendingSetupDevice) {
+      deps.setStatus('Une opération GATT précédente n’est pas terminée. Attends sa résolution ou recharge l’application avant de réessayer.');
+      return;
+    }
     if (closingDevice) {
       deps.setStatus('Une déconnexion GATT précédente n’est pas confirmée. Attends sa confirmation ou recharge l’application avant de réessayer.');
       return;
