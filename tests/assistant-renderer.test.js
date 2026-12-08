@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderVmiAssistant } from '../js/modules/assistant-renderer.js';
-import { renderVmiRecommendationList } from '../js/modules/assistant-view.js';
+import { renderVmiRecommendationList, renderVmiContextualAssistant } from '../js/modules/assistant-view.js';
 
 function makeElement() {
   return {
@@ -137,4 +137,54 @@ test('rend les recommandations avec leur justification en texte, sans interprét
   assert.equal(article.children[1].textContent, 'Contrôler la mesure');
   assert.equal(article.children[2].textContent, '<img src=x onerror=alert(1)>');
   assert.equal(article.children[3].textContent, 'Pourquoi : La couverture est limitée.');
+});
+
+
+test('associe le constat à des détails complémentaires de la même analyse', () => {
+  const container = makeElement();
+  const documentRef = { createElement: () => makeElement() };
+  const finding = { code: 'air-drying-potential', title: 'Conditions souvent favorables à l’assèchement' };
+  const relatedFindings = [
+    finding,
+    { title: 'Signal hygrométrique secondaire' }
+  ];
+  const assistantSummary = {
+    sections: [{
+      id: 'hygrometry',
+      title: 'Humidité et évolution intérieure',
+      summary: 'Liste des constats de la période.',
+      details: [
+        finding.title + ' — détail déjà affiché dans le constat',
+        'Signal hygrométrique secondaire — autre constat déjà affiché',
+        'Écart médian salon − air entrant : +1,2 g/m³.',
+        'Les durées observées ne représentent pas une mesure continue.'
+      ]
+    }]
+  };
+
+  renderVmiContextualAssistant(container, finding, assistantSummary, {
+    documentRef,
+    relatedFindings
+  });
+
+  assert.equal(container.children.length, 1);
+  const panel = container.children[0];
+  assert.equal(panel.className, 'diagnosis-context');
+  assert.equal(panel.children[0].textContent, 'Approfondir avec l’assistant');
+  assert.equal(panel.children.at(-1).children.length, 2);
+  assert.match(panel.children.at(-1).children[0].textContent, /Écart médian/);
+  assert.doesNotMatch(panel.children.at(-1).children.map(item => item.textContent).join(' '), /détail déjà affiché|autre constat déjà affiché/);
+});
+
+test('ne déclenche pas de second diagnostic si aucun détail contextuel n’existe', () => {
+  const container = makeElement();
+  const documentRef = { createElement: () => makeElement() };
+
+  renderVmiContextualAssistant(container, {
+    code: 'unknown-finding',
+    title: 'Constat futur'
+  }, { sections: [] }, { documentRef });
+
+  assert.equal(container.children.length, 1);
+  assert.match(container.children[0].children.at(-1).children[0].textContent, /Aucun détail complémentaire/);
 });
