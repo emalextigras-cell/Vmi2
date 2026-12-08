@@ -905,3 +905,87 @@ for (const blockedStage of [
     assert.equal(watchdog.cleared, true, 'le watchdog doit être nettoyé après expiration');
   });
 }
+
+
+test('libère un setup en attente quand le watchdog constate GATT déjà déconnecté', async () => {
+  let rejectFirstNotifications;
+  let notificationsCalls = 0;
+  let signalFirstNotifications;
+  const firstNotificationsStarted = new Promise(resolve => { signalFirstNotifications = resolve; });
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls === 1) {
+        signalFirstNotifications();
+        return new Promise((resolve, reject) => { rejectFirstNotifications = reject; });
+      }
+      return Promise.resolve();
+    },
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, disconnectEvent: false, isCommandPending: () => true });
+  const firstConnection = h.service.connectBLE();
+  await firstNotificationsStarted;
+
+  const closing = h.service.disconnect();
+  const watchdog = h.scheduledTimeouts.find(timer => timer.delay === 5000);
+  assert.ok(watchdog, 'le watchdog de fermeture doit être armé');
+  watchdog.callback();
+  assert.equal(await closing, true, 'l’état GATT déconnecté confirme la fermeture');
+
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'le setup précédent ne doit pas bloquer une nouvelle connexion');
+  assert.equal(h.service.connected(), true);
+
+  rejectFirstNotifications(new Error('ancienne activation annulée'));
+  await firstConnection;
+  assert.equal(h.service.connected(), true, 'l’ancienne promesse ne doit pas affecter la nouvelle session');
+});
+
+test('libère le setup en attente après une déconnexion GATT inattendue', async () => {
+  let rejectFirstNotifications;
+  let notificationsCalls = 0;
+  let signalFirstNotifications;
+  const firstNotificationsStarted = new Promise(resolve => { signalFirstNotifications = resolve; });
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls === 1) {
+        signalFirstNotifications();
+        return new Promise((resolve, reject) => { rejectFirstNotifications = reject; });
+      }
+      return Promise.resolve();
+    },
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, isCommandPending: () => true });
+  const firstConnection = h.service.connectBLE();
+  await firstNotificationsStarted;
+
+  h.device.gatt.connected = false;
+  h.listeners.get('gattserverdisconnected')?.();
+  await h.service.connectBLE();
+
+  assert.equal(h.connectCalls, 2, 'la déconnexion inattendue confirmée doit libérer le verrou du setup');
+  assert.equal(h.service.connected(), true);
+
+  rejectFirstNotifications(new Error('ancienne activation annulée'));
+  await firstConnection;
+  assert.equal(h.service.connected(), true, 'la résolution tardive ne doit pas fermer la nouvelle session');
+});
