@@ -220,7 +220,7 @@ test('une déconnexion manuelle conserve l’écouteur jusqu’à confirmation G
   assert.equal(h.connectCalls, 2);
 });
 
-test('interdit une nouvelle connexion tant que startNotifications de l’ancienne session reste en attente', async () => {
+test('permet une nouvelle connexion après fermeture confirmée malgré startNotifications encore en attente', async () => {
   let rejectNotifications;
   let signalNotificationsStarted;
   const notificationsStarted = new Promise(resolve => { signalNotificationsStarted = resolve; });

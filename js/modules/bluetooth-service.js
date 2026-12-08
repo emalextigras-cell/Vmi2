@@ -291,6 +291,7 @@ export function createBluetoothService(deps) {
       disconnectHandler = null;
     }
     closingDevice = null;
+    connectionRequestPending = false;
     if (source === 'gattserverdisconnected' && pendingSetup?.device === targetDevice) {
       pendingSetup = null;
     }
