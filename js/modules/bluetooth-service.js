@@ -16,7 +16,7 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  *  navigatorRef?: {bluetooth?: {requestDevice: Function, getDevices?: Function}},
  *  storageRef?: {getItem: Function, setItem: Function},
  *  sessionStorageRef?: {getItem: Function, setItem: Function, removeItem: Function} | null,
- *  writeTimeoutMs?: number, connectionTimeoutMs?: number, sleep: Function,
+ *  writeTimeoutMs?: number, connectionTimeoutMs?: number, disconnectTimeoutMs?: number, sleep: Function,
  *  setStatus: Function, log: Function, showError: Function,
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
@@ -36,6 +36,8 @@ export function createBluetoothService(deps) {
   const writeTimeoutLatchKey = 'vmi_gatt_write_timeout_requires_manual_connect';
   const connectionTimeoutMs = Number.isFinite(deps.connectionTimeoutMs) && deps.connectionTimeoutMs > 0
     ? deps.connectionTimeoutMs : 30000;
+  const disconnectTimeoutMs = Number.isFinite(deps.disconnectTimeoutMs) && deps.disconnectTimeoutMs > 0
+    ? deps.disconnectTimeoutMs : 5000;
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
   const clearIntervalFn = deps.clearIntervalFn ?? clearInterval;
 
@@ -50,6 +52,11 @@ export function createBluetoothService(deps) {
   let notificationHandler = null;
   let notificationCharacteristics = [];
   let disconnectHandler = null;
+  let closingDevice = null;
+  let closePromise = null;
+  let closeResolve = null;
+  let closeTimer = null;
+  let closeStatusMessage = null;
   let pollTimer = null;
   let freshnessTimer = null;
   let pollingToken = null;
@@ -99,24 +106,18 @@ export function createBluetoothService(deps) {
     onSuccess: bytes => deps.log('> ' + hex(bytes)),
     onWriteTimeout: (error, writeDevice, payload) => {
       if (writeDevice !== device) return;
-      const failedDevice = device;
       writeTimeoutRequiresManualConnect = true;
       try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
-      cleanupConnection();
       deps.onManualConnectSettled(false);
       deps.onDiagnostic?.('gatt_write_timeout', {
         timeoutMs: deps.writeTimeoutMs ?? 5000,
         errorName: error?.name || 'Error',
         ...describeWriteOperation(payload)
       });
-      deps.setStatus('Résultat indéterminé : la VMI a peut-être reçu la commande. Ne fais pas de nouvel envoi avant vérification de son état. Reconnexion manuelle requise.');
-      if (failedDevice?.gatt?.connected) {
-        try { failedDevice.gatt.disconnect(); }
-        catch (disconnectError) {
-          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
-          deps.log('Échec de fermeture GATT après timeout d’écriture : ' + (disconnectError?.message || disconnectError));
-        }
-      }
+      void closeConnection(
+        'Résultat indéterminé : la VMI a peut-être reçu la commande. Ne fais pas de nouvel envoi avant vérification de son état. Reconnexion manuelle requise.',
+        'Résultat indéterminé : fermeture de la liaison GATT en cours. Ne fais pas de nouvel envoi.'
+      );
     },
     onError: (error, payload) => {
       if (error && error.code === 'BLE_SESSION_CHANGED') {
@@ -144,24 +145,18 @@ export function createBluetoothService(deps) {
 
   function disconnectAfterCorrelationLoss() {
     if (!responseGate.isInvalidated) return;
-    const failedDevice = device;
     const wasConnected = connected();
     const needsManualConnect = !writeTimeoutRequiresManualConnect;
     writeTimeoutRequiresManualConnect = true;
     try { sessionStorageRef?.setItem(writeTimeoutLatchKey, '1'); } catch {}
     if (wasConnected || characteristicCommand || notificationHandler || disconnectHandler) {
       deps.log('Corrélation des réponses BLE invalidée : fermeture de cette connexion avant toute nouvelle requête.');
-      cleanupConnection();
-    }
-    if (failedDevice?.gatt?.connected) {
-      try { failedDevice.gatt.disconnect(); }
-      catch (error) {
-        deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
-        deps.log('Échec de fermeture GATT après perte de corrélation : ' + (error.message || error));
-      }
     }
     if (needsManualConnect) deps.onManualConnectSettled(false);
-    deps.setStatus('Réponse VMI absente : résultat indéterminé, la demande a peut-être été reçue. Ne fais pas de nouvel envoi avant vérification de l’état. Reconnexion manuelle requise.');
+    void closeConnection(
+      'Réponse VMI absente : résultat indéterminé, la demande a peut-être été reçue. Ne fais pas de nouvel envoi avant vérification de l’état. Reconnexion manuelle requise.',
+      'Réponse VMI absente : fermeture GATT en cours. Ne fais pas de nouvel envoi.'
+    );
   }
 
   async function sendAndWait(register, value, expectedKind = BLE_RESPONSE_KIND_BY_REGISTER[register], timeoutMs = 5000) {
@@ -233,7 +228,7 @@ export function createBluetoothService(deps) {
     return writeFrameAndWait(timeFrame(date), 'ack');
   }
 
-  function detachListeners() {
+  function detachListeners(preserveDisconnectListener = false) {
     if (notificationHandler) {
       notificationCharacteristics.forEach(item =>
         item.removeEventListener('characteristicvaluechanged', notificationHandler)
@@ -241,13 +236,13 @@ export function createBluetoothService(deps) {
       notificationHandler = null;
       notificationCharacteristics = [];
     }
-    if (device && disconnectHandler) {
+    if (!preserveDisconnectListener && device && disconnectHandler) {
       device.removeEventListener('gattserverdisconnected', disconnectHandler);
       disconnectHandler = null;
     }
   }
 
-  function cleanupConnection() {
+  function cleanupConnection(preserveDisconnectListener = false) {
     const writeWasPending = writeQueue.cancelPending(new Error('Écriture annulée : session Bluetooth terminée.'));
     if (writeWasPending && !writeTimeoutRequiresManualConnect) {
       writeTimeoutRequiresManualConnect = true;
@@ -264,7 +259,7 @@ export function createBluetoothService(deps) {
     clearIntervalFn(pollTimer);
     pollingToken = null;
     deps.onSessionCleanup();
-    detachListeners();
+    detachListeners(preserveDisconnectListener);
     characteristicCommand = null;
   }
 
@@ -285,20 +280,81 @@ export function createBluetoothService(deps) {
     }
   }
 
-  function closeConnection(statusMessage) {
-    const targetDevice = device;
-    cleanupConnection();
-    if (targetDevice?.gatt?.connected) {
-      try {
-        targetDevice.gatt.disconnect();
-      } catch (error) {
-        deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
-        deps.log('Échec de déconnexion GATT : ' + (error?.message || error));
-        deps.setStatus('Déconnexion impossible. Vérifie que la VMI est libérée puis réessaie.');
-        throw error;
-      }
+  function finishClose(source) {
+    const targetDevice = closingDevice;
+    if (!targetDevice) return;
+    clearTimeoutFn(closeTimer);
+    closeTimer = null;
+    if (targetDevice && disconnectHandler) {
+      targetDevice.removeEventListener('gattserverdisconnected', disconnectHandler);
+      disconnectHandler = null;
     }
-    deps.setStatus(statusMessage);
+    closingDevice = null;
+    intentionalDisconnect = false;
+    deps.onDiagnostic?.('gatt_disconnect_confirmed', {
+      source,
+      gattConnected: Boolean(targetDevice.gatt?.connected)
+    });
+    if (closeStatusMessage) deps.setStatus(closeStatusMessage);
+    closeStatusMessage = null;
+    const resolve = closeResolve;
+    closeResolve = null;
+    closePromise = null;
+    resolve?.(true);
+  }
+
+  function closeConnection(statusMessage, pendingStatusMessage = 'Déconnexion GATT en cours…') {
+    if (closingDevice) return closePromise || Promise.resolve(false);
+    const targetDevice = device;
+    if (!targetDevice?.gatt) {
+      cleanupConnection();
+      deps.setStatus(statusMessage);
+      return Promise.resolve(true);
+    }
+
+    closingDevice = targetDevice;
+    closeStatusMessage = statusMessage;
+    cleanupConnection(true);
+    let resolveClose;
+    const pendingClose = new Promise(resolve => { resolveClose = resolve; });
+    closePromise = pendingClose;
+    closeResolve = resolveClose;
+
+    closeTimer = setTimeoutFn(() => {
+      closeTimer = null;
+      if (closingDevice !== targetDevice) return;
+      if (!targetDevice.gatt?.connected) {
+        finishClose('gatt-state-after-timeout');
+        return;
+      }
+      deps.onDiagnostic?.('gatt_disconnect_timeout', {
+        timeoutMs: disconnectTimeoutMs,
+        gattConnected: true,
+        listenerAttached: Boolean(disconnectHandler)
+      });
+      deps.setStatus('Déconnexion GATT non confirmée. Recharge l’application avant une nouvelle tentative.');
+      const resolve = closeResolve;
+      closeResolve = null;
+      closePromise = null;
+      resolve?.(false);
+      // Keep the disconnect listener and the closing lock until a late event arrives.
+    }, disconnectTimeoutMs);
+
+    deps.setStatus(pendingStatusMessage);
+    try {
+      if (targetDevice.gatt.connected) targetDevice.gatt.disconnect();
+      else finishClose('already-disconnected');
+    } catch (error) {
+      deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
+      deps.log('Échec de déconnexion GATT : ' + (error?.message || error));
+      deps.setStatus('Déconnexion GATT non confirmée. Recharge l’application avant une nouvelle tentative.');
+      const resolve = closeResolve;
+      closeResolve = null;
+      closePromise = null;
+      resolve?.(false);
+      // Keep the listener and lock: a later disconnect event can still confirm closure.
+    }
+    return pendingClose;
   }
 
   function checkFreshness() {
@@ -449,6 +505,10 @@ export function createBluetoothService(deps) {
     characteristicCommand = null;
     device = targetDevice;
     disconnectHandler = () => {
+      if (closingDevice === targetDevice) {
+        finishClose('gattserverdisconnected');
+        return;
+      }
       if (!sessionIsCurrent(token, targetDevice)) return;
       onDisconnect();
     };
@@ -476,16 +536,14 @@ export function createBluetoothService(deps) {
       });
       const closeLateConnection = () => {
         if (!connectionTimedOut || !targetDevice.gatt?.connected) return;
-        try { targetDevice.gatt.disconnect(); }
-        catch (disconnectError) {
-          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
-          deps.log('Échec de fermeture GATT après résolution tardive : ' + (disconnectError.message || disconnectError));
-        }
+        void closeConnection('Connexion GATT tardive fermée.');
       };
       setupPromise.then(closeLateConnection, closeLateConnection);
       const ready = await Promise.race([setupPromise, timeoutPromise]);
       if (!ready || !isCurrent()) {
-        if (sessionIsCurrent(token, targetDevice)) cleanupConnection();
+        if (sessionIsCurrent(token, targetDevice)) {
+          await closeConnection('Connexion GATT incomplète. Liaison fermée.');
+        }
         return false;
       }
       responseGate.reset();
@@ -508,16 +566,7 @@ export function createBluetoothService(deps) {
       const diagnostic = { errorName: error?.name || 'Error', stage: error?.stage || activeConnectionStage };
       if (error?.timeoutMs !== undefined) diagnostic.timeoutMs = error.timeoutMs;
       deps.onDiagnostic?.('gatt_connect_error', diagnostic);
-      cleanupConnection();
-      if (targetDevice.gatt && targetDevice.gatt.connected) {
-        try {
-          targetDevice.gatt.disconnect();
-        } catch (disconnectError) {
-          deps.onDiagnostic?.('gatt_disconnect_error', { errorName: disconnectError?.name || 'Error' });
-          deps.log('Échec de fermeture de la liaison GATT après erreur de connexion : ' +
-            (disconnectError.message || disconnectError));
-        }
-      }
+      await closeConnection('Connexion GATT interrompue.');
       if (intent !== connectionIntent) return false;
       throw error;
     } finally {
@@ -536,6 +585,10 @@ export function createBluetoothService(deps) {
   }
 
   async function connectBLE() {
+    if (closingDevice) {
+      deps.setStatus('Une déconnexion GATT précédente n’est pas confirmée. Attends sa confirmation ou recharge l’application avant de réessayer.');
+      return;
+    }
     if (connectionRequestPending) return;
     connectionRequestPending = true;
     const intent = ++connectionIntent;
@@ -558,7 +611,7 @@ export function createBluetoothService(deps) {
     } catch (error) {
       if (intent === connectionIntent) {
         deps.showError(error);
-        deps.setStatus('Connexion impossible.');
+        if (!closingDevice) deps.setStatus('Connexion impossible.');
       }
     } finally {
       if (intent === connectionIntent) {
@@ -581,7 +634,7 @@ export function createBluetoothService(deps) {
   }
 
   function disconnect() {
-    closeConnection('Déconnecté.');
+    return closeConnection('Déconnecté.', 'Déconnexion GATT en cours…');
   }
 
   /**
@@ -607,15 +660,8 @@ export function createBluetoothService(deps) {
   function disconnectIntentional() {
     if (!device || !device.gatt || !device.gatt.connected) return false;
     intentionalDisconnect = true;
-    try {
-      device.gatt.disconnect();
-      return true;
-    } catch (error) {
-      intentionalDisconnect = false;
-      deps.onDiagnostic?.('gatt_disconnect_error', { errorName: error?.name || 'Error' });
-      deps.log('Échec de déconnexion GATT après synchronisation : ' + (error?.message || error));
-      throw error;
-    }
+    void closeConnection('Synchronisation terminée. Bluetooth déconnecté.');
+    return true;
   }
 
   return {
