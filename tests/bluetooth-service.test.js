@@ -907,6 +907,7 @@ for (const blockedStage of [
 }
 
 
+// Régression Android/Web Bluetooth : l'état GATT peut passer à false sans livrer l'événement attendu.
 test('libère un setup en attente quand le watchdog constate GATT déjà déconnecté', async () => {
   let rejectFirstNotifications;
   let notificationsCalls = 0;
