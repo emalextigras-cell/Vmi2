@@ -37,8 +37,7 @@ import { renderStateTelemetryChart, renderOperatingProfile } from './modules/blu
 const ADVANCED_COMMANDS_ENABLED = false;
 import { buildLiveFreshnessText } from './modules/live-freshness.js';
 import { formatDiagnosisConfidence } from './modules/diagnostic-confidence.js';
-import { renderVmiAssistant } from './modules/assistant-renderer.js';
-import { renderVmiRecommendationList } from './modules/assistant-view.js';
+import { renderVmiContextualAssistant } from './modules/assistant-view.js';
 import { buildVmiAssistantSummary } from './modules/assistant-summary.js';
 import { buildDashboardDecisionSummary } from './modules/dashboard-summary.js';
 import { renderDashboardDecisionSummary } from './modules/dashboard-renderer.js';
@@ -1557,10 +1556,12 @@ function renderIntelligentDiagnosis(result, data = [], assistantSummary = null){
     proof.append(proofTitle,list);
     article.append(proof);
    }
+   renderVmiContextualAssistant(article,item,assistantSummary,{
+    documentRef:document,relatedFindings:result.observations
+   });
    evidence.append(article);
   });
  }
- renderVmiRecommendationList($('diagnosisRecommendations'), assistantSummary?.recommendations || [], { documentRef: document });
  const method=document.createElement('details');
  method.className='diagnosis-method';
  const methodTitle=document.createElement('summary');
@@ -1745,7 +1746,7 @@ function render(){
  const lastRpm=filterRawDateHistory(hist,MIN_VALID).reverse().find(r=>Number.isFinite(r.rpm));
  $('rpm').textContent=lastRpm?String(lastRpm.rpm):'–';
  const quality=analysisContext.dataQuality;
- renderVmiAssistant(analysisData,{targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value),analysisContext,assistantSummary,onError:log});
+
  const qualityBox=$('dataQuality');
  const qualityMessage=buildDataQualityMessage(quality,{
   formatNumber:fmt,
