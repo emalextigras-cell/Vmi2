@@ -51,7 +51,7 @@ import { filterAnalyticallyEligibleRecords, summarizeKnownAnalysisExclusions } f
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
 import { buildTechnicalDiagnosticSnapshot, renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
-import { buildAiDiagnosticSnapshot, buildAiDiagnosticExport, formatAiDiagnosticMarkdown } from './modules/ai-diagnostic-export.js';
+import { buildAiDiagnosticSnapshot, buildAiDiagnosticExport, formatAiDiagnosticMarkdown, calculateDiagnosticDeltaHA } from './modules/ai-diagnostic-export.js';
 import { createBleDiagnosticTracker, formatBleDiagnosticSnapshot } from './modules/bluetooth-diagnostics.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
@@ -1432,8 +1432,7 @@ async function exportAiDiagnostic(){
    },
    psychrometric:{
     ...livePsychrometry,
-    deltaHA:Number.isFinite(livePsychrometry.haIn)&&Number.isFinite(livePsychrometry.haOut)
-     ? livePsychrometry.haIn-livePsychrometry.haOut : null
+    deltaHA:calculateDiagnosticDeltaHA(livePsychrometry.haIn,livePsychrometry.haOut)
    }
   };
   const bleSnapshot=bleDiagnosticTracker.snapshot();
