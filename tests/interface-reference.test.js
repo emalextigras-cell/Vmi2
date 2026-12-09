@@ -29,6 +29,10 @@ test('la référence Vision’R et les limites constructeur sont documentées', 
 
 
 test('le module de conseils saisonniers est inclus dans le cache hors ligne', async () => {
+  const css = await readFile(new URL('../css/style.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /info-tooltip|data-info-tooltip/,
+    'Les anciens styles de bulles ne doivent plus rester dans la feuille de style.');
+
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'./js/modules/seasonal-advice.js'"));
   assert.ok(sw.includes("'./js/modules/history-selection.js'"));
