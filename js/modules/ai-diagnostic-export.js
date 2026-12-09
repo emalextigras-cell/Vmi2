@@ -337,7 +337,8 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
     lines.push(
       '## Diagnostics réunis',
       '',
-      '- diagnostic : état technique, Bluetooth, synchronisation, mesures courantes, erreurs et résumés affichés.',
+      '- diagnostic.currentMeasurements : dernières mesures reçues, avec horodatages, âge et indicateurs de validité.',
+      '- diagnostic : état technique, Bluetooth, synchronisation, erreurs et résumés affichés.',
       '- dataQuality : qualité, couverture, exclusions et provenance.',
       '- scientific : résultats structurés des moteurs d’analyse et résumé expert.',
       ''
