@@ -229,6 +229,11 @@ async function main() {
       { type: 'technical', title: /Diagnostic technique de l’application VMI2/, verify: json => {
         assert.ok(json.diagnostic.technicalState);
         assert.ok(json.diagnostic.ble);
+        assert.equal(json.diagnostic.gatt.services.length, 2);
+        assert.ok(json.diagnostic.gatt.notificationEvents);
+        assert.ok(json.diagnostic.registerObservations.register24);
+        assert.ok(json.diagnostic.registerObservations.register25);
+        assert.ok(json.diagnostic.registerObservations.register26);
         assert.equal(json.datasets, undefined);
         assert.equal(json.connection.status, undefined);
       } },
