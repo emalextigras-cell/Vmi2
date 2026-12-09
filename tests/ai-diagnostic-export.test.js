@@ -62,6 +62,7 @@ test('les identifiants matériels connus et longues suites hexadécimales sont f
   assert.doesNotMatch(serialized, /rawFrame|stateFrame|A5 5A 01 02 03/);
   assert.equal(sanitizeAiDiagnosticText('Adresse AA-BB-CC-DD-EE-FF'), 'Adresse [adresse matérielle masquée]');
   assert.equal(snapshot.connection.deviceId, undefined);
+  assert.equal(snapshot.connection.status, undefined);
   assert.equal(snapshot.diagnostic.currentMeasurements.salon.temperature, 0);
   assert.equal(snapshot.diagnostic.currentMeasurements.salon.relativeHumidity, null);
   assert.match(formatAiDiagnosticMarkdown(snapshot), /diagnostic.currentMeasurements/);
@@ -131,6 +132,10 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   assert.equal(scientific.diagnostic.currentMeasurements.salon.temperature, 20);
   assert.equal(scientific.datasets.history[0].vmiModeRaw, 2);
   assert.equal(scientific.diagnostic.ble, undefined);
+  assert.equal(scientific.formulaMetadata.deltaHA.expression, 'HA intérieure − HA air entrant');
+  assert.equal(scientific.formulaMetadata.psychrometry.method, 'Magnus');
+  assert.equal(scientific.formulaMetadata.fanEnergy.referencePoints.length, 5);
+  assert.match(formatAiDiagnosticMarkdown(scientific), /Diagnostic scientifique et analytique VMI2/);
 
   assert.equal(snapshot.datasets.history[0].st, 20);
   assert.equal(snapshot.datasets.history[0].sh, 50);
