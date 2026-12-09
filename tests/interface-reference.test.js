@@ -152,6 +152,11 @@ test('l’export de diagnostic IA est accessible, versionné et précaché hors 
   assert.ok(app.includes('buildTechnicalDiagnosticSnapshot'));
   assert.ok(app.includes('formatAiDiagnosticMarkdown(payload)'));
   assert.ok(app.includes('buildAiDiagnosticExport(fullPayload,diagnosticType)'));
+  const exportBlock = app.slice(app.indexOf('async function exportAiDiagnostic(){'), app.indexOf('/* ---------- Graphiques SVG ---------- */'));
+  assert.ok(exportBlock.includes('let exportSourceArchives=[],exportSourceArchivesLoaded=false;'));
+  assert.ok(!exportBlock.includes('sourceArchives=[];'), 'Un échec d’export ne doit pas vider les archives partagées.');
+  assert.ok(!exportBlock.includes('sourceArchivesLoaded=false;'), 'Un échec d’export ne doit pas modifier l’état global des archives.');
+  assert.ok(exporter.includes('formulaMetadata'));
   assert.ok(sw.includes("'./js/modules/ai-diagnostic-export.js'"));
   assert.ok(sw.includes('vmi-test-v24-cache-48'));
   assert.ok(exporter.includes('AI_DIAGNOSTIC_SCHEMA_VERSION = 1'));
