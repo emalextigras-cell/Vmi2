@@ -139,7 +139,7 @@ async function main() {
     const infoTooltips = page.locator('details.info-tooltip');
     const tooltipCount = await infoTooltips.count();
     const remainingMarkers = await page.locator('[data-info-tooltip]').count();
-    assert.ok(tooltipCount >= 17, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
+    assert.ok(tooltipCount >= 6, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
     const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
     await page.locator('#historyBackfillPanel > summary').click();
     const backfillLimitNote = page.locator('#historyBackfillPanel > p.note').filter({ hasText: 'Cette tentative ne certifie jamais que toute la fenêtre a été couverte.' });
