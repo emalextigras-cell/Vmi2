@@ -130,6 +130,7 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
     '',
     '## Diagnostic et interprétation',
     '',
+    'Les dernières mesures reçues avant capture périodique sont dans `diagnostic.currentMeasurements`, avec horodatages, âge et indicateurs de validité.',
     'Les résumés, constats, recommandations, incidents BLE, erreurs et journaux filtrés sont dans le champ `diagnostic` du JSON.',
     '',
     '## Convention hygrométrique obligatoire',
