@@ -84,6 +84,35 @@ export function buildAiDiagnosticSnapshot(input = {}) {
     },
     dataQuality: cloneSafe(input.dataQuality ?? null),
     scientific,
+    formulaMetadata: {
+      psychrometry: {
+        version: 1,
+        method: 'Magnus',
+        saturationVaporPressureHpa: '6.112 × exp(17.62 × T / (243.12 + T))',
+        absoluteHumidityGm3: '216.7 × e / (T + 273.15)',
+        dewPoint: 'Magnus, constants 17.62 and 243.12',
+        implementation: 'js/modules/psychrometry.js'
+      },
+      deltaHA: {
+        version: 1,
+        expression: 'HA intérieure − HA air entrant',
+        positive: 'air entrant plus sec',
+        negative: 'air entrant plus humide'
+      },
+      fanEnergy: {
+        version: 1,
+        method: 'interpolation linéaire de la puissance ventilateur selon le débit',
+        implementation: 'js/modules/energy-estimate.js',
+        referencePoints: [
+          { flowM3h: 50, powerW: 4 },
+          { flowM3h: 125, powerW: 10 },
+          { flowM3h: 200, powerW: 25 },
+          { flowM3h: 245, powerW: 39 },
+          { flowM3h: 350, powerW: 99 }
+        ],
+        limitation: 'Estimation ventilateur uniquement ; pression réelle non mesurée, aucune mesure électrique de l’installation complète.'
+      }
+    },
     datasets: {
       history,
       liveSamples,
@@ -136,6 +165,7 @@ export function buildAiDiagnosticExport(snapshot = {}, diagnosticType = 'full') 
     app: cloneSafe(snapshot.app || {}),
     inventory: cloneSafe(snapshot.inventory || {}),
     conventions: cloneSafe(snapshot.conventions || {}),
+    formulaMetadata: cloneSafe(snapshot.formulaMetadata || {}),
     privacy: cloneSafe(snapshot.privacy || {})
   };
 
