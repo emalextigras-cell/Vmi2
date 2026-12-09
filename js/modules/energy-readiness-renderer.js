@@ -44,11 +44,7 @@ function labeledCell(documentRef, label, unit) {
 
 function appendSectionTitle(documentRef, parent, title, description) {
   parent.append(element(documentRef, 'h4', title));
-  if (description) {
-    const help = element(documentRef, 'p', description, 'muted');
-    help.setAttribute('data-info-tooltip', 'true');
-    parent.append(help);
-  }
+  if (description) parent.append(element(documentRef, 'p', description, 'muted'));
 }
 
 function appendAdvice(documentRef, parent, value, className = 'advice') {
@@ -207,7 +203,6 @@ export function renderEnergyReadiness(data, {
     'La notice indique également une puissance maximale de 169 W sans préchauffage et une puissance maximale de préchauffage de 1 800 W. Ces repères ne permettent pas de reconstituer la consommation réelle de ton historique : le CSV ne fournit pas de mesure électrique vérifiée, et l’état/temps de fonctionnement du préchauffage n’est pas confirmé par les champs disponibles. Ne pas assimiler « Cons Res » à des watts.');
   const source = element(documentRef, 'p', '');
   source.className = 'note';
-  source.setAttribute('data-info-tooltip', 'true');
   source.append(documentRef.createTextNode('Source : '));
   const link = element(documentRef, 'a', 'notice officielle VMI PUREVENT, §2.2–2.3, pages 7–8');
   link.href = 'https://www.vmi-technologies.com/wp-content/uploads/2024/11/FR-VMI%C2%AE-Purevent-Notice-dinstallation-et-de-maintenance-1.pdf';
