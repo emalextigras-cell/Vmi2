@@ -57,11 +57,13 @@ export function buildAiDiagnosticSnapshot(input = {}) {
   const environment = cloneSafe(input.environment || {});
   const connection = cloneSafe(input.connection || {});
   const diagnostic = cloneSafe(input.diagnostic || {});
+  const scientific = cloneSafe(input.scientific || {});
   const archiveFailures = cloneSafe(Array.isArray(input.sourceArchiveFailures) ? input.sourceArchiveFailures : []);
 
   return {
     schema: AI_DIAGNOSTIC_SCHEMA,
     schemaVersion: AI_DIAGNOSTIC_SCHEMA_VERSION,
+    diagnosticType: 'full',
     generatedAt,
     purpose: 'Analyse et dépannage VMI2 ; ce fichier ne constitue pas une sauvegarde restaurable.',
     app,
@@ -75,6 +77,7 @@ export function buildAiDiagnosticSnapshot(input = {}) {
       sourceArchiveFailures: archiveFailures.length
     },
     dataQuality: cloneSafe(input.dataQuality ?? null),
+    scientific,
     datasets: {
       history,
       liveSamples,
@@ -92,12 +95,109 @@ export function buildAiDiagnosticSnapshot(input = {}) {
       controlPolicy: 'VMI2 reste consultatif ; aucune commande automatique de vitesse, boost ou vacances.'
     },
     privacy: {
-      deviceIdentifiers: 'Les identifiants matériels connus des champs structurés et journaux sont exclus ou masqués ; le contenu des fichiers originaux opt-in n’est pas réécrit.',
+      deviceIdentifiers: 'Les identifiants matériels connus des champs structurés et journaux sont exclus ou masqués ; le nom annoncé par le périphérique n’est jamais exporté hors des fichiers originaux explicitement inclus.',
       rawBlePayloads: 'Les suites hexadécimales longues des journaux sont masquées ; le snapshot BLE ne conserve que des métadonnées protocolaires.',
       originalArchives: sourceArchiveContents.length
         ? 'Les fichiers sources originaux ont été inclus après consentement explicite ; ils peuvent contenir des métadonnées propres à l’installation.'
         : 'Seules les métadonnées des archives sources sont incluses ; les fichiers originaux ne sont pas joints.'
     }
+  };
+}
+
+
+const DIAGNOSTIC_EXPORT_TYPES = Object.freeze({
+  full: 'Dossier complet',
+  technical: 'Diagnostic technique de l’application',
+  reliability: 'Diagnostic de fiabilité des données',
+  scientific: 'Diagnostic scientifique et analytique'
+});
+
+/**
+ * Projette un snapshot commun vers un export spécialisé.
+ * Les rapports réutilisent les mêmes résultats normalisés ; aucun calcul métier n'est relancé.
+ * @param {object} snapshot Snapshot complet construit une seule fois.
+ * @param {'full'|'technical'|'reliability'|'scientific'} diagnosticType Type de rapport.
+ * @returns {object} Dossier autonome correspondant au périmètre demandé.
+ */
+export function buildAiDiagnosticExport(snapshot = {}, diagnosticType = 'full') {
+  const type = Object.hasOwn(DIAGNOSTIC_EXPORT_TYPES, diagnosticType) ? diagnosticType : 'full';
+  const common = {
+    schema: snapshot.schema || AI_DIAGNOSTIC_SCHEMA,
+    schemaVersion: snapshot.schemaVersion ?? AI_DIAGNOSTIC_SCHEMA_VERSION,
+    diagnosticType: type,
+    generatedAt: snapshot.generatedAt ?? null,
+    purpose: 'Diagnostic VMI2 spécialisé pour analyse ; ce fichier ne constitue pas une sauvegarde restaurable.',
+    app: cloneSafe(snapshot.app || {}),
+    inventory: cloneSafe(snapshot.inventory || {}),
+    conventions: cloneSafe(snapshot.conventions || {}),
+    privacy: cloneSafe(snapshot.privacy || {})
+  };
+
+  if (type === 'full') return { ...cloneSafe(snapshot), ...common };
+
+  if (type === 'technical') {
+    const diagnostic = snapshot.diagnostic || {};
+    return {
+      ...common,
+      environment: cloneSafe(snapshot.environment || {}),
+      connection: cloneSafe(snapshot.connection || {}),
+      diagnostic: {
+        technicalState: cloneSafe(diagnostic.technicalState ?? null),
+        ble: cloneSafe(diagnostic.ble ?? null),
+        liveCapture: cloneSafe(diagnostic.liveCapture ?? null),
+        storage: cloneSafe(diagnostic.storage ?? null),
+        backfill: cloneSafe(diagnostic.backfill ?? null),
+        historySync: cloneSafe(diagnostic.historySync ?? null),
+        metadata: cloneSafe(diagnostic.metadata ?? null),
+        errors: cloneSafe(diagnostic.errors ?? []),
+        logs: cloneSafe(diagnostic.logs ?? []),
+        commandStatus: cloneSafe(diagnostic.commandStatus ?? null)
+      },
+      limitations: [
+        'Une connexion BLE active ne garantit pas à elle seule la réception complète ni la persistance de l’historique.',
+        'Les commandes et états observés ne déclenchent aucune action automatique.'
+      ]
+    };
+  }
+
+  if (type === 'reliability') {
+    return {
+      ...common,
+      dataQuality: cloneSafe(snapshot.dataQuality ?? null),
+      sourceArchiveFailures: cloneSafe(snapshot.sourceArchiveFailures ?? []),
+      datasets: {
+        history: cloneSafe(snapshot.datasets?.history ?? []),
+        liveSamples: cloneSafe(snapshot.datasets?.liveSamples ?? []),
+        stateTelemetry: cloneSafe(snapshot.datasets?.stateTelemetry ?? []),
+        sourceArchives: cloneSafe(snapshot.datasets?.sourceArchives ?? []),
+        sourceArchiveContents: cloneSafe(snapshot.datasets?.sourceArchiveContents ?? [])
+      },
+      limitations: [
+        'La qualité des données et leur couverture ne certifient pas l’étalonnage ni l’état physique des sondes.',
+        'L’historique normalisé ne reproduit pas nécessairement toutes les colonnes du fichier source VMI+.',
+        'Les fichiers originaux ne sont inclus qu’après consentement explicite et vérification SHA-256.'
+      ]
+    };
+  }
+
+  const diagnostic = snapshot.diagnostic || {};
+  return {
+    ...common,
+    dataQuality: cloneSafe(snapshot.dataQuality ?? null),
+    scientific: cloneSafe(snapshot.scientific || {}),
+    diagnostic: {
+      currentMeasurements: cloneSafe(diagnostic.currentMeasurements ?? null),
+      analysis: cloneSafe(diagnostic.analysis ?? {})
+    },
+    datasets: {
+      history: cloneSafe(snapshot.datasets?.history ?? [])
+    },
+    limitations: [
+      'Les mesures, calculs, estimations, hypothèses et recommandations doivent rester distincts.',
+      'Une association statistique ou une comparaison descriptive ne prouve pas une causalité.',
+      'Une estimation énergétique du ventilateur n’est pas une mesure électrique de l’installation complète.',
+      'ΔHA = HA intérieure − HA air entrant ; positif signifie que l’air entrant est plus sec.'
+    ]
   };
 }
 
@@ -110,7 +210,7 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
   const archives = inventory.sourceArchives || {};
   const formatTimestamp = value => Number.isFinite(value) ? new Date(value).toISOString() : 'non disponible';
   const lines = [
-    '# Diagnostic complet VMI2 — analyse IA',
+    '# ' + ({full:'Diagnostic complet VMI2',technical:'Diagnostic technique de l’application VMI2',reliability:'Diagnostic de fiabilité des données VMI2',scientific:'Diagnostic scientifique et analytique VMI2'}[snapshot.diagnosticType] || 'Diagnostic VMI2') + ' — analyse IA',
     '',
     '- Généré le : ' + (snapshot.generatedAt || 'date inconnue'),
     '- Version de schéma : ' + (snapshot.schemaVersion ?? 'inconnue'),
