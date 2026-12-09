@@ -3,7 +3,7 @@ import { pruneHistory, mergeImportedHistory, filterRawDateHistory, markFactoryTe
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData, validateBackupPayload } from './modules/backup.js';
 import { assertImportFileSize, assertXlsxArchiveBudget } from './modules/import-limits.js';
-import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
+import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, serializeSourceArchiveForBackup, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
 import { requestPersistentStorage } from './modules/storage-persistence.js';
@@ -49,7 +49,8 @@ import { selectAnalysisRange } from './modules/analysis-selection.js';
 import { filterAnalyticallyEligibleRecords, summarizeKnownAnalysisExclusions } from './modules/analysis-exclusions.js';
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
-import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
+import { buildTechnicalDiagnosticSnapshot, renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
+import { buildAiDiagnosticSnapshot, formatAiDiagnosticMarkdown } from './modules/ai-diagnostic-export.js';
 import { createBleDiagnosticTracker, formatBleDiagnosticSnapshot } from './modules/bluetooth-diagnostics.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
@@ -1340,6 +1341,100 @@ $('diagCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText(txt);showError('Diagnostic copié : colle-le dans la conversation.')}
  catch(e){showError('Copie impossible : sélectionne le texte du diagnostic puis copie-le à la main.')}
 };
+
+async function exportAiDiagnostic(){
+ const button=$('exportAiDiagnostic'),status=$('aiDiagnosticExportStatus');
+ const includeSources=$('includeAiDiagnosticSources').checked;
+ button.disabled=true;
+ status.textContent='Préparation du diagnostic complet…';
+ status.dataset.state='pending';
+ const now=Date.now(),sourceArchiveContents=[],sourceArchiveFailures=[];
+ try{
+  try{
+   sourceArchives=await listSourceArchives(dbStore);
+   sourceArchivesLoaded=true;
+  }catch(error){
+   sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
+  }
+  if(includeSources){
+   if(!sourceArchivesLoaded){
+    sourceArchiveFailures.push({fileName:'Archives sources',error:'Index des archives indisponible ; aucun fichier original inclus.'});
+   }else{
+    for(const entry of sourceArchives){
+     try{
+      const archive=await getSourceArchive(dbStore,entry.id);
+      if(!archive)throw new Error('Archive absente du stockage local.');
+      sourceArchiveContents.push(await serializeSourceArchiveForBackup(archive));
+     }catch(error){
+      sourceArchiveFailures.push({fileName:entry.fileName,error:error?.message||String(error)});
+     }
+    }
+   }
+  }
+  const analysisHistory=filterRawDateHistory(hist,MIN_VALID,now);
+  const dataOverview=buildDataOverview({
+   history:hist,analysisHistory,sourceArchives,sourceArchivesLoaded,liveSamples,stateTelemetry,
+   now,formatNumber:fmt,formatTimestamp:fmtLocal
+  });
+  const analysisIds=[
+   'diagnosisPeriod','coverageDescription','diagnosisStatus','diagnosisEvidence',
+   'diagnosisAdditionalRecommendations','diagnosisLimits','hygroAdvice','hygroPeriods',
+   'seasonalAdvice','rapidChanges','recommendation','speedAnalysis','fanEnergyEstimate',
+   'fanEnergyByMode','dailyEnergyClimateContext','weeklyDiagnostic','energyReadiness','dataQuality'
+  ];
+  const analysis=Object.fromEntries(analysisIds.map(id=>[id,$(id)?.textContent?.trim()||null]));
+  const payload=buildAiDiagnosticSnapshot({
+   generatedAt:new Date(now).toISOString(),
+   app:{name:'VMI Purevent',version:APP_VERSION,mode:'supervision consultative'},
+   environment:{
+    userAgent:navigator.userAgent||null,language:navigator.language||null,
+    online:typeof navigator.onLine==='boolean'?navigator.onLine:null,
+    serviceWorkerAvailable:'serviceWorker' in navigator,
+    serviceWorkerControlled:'serviceWorker' in navigator?Boolean(navigator.serviceWorker.controller):false,
+    sheetJsLoaded:Boolean(window.XLSX)
+   },
+   connection:{
+    available:Boolean(bluetoothService?.isAvailable?.()),connected:connected(),
+    status:$('st')?.textContent||null,bleState:$('bleState')?.textContent||null,
+    lastSeen:{salon:lastSeen.salon??null,probes:lastSeen.probes??null,state:lastSeen.state??null}
+   },
+   history:hist,liveSamples,stateTelemetry,sourceArchives,
+   sourceArchiveContents,sourceArchiveFailures,
+   dataQuality:dataOverview,
+   diagnostic:{
+    technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
+    ble:bleDiagnosticTracker.snapshot(),
+    historySync:{
+     active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
+     framesReceived:dlFrames,diagnostics:download.diagnostics||{},collectedRows:download.rows?.length??0,
+     lastAcceptedHistoryFragment:download.lastAcceptedHistoryFragment||null,
+     integrityGap:Boolean(download.integrityGap),stopReason:download.stopReason||null,
+     startedAt:download.startedAt??null,finishedAt:download.finishedAt??null,status:$('dlp')?.textContent||null
+    },
+    metadata:{lastSync:meta.lastSync??null,lastBackupAt:meta.lastBackupAt??null},
+    display:{selectedDate:selectedDate||null,daysSetting,analysisPeriod,analysisCustomStart,analysisCustomEnd},
+    analysis,errors:errors.slice(-30),logs:logLines.slice(-100),
+    commandStatus:$('cmdResult')?.textContent||null,
+    legacyDiagnosticText:buildDiagnostic(),
+    sourceArchiveIndexError:sourceArchiveFailures.find(item=>item.fileName==='Index des archives')?.error||null
+   }
+  });
+  const stamp=new Date(now).toISOString().replace(/[:.]/g,'-');
+  downloadText(JSON.stringify(payload,null,2),'vmi2-diagnostic-ia-'+stamp+'.json','application/json;charset=utf-8',false);
+  downloadText(formatAiDiagnosticMarkdown(payload),'vmi2-diagnostic-ia-'+stamp+'.md','text/markdown;charset=utf-8',false);
+  const failed=sourceArchiveFailures.length;
+  status.textContent='Export terminé : JSON + Markdown. '+payload.inventory.history.count+' relevé(s), '+payload.inventory.liveSamples.count+' capture(s), '+payload.inventory.stateTelemetry.count+' transition(s).'+
+   (includeSources?' Archives originales incluses : '+sourceArchiveContents.length+'.':' Fichiers originaux non inclus.')+
+   (failed?' '+failed+' élément(s) source non exporté(s), détaillés dans le JSON.':'');
+  status.dataset.state=failed?'warning':'success';
+ }catch(error){
+  status.textContent='Export impossible : '+(error?.message||String(error));
+  status.dataset.state='error';
+ }finally{
+  button.disabled=false;
+ }
+}
+$('exportAiDiagnostic').addEventListener('click',()=>void exportAiDiagnostic());
 
 /* ---------- Graphiques SVG ---------- */
 /* Le direct reste une vue facultative ; toutes les analyses utilisent l’historique importé/téléchargé. */
