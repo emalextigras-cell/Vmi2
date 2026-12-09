@@ -1344,7 +1344,7 @@ $('diagCopy').onclick=async()=>{
 };
 
 async function exportAiDiagnostic(){
- const button=$('diagExport');
+ const button=/** @type {HTMLButtonElement|null} */ ($('diagExport'));
  if(button)button.disabled=true;
  try{
   await stateTelemetryWrite;
