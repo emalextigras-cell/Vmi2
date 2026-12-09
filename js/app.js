@@ -1771,7 +1771,6 @@ function render(){
   formatTimestamp:timestamp=>new Date(timestamp).toLocaleString('fr-FR')
  });
  const analysisExclusions=summarizeKnownAnalysisExclusions(hist);
- qualityBox.className=qualityMessage.hasWarnings?'advice warn':'advice';
  const qualitySummary=document.createElement('p');
  qualitySummary.className='note';
  qualitySummary.textContent=quality.total
@@ -1786,9 +1785,12 @@ function render(){
  if(analysisExclusions.count)qualityAlerts.push(analysisExclusions.count+' relevé(s) mis en quarantaine analytique réversible');
  const qualityAlertLine=document.createElement('p');
  qualityAlertLine.className='note';
- qualityAlertLine.textContent=qualityAlerts.length
-  ? 'À prendre en compte : '+qualityAlerts.join(' · ')+'.'
-  : 'Aucune alerte qualité détectée sur les mesures contrôlées.';
+ qualityAlertLine.textContent=!quality.total
+  ? 'Aucune donnée à contrôler sur la période sélectionnée.'
+  : qualityAlerts.length
+   ? 'À prendre en compte : '+qualityAlerts.join(' · ')+'.'
+   : 'Aucune alerte qualité détectée sur les mesures contrôlées.';
+ qualityBox.className=qualityMessage.hasWarnings||qualityAlerts.length?'advice warn':'advice';
  const qualityDetails=document.createElement('details');
  qualityDetails.className='explanation-details';
  const qualitySummaryLabel=document.createElement('summary');
