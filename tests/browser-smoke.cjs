@@ -177,7 +177,7 @@ async function main() {
       }
       if (rubricId === '#reglages') {
         await page.locator('#technicalDiagnostic > summary').click();
-        await page.locator('#technicalDiagnostic details.assistant-details').last().locator('summary').click();
+        await page.locator('#technicalDiagnostic details.assistant-details').last().locator(':scope > summary').click();
       }
       const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip:visible').first();
       assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle visible existe dans la rubrique ${rubricId}.`);
