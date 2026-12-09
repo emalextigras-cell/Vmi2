@@ -103,7 +103,9 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
       registerObservations: { register24: { rawValue: 1 }, register25: { boost: false }, register26: { remainingDays: 0 } },
       liveCapture: { active: false },
       storage: { sourceArchiveIndexLoaded: true },
-      historySync: { integrityGap: false },
+      historySync: { integrityGap: false, announcedTotalRows: 10, collectedRows: 10 },
+      backfill: { outcome: 'complete' },
+      metadata: { lastSync: 1000 },
       currentMeasurements: { salon: { temperature: 20 } },
       analysis: { speedAnalysis: 'Comparaison descriptive' },
       errors: ['erreur de test'],
@@ -130,6 +132,8 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   assert.equal(reliability.diagnosticType, 'reliability');
   assert.equal(reliability.dataQuality.quality.completeHygrometricRecords, 1);
   assert.equal(reliability.dataQuality.knownAnalysisExclusions.count, 2);
+  assert.equal(reliability.synchronization.historySync.announcedTotalRows, 10);
+  assert.equal(reliability.synchronization.backfill.outcome, 'complete');
   assert.equal(reliability.datasets.history.length, 1);
   assert.equal(reliability.datasets.sourceArchives.length, 1);
   assert.equal(reliability.diagnostic, undefined);
