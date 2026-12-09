@@ -1408,7 +1408,7 @@ async function exportAiDiagnostic(){
     diagnostics:formatHistoryDownloadDiagnostics(download.diagnostics)
    },
    applicationErrors:errors.slice(-30),
-   applicationLog:logLines.slice(-80).filter(line=>!/(?:^|\\s)[<>]\\s*(?:[0-9A-F]{2}\\s+){2,}[0-9A-F]{2}$/i.test(line))
+   applicationLog:logLines.slice(-80).filter(line=>!/^[0-9A-F ]{12,}$/i.test(line))
   });
   const date=localDay();
   downloadText(JSON.stringify(diagnostic,null,2),`vmi2-diagnostic-ia-${date}.json`,'application/json',false);
