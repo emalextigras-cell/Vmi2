@@ -1,12 +1,21 @@
 const wiredDocuments = new WeakSet();
 
+function closeTooltip(details) {
+  details.open = false;
+  const trigger = details.querySelector('summary');
+  if (trigger) {
+    trigger.setAttribute('aria-label', 'Afficher l’explication');
+    trigger.title = 'Afficher l’explication';
+  }
+}
+
 function bindTooltipDismissal(documentRef) {
   if (wiredDocuments.has(documentRef)) return;
   wiredDocuments.add(documentRef);
 
   documentRef.addEventListener('click', event => {
     documentRef.querySelectorAll('details.info-tooltip[open]').forEach(details => {
-      if (!details.contains(event.target)) details.open = false;
+      if (!details.contains(event.target)) closeTooltip(details);
     });
   });
 
@@ -14,7 +23,7 @@ function bindTooltipDismissal(documentRef) {
     if (event.key !== 'Escape') return;
     const openTooltips = [...documentRef.querySelectorAll('details.info-tooltip[open]')];
     if (!openTooltips.length) return;
-    openTooltips.forEach(details => { details.open = false; });
+    openTooltips.forEach(closeTooltip);
     openTooltips.at(-1).querySelector('summary')?.focus();
   });
 
@@ -37,7 +46,7 @@ export function enhanceInfoTooltips(documentRef = document) {
   if (!documentRef?.querySelectorAll) return 0;
   bindTooltipDismissal(documentRef);
 
-  const targets = [...documentRef.querySelectorAll('*')].filter(target => target.hasAttribute('data-info-tooltip'));
+  const targets = Array.from(documentRef.getElementsByTagName('*')).filter(target => target.hasAttribute('data-info-tooltip'));
   targets.forEach(target => {
     const details = documentRef.createElement('details');
     details.className = 'info-tooltip';
