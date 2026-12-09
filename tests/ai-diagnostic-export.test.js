@@ -137,6 +137,8 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   assert.equal(scientific.scientific.analysisContext.speedLevels.groups[0].v, 2);
   assert.equal(scientific.diagnostic.currentMeasurements.salon.temperature, 20);
   assert.equal(scientific.datasets.history[0].vmiModeRaw, 2);
+  assert.equal(scientific.datasets.liveSamples.length, 1);
+  assert.equal(scientific.datasets.stateTelemetry.length, 1);
   assert.equal(scientific.diagnostic.ble, undefined);
   assert.equal(scientific.formulaMetadata.deltaHA.expression, 'HA intérieure − HA air entrant');
   assert.equal(scientific.formulaMetadata.psychrometry.method, 'Magnus');
