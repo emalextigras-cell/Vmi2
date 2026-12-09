@@ -1354,6 +1354,7 @@ async function exportAiDiagnostic(){
    sourceArchives=await listSourceArchives(dbStore);
    sourceArchivesLoaded=true;
   }catch(error){
+   sourceArchivesLoaded=false;
    sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
   }
   if(includeSources){
@@ -1419,9 +1420,11 @@ async function exportAiDiagnostic(){
     sourceArchiveIndexError:sourceArchiveFailures.find(item=>item.fileName==='Index des archives')?.error||null
    }
   });
+  const markdownSummary=formatAiDiagnosticMarkdown(payload);
+  payload.markdownSummary=markdownSummary;
   const stamp=new Date(now).toISOString().replace(/[:.]/g,'-');
   downloadText(JSON.stringify(payload,null,2),'vmi2-diagnostic-ia-'+stamp+'.json','application/json;charset=utf-8',false);
-  downloadText(formatAiDiagnosticMarkdown(payload),'vmi2-diagnostic-ia-'+stamp+'.md','text/markdown;charset=utf-8',false);
+  downloadText(markdownSummary,'vmi2-diagnostic-ia-'+stamp+'.md','text/markdown;charset=utf-8',false);
   const failed=sourceArchiveFailures.length;
   status.textContent='Export terminé : JSON + Markdown. '+payload.inventory.history.count+' relevé(s), '+payload.inventory.liveSamples.count+' capture(s), '+payload.inventory.stateTelemetry.count+' transition(s).'+
    (includeSources?' Archives originales incluses : '+sourceArchiveContents.length+'.':' Fichiers originaux non inclus.')+
