@@ -49,11 +49,12 @@ import { selectAnalysisRange } from './modules/analysis-selection.js';
 import { filterAnalyticallyEligibleRecords, summarizeKnownAnalysisExclusions } from './modules/analysis-exclusions.js';
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
-import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
+import { renderTechnicalDiagnostic, buildTechnicalDiagnosticSnapshot } from './modules/technical-diagnostic.js';
 import { createBleDiagnosticTracker, formatBleDiagnosticSnapshot } from './modules/bluetooth-diagnostics.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
 import { historyToCsv } from './modules/history-csv.js';
+import { buildAiDiagnosticExport, renderAiDiagnosticMarkdown } from './modules/ai-diagnostic-export.js';
 
 /** @typedef {import('./types/vmi-types.js').VmiRecord} VmiRecord */
 /** @typedef {import('./types/vmi-types.js').UnknownRecord} UnknownRecord */
@@ -1340,6 +1341,83 @@ $('diagCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText(txt);showError('Diagnostic copié : colle-le dans la conversation.')}
  catch(e){showError('Copie impossible : sélectionne le texte du diagnostic puis copie-le à la main.')}
 };
+
+async function exportAiDiagnostic(){
+ const button=$('diagExport');
+ if(button)button.disabled=true;
+ try{
+  await stateTelemetryWrite;
+  await liveSampleWrite;
+  const options={targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)};
+  const rows=selectedHistoricalData();
+  const analysisContext=buildVmiAnalysisContext(rows,options);
+  const assistantSummary=buildVmiAssistantSummary(rows,options,analysisContext);
+  const timestamps=rows.map(record=>record?.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
+  const bounds=minMax(timestamps);
+  const periodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
+  const archiveMetadata=await listSourceArchives(dbStore);
+  const eligible=filterAnalyticallyEligibleRecords(filterRawDateHistory(hist,MIN_VALID));
+  const diagnostic=buildAiDiagnosticExport({
+   appVersion:APP_VERSION,
+   userAgent:navigator.userAgent,
+   language:navigator.language,
+   timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+   online:navigator.onLine,
+   serviceWorkerControlled:!!navigator.serviceWorker?.controller,
+   webBluetoothAvailable:!!bluetoothService?.isAvailable(),
+   spreadsheetLibraryLoaded:!!window.XLSX,
+   connection:{connected:connected(),status:$('bleState').textContent||null,detail:$('st').textContent||null},
+   currentVmiState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now:Date.now(),bleDiagnostics:bleDiagnosticTracker.snapshot()}),
+   lastReceivedAt:lastSeen,
+   history:hist,
+   analyticallyEligibleCount:eligible.length,
+   liveSamples,
+   stateTelemetry,
+   dataQuality:analysisContext.dataQuality,
+   analysis:{
+    period:analysisPeriod,
+    periodLabel:periodLabels[analysisPeriod]||analysisPeriod,
+    periodStart:bounds?.min??null,
+    periodEnd:bounds?.max??null,
+    sampleCount:rows.length,
+    options,
+    context:analysisContext,
+    assistantSummary,
+    metadata:{lastSync:meta.lastSync??null,vmiInstallDate:meta.vmiInstallDate??null,counterBaseline:meta.counterBaseline??null}
+   },
+   sourceArchives:archiveMetadata,
+   bluetoothDiagnostics:bleDiagnosticTracker.snapshot(),
+   transfer:{
+    active:download.on,
+    mode:download.mode,
+    announcedTotalRows:download.announcedTotalRows??null,
+    validFramesReceived:dlFrames,
+    collectedRowsCount:Array.isArray(download.rows)?download.rows.length:0,
+    integrityGap:!!download.integrityGap,
+    stopReason:download.stopReason??null,
+    startedAt:download.startedAt??null,
+    finishedAt:download.finishedAt??null,
+    lastAcceptedHistoryFragment:download.lastAcceptedHistoryFragment??null,
+    status:$('dlp').textContent||null,
+    diagnostics:formatHistoryDownloadDiagnostics(download.diagnostics)
+   },
+   applicationErrors:errors.slice(-30),
+   applicationLog:logLines.slice(-80).filter(line=>!/(?:^|\\s)[<>]\\s*(?:[0-9A-F]{2}\\s+){2,}[0-9A-F]{2}$/i.test(line))
+  });
+  const date=localDay();
+  downloadText(JSON.stringify(diagnostic,null,2),`vmi2-diagnostic-ia-${date}.json`,'application/json',false);
+  downloadText(renderAiDiagnosticMarkdown(diagnostic),`vmi2-rapport-diagnostic-${date}.md`,'text/markdown;charset=utf-8',false);
+  $('diagnosticSharingNote').textContent='Deux fichiers ont été générés : JSON structuré et rapport Markdown. Ils ne contiennent ni adresse Bluetooth, ni trame BLE brute, ni contenu des fichiers sources. Le JSON n’est pas restaurable ; relis-le avant tout partage.';
+  $('diagOut').textContent='Export diagnostic IA généré le '+new Date(diagnostic.exportedAt).toLocaleString('fr-FR')+' : '+diagnostic.dataset.historyCount+' relevés, '+diagnostic.dataset.liveSampleCount+' captures, '+diagnostic.dataset.stateTelemetryCount+' transitions et '+diagnostic.sourceArchives.length+' archives source référencées.';
+  showError('Diagnostic IA exporté en JSON et Markdown.');
+ }catch(error){
+  showError('Export du diagnostic IA impossible : '+(error?.message||error));
+  recordError('Export diagnostic IA impossible : '+(error?.message||error));
+ }finally{
+  if(button)button.disabled=false;
+ }
+}
+$('diagExport').onclick=()=>{void exportAiDiagnostic()};
 
 /* ---------- Graphiques SVG ---------- */
 /* Le direct reste une vue facultative ; toutes les analyses utilisent l’historique importé/téléchargé. */
