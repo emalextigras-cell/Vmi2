@@ -17,6 +17,14 @@ function bindTooltipDismissal(documentRef) {
     openTooltips.forEach(details => { details.open = false; });
     openTooltips.at(-1).querySelector('summary')?.focus();
   });
+
+  const MutationObserverClass = documentRef.defaultView?.MutationObserver;
+  if (MutationObserverClass && documentRef.documentElement) {
+    const observer = new MutationObserverClass(() => {
+      if (documentRef.querySelector('[data-info-tooltip]')) enhanceInfoTooltips(documentRef);
+    });
+    observer.observe(documentRef.documentElement, { childList: true, subtree: true });
+  }
 }
 
 /**
