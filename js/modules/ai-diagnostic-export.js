@@ -55,7 +55,13 @@ export function buildAiDiagnosticSnapshot(input = {}) {
     ? input.generatedAt : new Date().toISOString();
   const app = cloneSafe(input.app || {});
   const environment = cloneSafe(input.environment || {});
-  const connection = cloneSafe(input.connection || {});
+  const connectionInput = input.connection || {};
+  const connection = {
+    available: typeof connectionInput.available === 'boolean' ? connectionInput.available : null,
+    connected: typeof connectionInput.connected === 'boolean' ? connectionInput.connected : null,
+    bleState: typeof connectionInput.bleState === 'string' ? sanitizeAiDiagnosticText(connectionInput.bleState) : null,
+    lastSeen: cloneSafe(connectionInput.lastSeen || {})
+  };
   const diagnostic = cloneSafe(input.diagnostic || {});
   const scientific = cloneSafe(input.scientific || {});
   const archiveFailures = cloneSafe(Array.isArray(input.sourceArchiveFailures) ? input.sourceArchiveFailures : []);
