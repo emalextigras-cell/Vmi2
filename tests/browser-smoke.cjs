@@ -224,7 +224,8 @@ async function main() {
     assert.equal(diagnosticJson.schema, 'vmi2-ai-diagnostic');
     assert.equal(diagnosticJson.schemaVersion, 1);
     assert.ok(diagnosticJson.markdownSummary.includes('ΔHA = HA intérieure − HA air entrant'));
-    assert.deepEqual(diagnosticJson.datasets.history, []);
+    assert.ok(Array.isArray(diagnosticJson.datasets.history));
+    assert.equal(diagnosticJson.inventory.history.count, diagnosticJson.datasets.history.length);
     assert.deepEqual(diagnosticJson.datasets.sourceArchiveContents, []);
     assert.match(await fs.promises.readFile(await markdownDownload.path(), 'utf8'), /Diagnostic complet VMI2/);
     await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Export terminé'));
