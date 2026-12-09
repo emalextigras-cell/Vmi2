@@ -99,7 +99,7 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
     diagnostic: {
       technicalState: { status: 'fresh' },
       ble: { totalEvents: 1 },
-      gatt: { services: [{ uuid: 'service-uuid' }], notificationEvents: [{ category: 'gatt_notifications_ready' }] },
+      gatt: { frame: { header: [165, 182] }, crc: { feedbackXor: 1, finalXor: 19 }, services: [{ uuid: 'service-uuid' }], notificationEvents: [{ category: 'gatt_notifications_ready' }] },
       registerObservations: { register24: { rawValue: 1 }, register25: { boost: false }, register26: { remainingDays: 0 } },
       liveCapture: { active: false },
       storage: { sourceArchiveIndexLoaded: true },
@@ -122,6 +122,7 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   assert.equal(technical.diagnostic.technicalState.status, 'fresh');
   assert.equal(technical.diagnostic.ble.totalEvents, 1);
   assert.equal(technical.diagnostic.gatt.services[0].uuid, 'service-uuid');
+  assert.equal(technical.diagnostic.gatt.crc.finalXor, 19);
   assert.equal(technical.diagnostic.registerObservations.register26.remainingDays, 0);
   assert.equal(technical.datasets, undefined);
   assert.equal(technical.scientific, undefined);
