@@ -234,7 +234,7 @@ export function summarizeDataQuality(records) {
  * Construit un résumé lisible sans confondre mesures absentes et trames de remplacement.
  * @param {DataQualitySummary} quality Résultat de summarizeDataQuality.
  * @param {{formatNumber?:(value:number)=>string,formatTimestamp?:(timestamp:number)=>string}} [options] Formateurs d'affichage.
- * @returns {{text:string,hasWarnings:boolean}} Texte et état visuel du contrôle qualité.
+ * @returns {{text:string,details:string[],hasWarnings:boolean}} Texte, détails ligne par ligne et état visuel du contrôle qualité.
  */
 export function buildDataQualityMessage(quality, options = {}) {
   const formatNumber = options.formatNumber ?? (value => String(value));
