@@ -1,0 +1,59 @@
+const wiredDocuments = new WeakSet();
+
+function bindTooltipDismissal(documentRef) {
+  if (wiredDocuments.has(documentRef)) return;
+  wiredDocuments.add(documentRef);
+
+  documentRef.addEventListener('click', event => {
+    documentRef.querySelectorAll('details.info-tooltip[open]').forEach(details => {
+      if (!details.contains(event.target)) details.open = false;
+    });
+  });
+
+  documentRef.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const openTooltips = [...documentRef.querySelectorAll('details.info-tooltip[open]')];
+    if (!openTooltips.length) return;
+    openTooltips.forEach(details => { details.open = false; });
+    openTooltips.at(-1).querySelector('summary')?.focus();
+  });
+}
+
+/**
+ * Replaces explicitly marked explanatory paragraphs with accessible, tap-to-open help.
+ * Results, statuses and warnings remain untouched unless explicitly marked in the HTML.
+ * @param {Document} documentRef
+ * @returns {number} Number of explanatory paragraphs converted.
+ */
+export function enhanceInfoTooltips(documentRef = document) {
+  if (!documentRef?.querySelectorAll) return 0;
+  bindTooltipDismissal(documentRef);
+
+  const targets = [...documentRef.querySelectorAll('[data-info-tooltip]')];
+  targets.forEach(target => {
+    const details = documentRef.createElement('details');
+    details.className = 'info-tooltip';
+
+    const trigger = documentRef.createElement('summary');
+    trigger.className = 'info-tooltip-trigger';
+    trigger.textContent = 'i';
+    trigger.setAttribute('aria-label', 'Afficher l’explication');
+    trigger.title = 'Afficher l’explication';
+
+    const content = documentRef.createElement('div');
+    content.className = 'info-tooltip-content';
+    content.append(target);
+    details.append(trigger, content);
+
+    target.removeAttribute('data-info-tooltip');
+    target.replaceWith(details);
+
+    details.addEventListener('toggle', () => {
+      const label = details.open ? 'Masquer l’explication' : 'Afficher l’explication';
+      trigger.setAttribute('aria-label', label);
+      trigger.title = label;
+    });
+  });
+
+  return targets.length;
+}
