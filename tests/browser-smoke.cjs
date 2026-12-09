@@ -227,7 +227,7 @@ async function main() {
     assert.deepEqual(diagnosticJson.datasets.history, []);
     assert.deepEqual(diagnosticJson.datasets.sourceArchiveContents, []);
     assert.match(await fs.promises.readFile(await markdownDownload.path(), 'utf8'), /Diagnostic complet VMI2/);
-    await page.locator('#aiDiagnosticExportStatus').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Export terminé'));
     assert.match(await page.locator('#aiDiagnosticExportStatus').textContent(), /Export terminé/);
 
     await page.waitForTimeout(1000);
