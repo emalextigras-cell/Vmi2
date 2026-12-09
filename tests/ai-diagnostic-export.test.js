@@ -31,6 +31,9 @@ test('exclut les identifiants, trames et contenus binaires sensibles', () => {
   assert.deepEqual(diagnostic.currentVmiState, { statusLabel: 'À jour' });
   assert.deepEqual(diagnostic.sourceArchives, [{ fileName: 'capture.csv', sha256: 'abc' }]);
   assert.deepEqual(diagnostic.transfer, {});
+  const masked = buildAiDiagnosticExport({ connection: { detail: 'Adresse AA:BB:CC:DD:EE:FF détectée' } });
+  assert.match(masked.connection.detail, /adresse Bluetooth masquée/);
+  assert.doesNotMatch(masked.connection.detail, /AA:BB:CC:DD:EE:FF/);
 });
 
 test('conserve les zéros et les valeurs absentes sans les transformer', () => {
