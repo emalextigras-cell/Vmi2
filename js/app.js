@@ -1378,7 +1378,7 @@ function renderHygrometricPeriods(result){
  }
  const total=result.observedDurationMs;
  const pct=value=>Math.round(value/total*100);
- let message='Durées estimées sur '+formatDuration(total)+' d’intervalles exploitables. ';
+ let message='Durées estimées sur '+formatDuration(total)+' d’intervalles exploitables à partir de '+result.sampleCount+' mesures appariées. ';
  message+='Dans le diagnostic global, le seuil de 1 g/m³ et la règle de dominance de 60 % sont des critères heuristiques, pas des seuils physiques validés pour ces capteurs. ';
  message+='Potentiel favorable (air entrant plus sec) : '+formatDuration(result.dryDurationMs)+' ('+pct(result.dryDurationMs)+' %). ';
  message+='Potentiel défavorable (air entrant plus humide) : '+formatDuration(result.humidDurationMs)+' ('+pct(result.humidDurationMs)+' %). ';
