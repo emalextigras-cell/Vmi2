@@ -1442,6 +1442,7 @@ async function exportAiDiagnostic(){
     online:typeof navigator.onLine==='boolean'?navigator.onLine:null,
     serviceWorkerAvailable:'serviceWorker' in navigator,
     serviceWorkerControlled:'serviceWorker' in navigator?Boolean(navigator.serviceWorker.controller):false,
+    serviceWorkerControllerUrl:'serviceWorker' in navigator?(navigator.serviceWorker.controller?.scriptURL||null):null,
     sheetJsLoaded:Boolean(window.XLSX)
    },
    connection:{
@@ -1478,7 +1479,7 @@ async function exportAiDiagnostic(){
      register26:{vacationActive:typeof cur.hol==='boolean'?cur.hol:null,remainingDays:cur.holidayDays??null}
     },
     liveCapture:{active:Boolean(liveCaptureState.active),startedAt:liveCaptureState.startedAt??null,nextSampleAt:liveCaptureState.nextSampleAt??null,pending:Boolean(liveCaptureState.pending)},
-    storage:{persistentStorageStatus:$('storageProtection')?.textContent||null,sourceArchiveIndexLoaded:exportSourceArchivesLoaded},
+    storage:{indexedDbAvailable:typeof indexedDB!=='undefined',databaseName:DB,storeName:STORE,persistentStorageStatus:$('storageProtection')?.textContent||null,sourceArchiveIndexLoaded:exportSourceArchivesLoaded},
     backfill:{outcome:$('backfillOutcomeNote')?.textContent||null,candidateDetails:$('backfillCandidateDiagnosticsContent')?.textContent||null},
     historySync:{
      active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
