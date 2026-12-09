@@ -129,7 +129,7 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.ok(assistant.includes('renderVmiAnalysisExplanations'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("vmi-test-v24-cache-47"));
+  assert.ok(sw.includes("vmi-test-v24-cache-48"));
   assert.doesNotMatch(sw, /info-tooltips/, 'Le module supprimé ne doit plus être précaché.');
   assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
 });
