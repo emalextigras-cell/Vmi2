@@ -50,11 +50,13 @@ export function enhanceInfoTooltips(documentRef = document) {
 
     const content = documentRef.createElement('div');
     content.className = 'info-tooltip-content';
-    content.append(target);
-    details.append(trigger, content);
+    const parent = target.parentNode;
+    if (!parent) return;
 
     target.removeAttribute('data-info-tooltip');
-    target.replaceWith(details);
+    parent.replaceChild(details, target);
+    content.append(target);
+    details.append(trigger, content);
 
     details.addEventListener('toggle', () => {
       const label = details.open ? 'Masquer l’explication' : 'Afficher l’explication';
