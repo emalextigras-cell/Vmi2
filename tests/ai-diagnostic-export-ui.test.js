@@ -8,7 +8,8 @@ test('le diagnostic IA est relié à l’interface et au cache hors ligne', asyn
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(app, /buildAiDiagnosticExport/);
   assert.match(app, /renderAiDiagnosticMarkdown/);
-  assert.match(app, /id="diagExport"/);
+  assert.match(app, /\$\('diagExport'\)/);
+  assert.match(html, /id="diagExport"/);
   assert.match(html, /Exporter le diagnostic IA/);
   assert.match(sw, /vmi-test-v24-cache-48/);
   assert.match(sw, /\.\/js\/modules\/ai-diagnostic-export\.js/);
