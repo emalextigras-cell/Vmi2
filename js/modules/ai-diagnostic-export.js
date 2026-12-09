@@ -5,6 +5,18 @@ const HEX_PAYLOAD_PATTERN = /\b(?:0x)?[0-9a-f]{2}(?:[\s,;:]+(?:0x)?[0-9a-f]{2}){
 export const AI_DIAGNOSTIC_SCHEMA = 'vmi2-ai-diagnostic';
 export const AI_DIAGNOSTIC_SCHEMA_VERSION = 1;
 
+/**
+ * Calcule le delta d'humidité absolue selon la convention VMI2 obligatoire.
+ * @param {number|null|undefined} indoorAbsoluteHumidity HA intérieure en g/m³.
+ * @param {number|null|undefined} incomingAbsoluteHumidity HA air entrant en g/m³.
+ * @returns {number|null} HA intérieure − HA air entrant, ou null si une mesure manque.
+ */
+export function calculateDiagnosticDeltaHA(indoorAbsoluteHumidity, incomingAbsoluteHumidity) {
+  return Number.isFinite(indoorAbsoluteHumidity) && Number.isFinite(incomingAbsoluteHumidity)
+    ? indoorAbsoluteHumidity - incomingAbsoluteHumidity
+    : null;
+}
+
 /** Filtre les identifiants matériels et les longues suites d'octets des journaux. */
 export function sanitizeAiDiagnosticText(value) {
   if (typeof value !== 'string') return '';
