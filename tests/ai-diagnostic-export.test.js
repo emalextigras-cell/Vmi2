@@ -48,13 +48,13 @@ test('les contenus originaux des archives ne sont présents que lorsqu’ils son
 test('les identifiants matériels connus et longues suites hexadécimales sont filtrés', () => {
   const snapshot = buildAiDiagnosticSnapshot({
     diagnostic: {
-      logs: ['Connexion à AA:BB:CC:DD:EE:FF', 'Trame 01 02 03 04 05 06 07 08 09 0A'],
+      logs: ['Connexion à AA:BB:CC:DD:EE:FF', 'Trame 01 02 03 04 05 06 07 08 09 0A', 'BLE 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08'],
       currentMeasurements: { salon: { temperature: 0, relativeHumidity: null, fresh: true } }
     },
     connection: { deviceId: 'private-device', status: 'connecté' }
   });
   const serialized = JSON.stringify(snapshot);
-  assert.doesNotMatch(serialized, /AA:BB:CC:DD:EE:FF|private-device|01 02 03 04 05 06 07 08 09 0A/);
+  assert.doesNotMatch(serialized, /AA:BB:CC:DD:EE:FF|private-device|01 02 03 04 05 06 07 08 09 0A|0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08/);
   assert.match(serialized, /adresse matérielle masquée/);
   assert.match(serialized, /payload hexadécimal masqué/);
   assert.equal(sanitizeAiDiagnosticText('Adresse AA-BB-CC-DD-EE-FF'), 'Adresse [adresse matérielle masquée]');
