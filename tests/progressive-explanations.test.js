@@ -21,10 +21,15 @@ test('les explications longues sont accessibles dans des sections repliées', as
     'Comment lire les graphiques ?',
     'Comprendre les états et le débit',
     'Interpréter les liens d’archive',
-    'Archivage et fonctionnement de l’import'
+    'Archivage et fonctionnement de l’import',
+    'Conservation et provenance des données',
+    'Chronologie et relevés détaillés'
   ]) {
     assert.ok(html.includes('<summary>' + summary + '</summary>'), 'Section explicative présente : ' + summary);
   }
+
+  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 13,
+    'Les 13 explications progressives doivent toutes être présentes.');
 
   assert.match(css, /\.explanation-details\s*\{/);
   assert.match(css, /\.explanation-details>summary/);
