@@ -203,6 +203,13 @@ export function buildAiDiagnosticExport(snapshot = {}, diagnosticType = 'full') 
 
 /** Produit une synthèse Markdown lisible sans dupliquer les séries complètes du JSON. */
 export function formatAiDiagnosticMarkdown(snapshot = {}) {
+  const type = snapshot.diagnosticType || 'full';
+  const labels = {
+    full: 'Diagnostic complet VMI2',
+    technical: 'Diagnostic technique de l’application VMI2',
+    reliability: 'Diagnostic de fiabilité des données VMI2',
+    scientific: 'Diagnostic scientifique et analytique VMI2'
+  };
   const inventory = snapshot.inventory || {};
   const history = inventory.history || {};
   const live = inventory.liveSamples || {};
@@ -210,29 +217,95 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
   const archives = inventory.sourceArchives || {};
   const formatTimestamp = value => Number.isFinite(value) ? new Date(value).toISOString() : 'non disponible';
   const lines = [
-    '# ' + ({full:'Diagnostic complet VMI2',technical:'Diagnostic technique de l’application VMI2',reliability:'Diagnostic de fiabilité des données VMI2',scientific:'Diagnostic scientifique et analytique VMI2'}[snapshot.diagnosticType] || 'Diagnostic VMI2') + ' — analyse IA',
+    '# ' + (labels[type] || labels.full) + ' — analyse IA',
     '',
     '- Généré le : ' + (snapshot.generatedAt || 'date inconnue'),
     '- Version de schéma : ' + (snapshot.schemaVersion ?? 'inconnue'),
     '- Application : ' + (snapshot.app?.version || 'version inconnue'),
-    '- Navigateur : ' + (snapshot.environment?.userAgent || 'non renseigné'),
-    '- Bluetooth : ' + (snapshot.connection?.connected ? 'connecté' : 'non connecté'),
-    '',
-    '## Inventaire des données',
-    '',
+    '- Type de diagnostic : ' + (labels[type] || labels.full),
+    ''
+  ];
+
+  if (type === 'full' || type === 'technical') {
+    lines.push(
+      '- Navigateur : ' + (snapshot.environment?.userAgent || 'non renseigné'),
+      '- Bluetooth : ' + (snapshot.connection?.connected ? 'connecté' : 'non connecté'),
+      ''
+    );
+  }
+
+  lines.push('## Inventaire', '');
+  lines.push(
     '- Historique normalisé : ' + (history.count ?? 0) + ' relevé(s)',
     '- Période : ' + formatTimestamp(history.firstTimestamp) + ' → ' + formatTimestamp(history.lastTimestamp),
-    '- Captures de capteurs Bluetooth : ' + (live.count ?? 0),
+    '- Captures Bluetooth : ' + (live.count ?? 0),
     '- Transitions de télémétrie : ' + (telemetry.count ?? 0),
     '- Archives sources référencées : ' + (archives.count ?? 0),
-    '- Fichiers sources originaux inclus : ' + (archives.includedOriginalContents ?? 0),
+    '- Fichiers originaux inclus : ' + (archives.includedOriginalContents ?? 0),
     '- Archives non exportées pour cause d’erreur : ' + (inventory.sourceArchiveFailures ?? 0),
-    '',
-    '## Diagnostic et interprétation',
-    '',
-    'Les dernières mesures reçues avant capture périodique sont dans `diagnostic.currentMeasurements`, avec horodatages, âge et indicateurs de validité.',
-    'Les résumés, constats, recommandations, incidents BLE, erreurs et journaux filtrés sont dans le champ `diagnostic` du JSON.',
-    '',
+    ''
+  );
+
+  if (type === 'technical') {
+    const diagnostic = snapshot.diagnostic || {};
+    lines.push(
+      '## Diagnostic technique',
+      '',
+      '- État technique : ' + (diagnostic.technicalState?.statusLabel || diagnostic.technicalState?.status || 'non disponible'),
+      '- Événements BLE : ' + (diagnostic.ble?.totalEvents ?? 0),
+      '- Capture live active : ' + (diagnostic.liveCapture?.active ? 'oui' : 'non'),
+      '- Synchronisation historique active : ' + (diagnostic.historySync?.active ? 'oui' : 'non'),
+      '- Intégrité de synchronisation signalée incomplète : ' + (diagnostic.historySync?.integrityGap ? 'oui' : 'non'),
+      '- Erreurs applicatives exportées : ' + (diagnostic.errors?.length ?? 0),
+      '- Lignes de journal exportées : ' + (diagnostic.logs?.length ?? 0),
+      '',
+      'Les états et événements décrivent la session observée. Une liaison active ne prouve pas à elle seule que toutes les données ont été reçues et persistées.',
+      ''
+    );
+  } else if (type === 'reliability') {
+    const quality = snapshot.dataQuality || {};
+    lines.push(
+      '## Qualité et provenance',
+      '',
+      '- Relevés stockés : ' + (quality.storedCount ?? 'non disponible'),
+      '- Relevés admissibles à l’analyse : ' + (quality.eligibleCount ?? 'non disponible'),
+      '- Relevés exclus : ' + (quality.excludedCount ?? 'non disponible'),
+      '- Période admissible : ' + formatTimestamp(quality.periodStart) + ' → ' + formatTimestamp(quality.periodEnd),
+      '- Messages de qualité : ' + (quality.qualityMessage?.text || 'non disponible'),
+      '',
+      'Les données absentes, invalides, suspectes, anciennes ou reconstruites doivent rester distinguées. La qualité et la couverture ne certifient pas l’étalonnage des sondes.',
+      ''
+    );
+  } else if (type === 'scientific') {
+    const scientific = snapshot.scientific || {};
+    const context = scientific.analysisContext || {};
+    const diagnosis = context.hygrometricDiagnosis || {};
+    const speeds = context.speedLevels || {};
+    const energy = context.fanEnergyEstimate || {};
+    lines.push(
+      '## Résultats scientifiques et analytiques',
+      '',
+      '- Période d’analyse : ' + (scientific.period?.periodLabel || scientific.period?.period || 'non disponible'),
+      '- Statut du diagnostic hygrométrique : ' + (diagnosis.status || 'non disponible'),
+      '- Statut de la comparaison des niveaux manuels : ' + (speeds.status || 'non disponible'),
+      '- Statut de l’estimation énergétique du ventilateur : ' + (energy.status || 'non disponible'),
+      '- Résumé expert : ' + (scientific.assistantSummary?.overview || 'non disponible'),
+      '',
+      'Les résultats structurés sont dans scientific.analysisContext et scientific.assistantSummary. Les relevés normalisés sont dans datasets.history.',
+      ''
+    );
+  } else {
+    lines.push(
+      '## Diagnostics réunis',
+      '',
+      '- diagnostic : état technique, Bluetooth, synchronisation, mesures courantes, erreurs et résumés affichés.',
+      '- dataQuality : qualité, couverture, exclusions et provenance.',
+      '- scientific : résultats structurés des moteurs d’analyse et résumé expert.',
+      ''
+    );
+  }
+
+  lines.push(
     '## Convention hygrométrique obligatoire',
     '',
     '- ΔHA = HA intérieure − HA air entrant.',
@@ -240,27 +313,50 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
     '- ΔHA négatif : l’air entrant est plus humide.',
     '- Une valeur absente reste absente ; ne pas la remplacer par zéro.',
     '',
-    '## Contenu du JSON',
-    '',
-    '- `datasets.history` : historique normalisé complet conservé par l’application.',
-    '- `datasets.liveSamples` : captures de mesures directes, séparées de l’historique.',
-    '- `datasets.stateTelemetry` : transitions d’état et estimations de débit/renouvellement.',
-    '- `datasets.sourceArchives` : métadonnées et empreintes des fichiers sources.',
-    '- `datasets.sourceArchiveContents` : fichiers originaux encodés en base64, uniquement si l’option a été cochée.',
-    '',
-    '> L’historique normalisé n’est pas une copie exhaustive des colonnes du fichier VMI+. Les fichiers sources originaux restent la référence pour vérifier les colonnes non mappées.',
-    '',
     '## Confidentialité et limites',
     '',
-    '- Les adresses MAC et identifiants matériels connus sont masqués dans les champs structurés et journaux ; les fichiers originaux inclus ne sont pas modifiés et peuvent en contenir.',
+    '- Les identifiants matériels connus et le nom du périphérique ne sont pas exportés dans les champs techniques ni les journaux.',
     '- Les longues suites hexadécimales de payloads BLE sont masquées.',
-    '- Si les fichiers originaux sont inclus, ils peuvent contenir des métadonnées propres à l’installation : vérifier avant partage.',
+    '- Les fichiers originaux explicitement inclus ne sont pas réécrits et peuvent contenir des informations propres à l’installation.',
     '- Cet export est destiné à l’analyse ; il ne peut pas être restauré comme une sauvegarde VMI.',
     '- Les diagnostics et recommandations restent consultatifs ; aucune commande VMI automatique n’est déclenchée.',
-    '',
-    '## JSON associé',
-    '',
-    'Fichier : `vmi2-diagnostic-ia-*.json`.'
-  ];
+    ''
+  );
+
+  if (type === 'full' || type === 'reliability') {
+    lines.push(
+      '## Sources et jeux de données',
+      '',
+      '- datasets.history : historique normalisé conservé par l’application.',
+      '- datasets.liveSamples : captures de mesures directes, séparées de l’historique.',
+      '- datasets.stateTelemetry : transitions d’état et estimations associées.',
+      '- datasets.sourceArchives : métadonnées et empreintes des fichiers sources.',
+      '- datasets.sourceArchiveContents : fichiers originaux encodés en base64, uniquement après opt-in.',
+      '',
+      '> L’historique normalisé n’est pas une copie exhaustive des colonnes du fichier VMI+. Les fichiers sources originaux restent la référence pour vérifier les colonnes non mappées.',
+      ''
+    );
+  } else if (type === 'scientific') {
+    lines.push(
+      '## Sources scientifiques',
+      '',
+      '- datasets.history : relevés normalisés utilisés pour l’analyse.',
+      '- scientific.analysisContext : résultats structurés des analyses hygrométriques, temporelles, de fonctionnement et énergétiques.',
+      '- scientific.assistantSummary : constats, recommandations conditionnelles et limites.',
+      ''
+    );
+  } else {
+    lines.push(
+      '## Périmètre technique',
+      '',
+      '- diagnostic.technicalState : état observé des registres et fraîcheur.',
+      '- diagnostic.ble : compteurs et événements protocolaires filtrés.',
+      '- diagnostic.historySync : état et intégrité du transfert historique.',
+      '- diagnostic.errors et diagnostic.logs : erreurs et journaux filtrés.',
+      ''
+    );
+  }
+
+  lines.push('Fichier JSON associé : export VMI2 spécialisé, non restaurable.');
   return lines.join('\n') + '\n';
 }
