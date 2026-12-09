@@ -11,24 +11,24 @@ test('les explications longues sont accessibles dans des sections repliées', as
     'Les sous-titres génériques sans information opérationnelle sont retirés.');
 
   for (const summary of [
-    'Comment lire le diagnostic ?',
-    'Fonctionnement de la synchronisation',
-    'Comprendre les limites du rattrapage',
-    'Comment fonctionne la période d’analyse ?',
-    'Méthode et limites des comparaisons temporelles',
-    'Comment interpréter la comparaison ?',
-    'Comment est calculée cette estimation ?',
-    'Comment lire les graphiques ?',
-    'Comprendre les états et le débit',
-    'Interpréter les liens d’archive',
-    'Archivage et fonctionnement de l’import',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
     'Conservation et provenance des données',
     'Chronologie et relevés détaillés'
   ]) {
     assert.ok(html.includes('<summary>' + summary + '</summary>'), 'Section explicative présente : ' + summary);
   }
 
-  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 13,
+  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
     'Les 13 explications progressives doivent toutes être présentes.');
 
   assert.match(css, /\.explanation-details\s*\{/);
@@ -46,6 +46,20 @@ test('les explications longues sont accessibles dans des sections repliées', as
   assert.match(html, /Les causes proposées restent des pistes à vérifier, pas des pannes confirmées\./);
   assert.match(html, /La fenêtre est appliquée après correction des dates/);
   assert.match(html, /Les modes manuels 1, 2 et 3 sont comparés séparément du boost/);
+  assert.match(html, /Comparaison observationnelle : association, pas preuve de causalité/);
+  assert.ok((html.match(/ΔHA positif : air entrant plus sec/g) || []).length >= 3);
+  const hygroResult = html.indexOf('id="hygroPeriods"');
+  const hygroMethod = html.indexOf('<details class="explanation-details"><summary>Méthode et limites</summary>', hygroResult);
+  assert.ok(hygroResult >= 0 && hygroMethod > hygroResult, 'Le résultat de durée reste avant le bloc méthodologique replié.');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /qualitySummary\.textContent/);
+  assert.match(app, /qualityDetails\.className='explanation-details'/);
+  assert.match(app, /Ce n’est pas une mesure continue/);
+  const quality = await readFile(new URL('../js/modules/data-quality.js', import.meta.url), 'utf8');
+  assert.match(quality, /details: parts/);
+  const energy = await readFile(new URL('../js/modules/energy-analysis-renderer.js', import.meta.url), 'utf8');
+  assert.match(energy, /period\.dayCount\+'\/'\+result\.windowDays/);
+  assert.match(energy, /Couverture réelle/);
   assert.match(html, /Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe/);
   assert.match(html, /Ces courbes montrent les transitions d’état reçues par Bluetooth, pas une mesure continue/);
   assert.match(html, /Le fichier est traité dès sa sélection/);
