@@ -151,7 +151,7 @@ async function main() {
       ['#historique', 'Comment lire les graphiques ?', 'Les séries sont comparables uniquement'],
       ['#historique', 'Comprendre les états et le débit', 'Ces courbes affichent les transitions d’état reçues par Bluetooth'],
       ['#donnees', 'Interpréter les liens d’archive', 'Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu'],
-      ['#donnees', 'Traitement et limites de l’import', 'Le fichier est actuellement traité dès sa sélection']
+      ['#donnees', 'Archivage et fonctionnement de l’import', 'Le fichier source est archivé séparément des relevés normalisés']
     ];
     for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
       const disclosure = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: summaryText });
