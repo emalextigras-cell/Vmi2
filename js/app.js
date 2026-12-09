@@ -1346,7 +1346,9 @@ $('diagCopy').onclick=async()=>{
 async function exportAiDiagnostic(){
  const button=/** @type {HTMLButtonElement} */ ($('exportAiDiagnostic'));
  const status=$('aiDiagnosticExportStatus');
- const diagnosticType=/** @type {HTMLSelectElement|null} */ ($('aiDiagnosticType'))?.value||'full';
+ const diagnosticType=/** @type {'full'|'technical'|'reliability'|'scientific'} */ (
+  (/** @type {HTMLSelectElement|null} */ ($('aiDiagnosticType')))?.value||'full'
+ );
  const includeSourcesRequested=/** @type {HTMLInputElement} */ ($('includeAiDiagnosticSources')).checked;
  const includeSources=includeSourcesRequested&&['full','reliability'].includes(diagnosticType);
  button.disabled=true;
