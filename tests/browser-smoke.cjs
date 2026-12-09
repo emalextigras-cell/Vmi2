@@ -168,6 +168,26 @@ async function main() {
     assert.ok(tooltipBounds && tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 320,
       'La bulle doit rester entièrement visible sur un écran de 320 px.');
     await page.locator('main h1').click();
+    const rubricIds = ['#accueil', '#diagnostic', '#analyses', '#historique', '#reglages', '#donnees'];
+    let previousRubricTooltip = null;
+    for (const rubricId of rubricIds) {
+      if (rubricId === '#reglages') {
+        await page.locator('#historyBackfillPanel > summary').click();
+      }
+      const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip').first();
+      assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle existe dans la rubrique ${rubricId}.`);
+      await rubricTooltip.locator('summary').click();
+      await rubricTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
+      assert.ok(await rubricTooltip.getAttribute('open') !== null, `L’aide de ${rubricId} s’ouvre.`);
+      if (previousRubricTooltip) {
+        assert.equal(await previousRubricTooltip.getAttribute('open'), null, 'Une seule info-bulle reste ouverte à la fois.');
+      }
+      const rubricBounds = await rubricTooltip.locator('.info-tooltip-content').boundingBox();
+      assert.ok(rubricBounds && rubricBounds.x >= 0 && rubricBounds.x + rubricBounds.width <= 320,
+        `L’info-bulle de ${rubricId} reste dans l’écran de 320 px.`);
+      previousRubricTooltip = rubricTooltip;
+      await page.locator('main h1').click();
+    }
     await page.setViewportSize({ width: 1280, height: 900 });
     assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
