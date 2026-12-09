@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildAiDiagnosticSnapshot,
   buildAiDiagnosticExport,
+  calculateDiagnosticDeltaHA,
   formatAiDiagnosticMarkdown,
   sanitizeAiDiagnosticText
 } from '../js/modules/ai-diagnostic-export.js';
@@ -153,4 +154,13 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   assert.equal(snapshot.datasets.history[0].st, 20);
   assert.equal(snapshot.datasets.history[0].sh, 50);
   assert.equal(buildAiDiagnosticExport(snapshot, 'unknown').diagnosticType, 'full');
+});
+
+
+test('ΔHA respecte HA intérieure moins HA air entrant et préserve les valeurs manquantes', () => {
+  assert.equal(calculateDiagnosticDeltaHA(12, 9), 3);
+  assert.equal(calculateDiagnosticDeltaHA(9, 12), -3);
+  assert.equal(calculateDiagnosticDeltaHA(0, 0), 0);
+  assert.equal(calculateDiagnosticDeltaHA(null, 0), null);
+  assert.equal(calculateDiagnosticDeltaHA(0, undefined), null);
 });
