@@ -186,8 +186,8 @@ async function main() {
       assert.ok(rubricBounds && rubricBounds.x >= 0 && rubricBounds.x + rubricBounds.width <= 320,
         `L’info-bulle de ${rubricId} reste dans l’écran de 320 px.`);
       previousRubricTooltip = rubricTooltip;
-      await page.locator('main h1').click();
     }
+    await page.locator('main h1').click();
     await page.setViewportSize({ width: 1280, height: 900 });
     assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
