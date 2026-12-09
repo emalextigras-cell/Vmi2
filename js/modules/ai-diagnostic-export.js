@@ -92,7 +92,7 @@ export function buildAiDiagnosticSnapshot(input = {}) {
       controlPolicy: 'VMI2 reste consultatif ; aucune commande automatique de vitesse, boost ou vacances.'
     },
     privacy: {
-      deviceIdentifiers: 'Les clés identifiantes matérielles connues et adresses MAC sont exclues ou masquées.',
+      deviceIdentifiers: 'Les identifiants matériels connus des champs structurés et journaux sont exclus ou masqués ; le contenu des fichiers originaux opt-in n’est pas réécrit.',
       rawBlePayloads: 'Les suites hexadécimales longues des journaux sont masquées ; le snapshot BLE ne conserve que des métadonnées protocolaires.',
       originalArchives: sourceArchiveContents.length
         ? 'Les fichiers sources originaux ont été inclus après consentement explicite ; ils peuvent contenir des métadonnées propres à l’installation.'
@@ -152,7 +152,7 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
     '',
     '## Confidentialité et limites',
     '',
-    '- Les adresses MAC et identifiants matériels connus sont masqués ou exclus.',
+    '- Les adresses MAC et identifiants matériels connus sont masqués dans les champs structurés et journaux ; les fichiers originaux inclus ne sont pas modifiés et peuvent en contenir.',
     '- Les longues suites hexadécimales de payloads BLE sont masquées.',
     '- Si les fichiers originaux sont inclus, ils peuvent contenir des métadonnées propres à l’installation : vérifier avant partage.',
     '- Cet export est destiné à l’analyse ; il ne peut pas être restauré comme une sauvegarde VMI.',
