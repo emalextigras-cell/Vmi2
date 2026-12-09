@@ -1458,6 +1458,8 @@ async function exportAiDiagnostic(){
     ble:bleSnapshot,
     gatt:{
      protocol:'Services et caractéristiques attendus du protocole Purevent ; état de notifications observé dans les événements BLE.',
+     frame:{header:[0xA5,0xB6],commandType:0x10,timeType:0x1A},
+     crc:{implementation:'crc(data) dans js/modules/bluetooth-protocol.js',initialValue:0,feedbackXor:0x01,finalXor:0x13},
      services:[
       {name:'Canal commande',uuid:SVC_C,characteristic:{name:'Caractéristique commande',uuid:CH_C,role:'écriture des requêtes et canal de réponse/notification facultatif'}},
       {name:'Canal télémétrie',uuid:SVC_T,characteristic:{name:'Caractéristique télémétrie',uuid:CH_T,role:'notifications de mesures et états'}}
