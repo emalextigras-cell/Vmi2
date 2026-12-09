@@ -1396,16 +1396,22 @@ async function exportAiDiagnostic(){
    salon:{
     temperature:cur.sal_t??null,relativeHumidity:cur.sal_h??null,
     temperatureRaw:cur.sal_t_raw??null,humidityRaw:cur.sal_h_raw??null,
+    temperatureValid:Number.isFinite(cur.sal_t)&&isPlausibleTemperature(cur.sal_t),
+    humidityValid:Number.isFinite(cur.sal_h)&&isPlausibleHumidity(cur.sal_h),
     ...measurementFreshness(lastSeen.salon)
    },
    resistanceProbe:{
     temperature:cur.s1_t??null,relativeHumidity:cur.s1_h??null,
     temperatureRaw:cur.s1_t_raw??null,humidityRaw:cur.s1_h_raw??null,
+    temperatureValid:Number.isFinite(cur.s1_t)&&isPlausibleTemperature(cur.s1_t),
+    humidityValid:Number.isFinite(cur.s1_h)&&isPlausibleHumidity(cur.s1_h),
     ...measurementFreshness(lastSeen.probes)
    },
    incomingAir:{
     temperature:cur.s2_t??null,relativeHumidity:cur.s2_h??null,
     temperatureRaw:cur.s2_t_raw??null,humidityRaw:cur.s2_h_raw??null,
+    temperatureValid:Number.isFinite(cur.s2_t)&&isPlausibleTemperature(cur.s2_t),
+    humidityValid:Number.isFinite(cur.s2_h)&&isPlausibleHumidity(cur.s2_h),
     ...measurementFreshness(lastSeen.probes)
    }
   };
@@ -1431,6 +1437,7 @@ async function exportAiDiagnostic(){
     currentMeasurements,
     technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
     ble:bleDiagnosticTracker.snapshot(),
+    liveCapture:{active:Boolean(liveCaptureState.active),startedAt:liveCaptureState.startedAt??null,nextSampleAt:liveCaptureState.nextSampleAt??null,pending:Boolean(liveCaptureState.pending)},
     historySync:{
      active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
      framesReceived:dlFrames,diagnostics:download.diagnostics||{},collectedRows:download.rows?.length??0,
