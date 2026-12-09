@@ -56,6 +56,7 @@ test('les identifiants matériels connus et longues suites hexadécimales sont f
   assert.doesNotMatch(serialized, /AA:BB:CC:DD:EE:FF|private-device|01 02 03 04 05 06 07 08 09 0A/);
   assert.match(serialized, /adresse matérielle masquée/);
   assert.match(serialized, /payload hexadécimal masqué/);
+  assert.equal(sanitizeAiDiagnosticText('Adresse AA-BB-CC-DD-EE-FF'), 'Adresse [adresse matérielle masquée]');
   assert.equal(snapshot.connection.deviceId, undefined);
 });
 
