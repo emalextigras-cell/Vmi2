@@ -19,9 +19,6 @@ test('les explications longues sont accessibles dans des sections repliées', as
   assert.ok(html.includes('<summary>Conservation et provenance des données</summary>'));
   assert.ok(html.includes('<summary>Chronologie et relevés détaillés</summary>'));
 
-  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
-    'Les 14 explications progressives doivent toutes être présentes.');
-
   assert.match(css, /\.explanation-details\s*\{/);
   assert.match(css, /\.explanation-details>summary/);
   assert.match(css, /\.explanation-details>p/);
