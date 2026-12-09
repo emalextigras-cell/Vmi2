@@ -106,6 +106,13 @@
  <p class="note">Conseils généraux issus des mêmes analyses, en complément des actions propres à chaque constat. Toute modification de réglage reste manuelle.</p>
  <div id="diagnosisAdditionalRecommendations" class="diagnosis-list" aria-live="polite"></div>
  <details class="diagnosis-limit"><summary>Comprendre les limites du diagnostic</summary><p id="diagnosisLimits" class="note">Le diagnostic est explicable et indicatif ; il ne pilote pas la VMI.</p></details>
+ <details class="diagnosis-export">
+  <summary>Exporter un diagnostic complet pour analyse IA</summary>
+  <p class="note">Génère deux fichiers complémentaires : un JSON structuré avec les données et diagnostics, et un résumé Markdown lisible. Cet export n’est pas une sauvegarde restaurable.</p>
+  <label class="row"><input type="checkbox" id="includeAiDiagnosticSources"> Inclure aussi les fichiers sources originaux CSV/XLS/XLSX (export potentiellement volumineux ; vérifier les métadonnées avant partage).</label>
+  <button type="button" class="outline" id="exportAiDiagnostic">Exporter le diagnostic complet (JSON + Markdown)</button>
+  <p class="note" id="aiDiagnosticExportStatus" role="status" aria-live="polite">Les fichiers originaux ne sont pas inclus sauf si tu coches explicitement l’option.</p>
+ </details>
 </section>
 <div id="errBanner" class="advice warn" style="display:none"></div>
 
