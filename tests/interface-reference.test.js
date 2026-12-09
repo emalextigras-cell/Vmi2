@@ -144,7 +144,7 @@ test('l’export de diagnostic IA est accessible, versionné et précaché hors 
 
   assert.ok(html.includes('id="exportAiDiagnostic"'));
   assert.ok(html.includes('id="includeAiDiagnosticSources"'));
-  assert.ok(html.includes('JSON + Markdown'));
+  assert.ok(html.includes('résumé Markdown intégré'));
   assert.ok(app.includes("from './modules/ai-diagnostic-export.js'"));
   assert.ok(app.includes('serializeSourceArchiveForBackup'));
   assert.ok(app.includes('buildTechnicalDiagnosticSnapshot'));
