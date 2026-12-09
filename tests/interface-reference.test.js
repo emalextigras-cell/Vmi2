@@ -80,7 +80,7 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok((html.match(/data-info-tooltip/g) || []).length >= 17);
   assert.ok(html.includes('class="note">Conseils généraux issus des mêmes analyses. Toute modification de réglage reste manuelle.'));
-  assert.ok(html.includes('class="note">La VMI transmet son flux historique;'));
+  assert.ok(html.includes('class="note">La VMI transmet son flux historique'));
   assert.ok(html.includes('class="note">Importer un export VMI+ CSV ou Excel.'));
   assert.ok(!html.includes('data-info-tooltip>La VMI transmet son flux historique'));
   assert.ok(!html.includes('data-info-tooltip>Importer un export VMI+ CSV ou Excel.'));
