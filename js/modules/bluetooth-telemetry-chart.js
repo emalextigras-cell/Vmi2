@@ -346,7 +346,6 @@ export function renderOperatingProfile(container, records, rangeDays = 30, now =
 
   const note = document.createElement('p');
   note.className = 'note';
-  note.dataset.infoTooltip = 'true';
   note.textContent = 'Source : historique VMI+ (colonnes Mode, Vitesse et Debit distinctes). Le débit affiché est la valeur Debit du CSV, pas un débit recalculé depuis le Bluetooth. Une même vitesse peut présenter plusieurs débits dans les relevés ; la table conserve leur distribution et leurs effectifs. Le mode manuel est le réglage sélectionné par l’utilisateur ; le code vitesse décrit le niveau rapporté par la VMI. La trame Bluetooth 0x01 ne transmet pas le mode manuel.';
   container.append(note);
   return summary;
