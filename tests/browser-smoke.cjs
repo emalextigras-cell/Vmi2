@@ -135,6 +135,26 @@ async function main() {
     await page.locator('#analyses').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#analyses');
 
+    const infoTooltips = page.locator('details.info-tooltip');
+    assert.ok(await infoTooltips.count() >= 20, 'Les textes explicatifs balisés doivent être convertis en info-bulles.');
+    const firstTooltip = infoTooltips.first();
+    assert.equal(await firstTooltip.getAttribute('open'), null, 'Une info-bulle est fermée par défaut.');
+    assert.equal(await firstTooltip.locator('.info-tooltip-content').isVisible(), false);
+    await firstTooltip.locator('summary').click();
+    await firstTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
+    assert.ok(await firstTooltip.getAttribute('open') !== null, 'Un toucher ouvre l’explication.');
+    await page.locator('main h1').click();
+    assert.equal(await firstTooltip.getAttribute('open'), null, 'Un toucher hors de la bulle la referme.');
+    await firstTooltip.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await firstTooltip.getAttribute('open') !== null, 'Le clavier permet d’ouvrir l’explication.');
+    await page.keyboard.press('Escape');
+    assert.equal(await firstTooltip.getAttribute('open'), null, 'Échap referme la bulle.');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Afficher l’explication');
+    assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
+    assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
+    assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
+
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
 
