@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAiDiagnosticSnapshot,
+  buildAiDiagnosticExport,
   formatAiDiagnosticMarkdown,
   sanitizeAiDiagnosticText
 } from '../js/modules/ai-diagnostic-export.js';
@@ -76,4 +77,62 @@ test('le Markdown rappelle les conventions ΔHA et la séparation sauvegarde/exp
   assert.match(markdown, /ΔHA = HA intérieure − HA air entrant/);
   assert.match(markdown, /L’historique normalisé n’est pas une copie exhaustive/);
   assert.match(markdown, /ne peut pas être restauré comme une sauvegarde VMI/);
+});
+
+
+test('les quatre exports sont autonomes et projettent le même snapshot sans recalcul métier', () => {
+  const snapshot = buildAiDiagnosticSnapshot({
+    app: { version: '24' },
+    environment: { online: true },
+    connection: { connected: true, status: 'connected', bleState: 'connected' },
+    history: [{ t: 1000, st: 20, sh: 50, te: 10, he: 60, vmiModeRaw: 2 }],
+    liveSamples: [{ t: 2000, te: 0 }],
+    stateTelemetry: [{ t: 3000, rawSpeed: 0 }],
+    sourceArchives: [{ id: 'c'.repeat(64), fileName: 'source.csv' }],
+    dataQuality: { storedCount: 1, eligibleCount: 1, quality: { completeHygrometricRecords: 1 } },
+    scientific: {
+      period: { period: '7d' },
+      analysisContext: { hygrometricDiagnosis: { status: 'analysis-available' }, speedLevels: { groups: [{ v: 2 }] } },
+      assistantSummary: { recommendations: [] }
+    },
+    diagnostic: {
+      technicalState: { status: 'fresh' },
+      ble: { totalEvents: 1 },
+      liveCapture: { active: false },
+      storage: { sourceArchiveIndexLoaded: true },
+      historySync: { integrityGap: false },
+      currentMeasurements: { salon: { temperature: 20 } },
+      analysis: { speedAnalysis: 'Comparaison descriptive' },
+      errors: ['erreur de test'],
+      logs: ['journal de test']
+    }
+  });
+
+  const full = buildAiDiagnosticExport(snapshot, 'full');
+  const technical = buildAiDiagnosticExport(snapshot, 'technical');
+  const reliability = buildAiDiagnosticExport(snapshot, 'reliability');
+  const scientific = buildAiDiagnosticExport(snapshot, 'scientific');
+
+  assert.equal(full.diagnosticType, 'full');
+  assert.equal(technical.diagnosticType, 'technical');
+  assert.equal(technical.diagnostic.technicalState.status, 'fresh');
+  assert.equal(technical.diagnostic.ble.totalEvents, 1);
+  assert.equal(technical.datasets, undefined);
+  assert.equal(technical.scientific, undefined);
+
+  assert.equal(reliability.diagnosticType, 'reliability');
+  assert.equal(reliability.dataQuality.quality.completeHygrometricRecords, 1);
+  assert.equal(reliability.datasets.history.length, 1);
+  assert.equal(reliability.datasets.sourceArchives.length, 1);
+  assert.equal(reliability.diagnostic, undefined);
+
+  assert.equal(scientific.diagnosticType, 'scientific');
+  assert.equal(scientific.scientific.analysisContext.speedLevels.groups[0].v, 2);
+  assert.equal(scientific.diagnostic.currentMeasurements.salon.temperature, 20);
+  assert.equal(scientific.datasets.history[0].vmiModeRaw, 2);
+  assert.equal(scientific.diagnostic.ble, undefined);
+
+  assert.equal(snapshot.datasets.history[0].st, 20);
+  assert.equal(snapshot.datasets.history[0].sh, 50);
+  assert.equal(buildAiDiagnosticExport(snapshot, 'unknown').diagnosticType, 'full');
 });
