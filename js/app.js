@@ -1358,10 +1358,14 @@ async function exportAiDiagnostic(){
   const archiveIndex=await listSourceArchives(dbStore);
   const archiveMetadata=[];
   for(const entry of archiveIndex){
-   const record=await getSourceArchive(dbStore,entry.id);
-   if(!record){archiveMetadata.push({...entry,integrity:'missing'});continue;}
-   const integrity=await verifySourceArchive(record);
-   archiveMetadata.push({...entry,integrity:integrity.valid?'sha256-valid':'sha256-mismatch'});
+   try{
+    const record=await getSourceArchive(dbStore,entry.id);
+    if(!record){archiveMetadata.push({...entry,integrity:'missing'});continue;}
+    const integrity=await verifySourceArchive(record);
+    archiveMetadata.push({...entry,integrity:integrity.valid?'sha256-valid':'sha256-mismatch'});
+   }catch(error){
+    archiveMetadata.push({...entry,integrity:'verification-error',integrityError:error?.name||'Error'});
+   }
   }
   const eligible=filterAnalyticallyEligibleRecords(filterRawDateHistory(hist,MIN_VALID));
   const diagnostic=buildAiDiagnosticExport({
