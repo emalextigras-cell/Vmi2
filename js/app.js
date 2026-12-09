@@ -13,6 +13,7 @@ import { buildVmiAnalysisContext } from './modules/analysis-context.js';
 import { minMax } from './modules/numeric-utils.js';
 import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
+import { SVC_C, CH_C, SVC_T, CH_T } from './modules/bluetooth-protocol.js';
 import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
@@ -1432,6 +1433,7 @@ async function exportAiDiagnostic(){
      ? livePsychrometry.haIn-livePsychrometry.haOut : null
    }
   };
+  const bleSnapshot=bleDiagnosticTracker.snapshot();
   const fullPayload=buildAiDiagnosticSnapshot({
    generatedAt:new Date(now).toISOString(),
    app:{name:'VMI Purevent',version:APP_VERSION,mode:'supervision consultative'},
@@ -1453,7 +1455,26 @@ async function exportAiDiagnostic(){
    diagnostic:{
     currentMeasurements,
     technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
-    ble:bleDiagnosticTracker.snapshot(),
+    ble:bleSnapshot,
+    gatt:{
+     protocol:'Services et caractéristiques attendus du protocole Purevent ; état de notifications observé dans les événements BLE.',
+     services:[
+      {name:'Canal commande',uuid:SVC_C,characteristic:{name:'Caractéristique commande',uuid:CH_C,role:'écriture des requêtes et canal de réponse/notification facultatif'}},
+      {name:'Canal télémétrie',uuid:SVC_T,characteristic:{name:'Caractéristique télémétrie',uuid:CH_T,role:'notifications de mesures et états'}}
+     ],
+     notificationEvents:bleSnapshot.events.filter(event=>String(event.category).startsWith('gatt_notifications_')),
+     writeQueue:{
+      manualCommandPending:Boolean(manualCommandPending),
+      policy:'File FIFO ; writeValueWithResponse si la propriété write est disponible, sinon writeValueWithoutResponse si writeWithoutResponse est disponible, puis repli historique writeValue.',
+      defaultDelayMs:350,
+      defaultTimeoutMs:5000
+     }
+    },
+    registerObservations:{
+     register24:{rawValue:Number.isFinite(cur.vit)?cur.vit-1:null,displaySpeed:cur.vit??null,rawRange:[0,2],label:'Code vitesse brut distinct du niveau affiché et du champ Mode VMI+.'},
+     register25:{boost:typeof cur.boost==='boolean'?cur.boost:null},
+     register26:{vacationActive:typeof cur.hol==='boolean'?cur.hol:null,remainingDays:cur.holidayDays??null}
+    },
     liveCapture:{active:Boolean(liveCaptureState.active),startedAt:liveCaptureState.startedAt??null,nextSampleAt:liveCaptureState.nextSampleAt??null,pending:Boolean(liveCaptureState.pending)},
     storage:{persistentStorageStatus:$('storageProtection')?.textContent||null,sourceArchiveIndexLoaded:exportSourceArchivesLoaded},
     backfill:{outcome:$('backfillOutcomeNote')?.textContent||null,candidateDetails:$('backfillCandidateDiagnosticsContent')?.textContent||null},
