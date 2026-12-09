@@ -151,6 +151,13 @@ async function main() {
     await page.keyboard.press('Escape');
     assert.equal(await firstTooltip.getAttribute('open'), null, 'Échap referme la bulle.');
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Afficher l’explication');
+    await page.setViewportSize({ width: 320, height: 900 });
+    await firstTooltip.locator('summary').click();
+    const tooltipBounds = await firstTooltip.locator('.info-tooltip-content').boundingBox();
+    assert.ok(tooltipBounds && tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 320,
+      'La bulle doit rester entièrement visible sur un écran de 320 px.');
+    await page.locator('main h1').click();
+    await page.setViewportSize({ width: 1280, height: 900 });
     assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
     assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
