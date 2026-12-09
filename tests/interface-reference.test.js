@@ -158,7 +158,7 @@ test('l’export de diagnostic IA est accessible, versionné et précaché hors 
   assert.ok(!exportBlock.includes('sourceArchivesLoaded=false;'), 'Un échec d’export ne doit pas modifier l’état global des archives.');
   assert.ok(exporter.includes('formulaMetadata'));
   assert.ok(sw.includes("'./js/modules/ai-diagnostic-export.js'"));
-  assert.ok(sw.includes('vmi-test-v24-cache-48'));
+  assert.ok(sw.includes('vmi-test-v24-cache-49'));
   assert.ok(exporter.includes('AI_DIAGNOSTIC_SCHEMA_VERSION = 1'));
   assert.ok(exporter.includes('ΔHA = HA intérieure − HA air entrant'));
   assert.ok(exporter.includes('ne constitue pas une sauvegarde restaurable'));
