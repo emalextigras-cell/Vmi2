@@ -1390,6 +1390,7 @@ async function exportAiDiagnostic(){
    history:hist,analysisHistory,sourceArchives:exportSourceArchives,sourceArchivesLoaded:exportSourceArchivesLoaded,liveSamples,stateTelemetry,
    now,formatNumber:fmt,formatTimestamp:fmtLocal
   });
+  const dataQualitySnapshot={...dataOverview,knownAnalysisExclusions:summarizeKnownAnalysisExclusions(hist)};
   const analysisIds=[
    'diagnosisPeriod','coverageDescription','diagnosisStatus','diagnosisEvidence',
    'diagnosisAdditionalRecommendations','diagnosisLimits','hygroAdvice','hygroPeriods',
@@ -1452,7 +1453,7 @@ async function exportAiDiagnostic(){
    },
    history:hist,liveSamples,stateTelemetry,sourceArchives:exportSourceArchives,
    sourceArchiveContents,sourceArchiveFailures,
-   dataQuality:dataOverview,
+   dataQuality:dataQualitySnapshot,
    diagnostic:{
     currentMeasurements,
     technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
