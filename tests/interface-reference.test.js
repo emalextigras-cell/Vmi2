@@ -86,8 +86,10 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
     'Les médianes quotidiennes et saisonnières',
     'Le moteur de conseil existant distingue',
     'Les modes manuels 1, 2 et 3',
+    'Les graphiques, les fichiers sources archivés',
     'Les lignes sans identifiant d’archive',
     'Les séries sont comparables uniquement',
+    'Les fichiers sources originaux, les exports',
     'Un relevé sans lien d’archive enregistré'
   ]) {
     assert.ok(html.includes(phrase), `L’explication méthodologique « ${phrase} » reste dans l’interface.`);
@@ -117,6 +119,8 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
   assert.ok(!energy.includes("source.setAttribute('data-info-tooltip', 'true')"));
   assert.ok(energy.includes("if (description) parent.append(element(documentRef, 'p', description, 'muted'));"));
   assert.ok(!telemetry.includes("note.dataset.infoTooltip = 'true'"));
+  assert.ok(telemetry.includes('note.textContent = `Source : historique VMI+'));
+  assert.ok(telemetry.includes('container.append(note)'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'./js/modules/info-tooltips.js'"));
