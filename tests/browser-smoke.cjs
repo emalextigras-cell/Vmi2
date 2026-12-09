@@ -134,6 +134,19 @@ async function main() {
     await page.getByRole('link', { name: 'Analyses', exact: true }).click();
     await page.locator('#analyses').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#analyses');
+    for (const sectionId of ['#analysis-temporal', '#analysis-speeds']) {
+      const section = page.locator(sectionId);
+      if (!(await section.getAttribute('open'))) await section.locator(':scope > summary').click();
+    }
+    for (const note of [
+      page.locator('#analysis-temporal > p.note').filter({ hasText: 'Les médianes quotidiennes et saisonnières' }),
+      page.locator('#analysis-temporal > p.note').filter({ hasText: 'Le moteur de conseil existant distingue' }),
+      page.locator('#analysis-speeds > p.note').filter({ hasText: 'Les modes manuels 1, 2 et 3' })
+    ]) {
+      assert.equal(await note.count(), 1, 'Une explication méthodologique est présente dans les Analyses.');
+      assert.equal(await note.isVisible(), true, 'Une explication méthodologique reste visible sans info-bulle.');
+      assert.equal(await note.locator('xpath=ancestor::details[contains(@class, "info-tooltip")]').count(), 0);
+    }
 
     await page.waitForFunction(() => document.querySelectorAll('[data-info-tooltip]').length === 0, null, { timeout: 5000 });
     const infoTooltips = page.locator('details.info-tooltip');
@@ -169,7 +182,7 @@ async function main() {
     assert.ok(tooltipBounds && tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 320,
       'La bulle doit rester entièrement visible sur un écran de 320 px.');
     await page.locator('main h1').click();
-    const rubricIds = ['#accueil', '#diagnostic', '#analyses', '#historique', '#reglages', '#donnees'];
+    const rubricIds = ['#accueil', '#historique', '#reglages', '#donnees'];
     let previousRubricTooltip = null;
     for (const rubricId of rubricIds) {
       if (rubricId === '#reglages' && !(await page.locator('#historyBackfillPanel').getAttribute('open'))) {
