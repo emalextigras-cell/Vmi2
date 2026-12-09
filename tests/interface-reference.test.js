@@ -133,3 +133,23 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.doesNotMatch(sw, /info-tooltips/, 'Le module supprimé ne doit plus être précaché.');
   assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
 });
+
+\ntest('l’export de diagnostic IA est accessible, versionné et précaché hors ligne', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const exporter = await readFile(new URL('../js/modules/ai-diagnostic-export.js', import.meta.url), 'utf8');
+
+  assert.ok(html.includes('id="exportAiDiagnostic"'));
+  assert.ok(html.includes('id="includeAiDiagnosticSources"'));
+  assert.ok(html.includes('JSON + Markdown'));
+  assert.ok(app.includes("from './modules/ai-diagnostic-export.js'"));
+  assert.ok(app.includes('serializeSourceArchiveForBackup'));
+  assert.ok(app.includes('buildTechnicalDiagnosticSnapshot'));
+  assert.ok(app.includes('formatAiDiagnosticMarkdown(payload)'));
+  assert.ok(sw.includes("'./js/modules/ai-diagnostic-export.js'"));
+  assert.ok(sw.includes('vmi-test-v24-cache-48'));
+  assert.ok(exporter.includes('AI_DIAGNOSTIC_SCHEMA_VERSION = 1'));
+  assert.ok(exporter.includes('ΔHA = HA intérieure − HA air entrant'));
+  assert.ok(exporter.includes('ne constitue pas une sauvegarde restaurable'));
+});
