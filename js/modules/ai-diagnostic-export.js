@@ -228,7 +228,9 @@ export function buildAiDiagnosticExport(snapshot = {}, diagnosticType = 'full') 
       analysis: cloneSafe(diagnostic.analysis ?? {})
     },
     datasets: {
-      history: cloneSafe(snapshot.datasets?.history ?? [])
+      history: cloneSafe(snapshot.datasets?.history ?? []),
+      liveSamples: cloneSafe(snapshot.datasets?.liveSamples ?? []),
+      stateTelemetry: cloneSafe(snapshot.datasets?.stateTelemetry ?? [])
     },
     limitations: [
       'Les mesures, calculs, estimations, hypothèses et recommandations doivent rester distincts.',
@@ -391,6 +393,8 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
       '## Sources scientifiques',
       '',
       '- datasets.history : relevés normalisés utilisés pour l’analyse.',
+      '- datasets.liveSamples : captures directes distinctes de l’historique.',
+      '- datasets.stateTelemetry : transitions d’état disponibles pour contextualiser le fonctionnement.',
       '- scientific.analysisContext : résultats structurés des analyses hygrométriques, temporelles, de fonctionnement et énergétiques.',
       '- scientific.assistantSummary : constats, recommandations conditionnelles et limites.',
       ''
