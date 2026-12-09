@@ -119,7 +119,7 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
   assert.ok(!energy.includes("source.setAttribute('data-info-tooltip', 'true')"));
   assert.ok(energy.includes("if (description) parent.append(element(documentRef, 'p', description, 'muted'));"));
   assert.ok(!telemetry.includes("note.dataset.infoTooltip = 'true'"));
-  assert.ok(telemetry.includes('note.textContent = `Source : historique VMI+'));
+  assert.ok(telemetry.includes("note.textContent = 'Source : historique VMI+"));
   assert.ok(telemetry.includes('container.append(note)'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
