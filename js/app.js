@@ -1350,7 +1350,7 @@ async function exportAiDiagnostic(){
  const includeSourcesRequested=/** @type {HTMLInputElement} */ ($('includeAiDiagnosticSources')).checked;
  const includeSources=includeSourcesRequested&&['full','reliability'].includes(diagnosticType);
  button.disabled=true;
- status.textContent='Préparation du diagnostic complet…';
+ status.textContent='Préparation du diagnostic sélectionné…';
  status.dataset.state='pending';
  const now=Date.now(),sourceArchiveContents=[],sourceArchiveFailures=[];
  let exportSourceArchives=[],exportSourceArchivesLoaded=false;
