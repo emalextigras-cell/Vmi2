@@ -9,7 +9,9 @@ const MAX_DEPTH = 12;
 
 function sanitizeValue(value, depth = 0, seen = new WeakSet()) {
   if (value === null || typeof value === 'boolean') return value;
-  if (typeof value === 'string') return value.replace(/\b(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b/gi, '[adresse Bluetooth masquée]');
+  if (typeof value === 'string') return value
+    .replace(/(?:[0-9A-F]{2}[ :,-]+){3,}[0-9A-F]{2}/gi, '[séquence hexadécimale masquée]')
+    .replace(/\b(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b/gi, '[adresse Bluetooth masquée]');
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'bigint' || typeof value === 'function' || typeof value === 'symbol' || value === undefined) return undefined;
   if (depth >= MAX_DEPTH) return '[profondeur maximale atteinte]';
