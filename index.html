@@ -15,7 +15,7 @@
 <header>
  <div>
   <h1>VMI Purevent</h1>
-  <p class="sub">Comprendre simplement le fonctionnement de ta VMI</p>
+  <p class="sub" data-info-tooltip>Comprendre simplement le fonctionnement de ta VMI</p>
  </div>
  <div class="row"><span class="pill" id="ver">v24</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
@@ -23,7 +23,7 @@
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
 <section class="card dashboard-intro dashboard-home" id="accueil" aria-labelledby="dashboardTitle">
  <div class="dashboard-heading">
-  <div><h2 id="dashboardTitle">Vue d’ensemble</h2><p class="sub">Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher.</p></div>
+  <div><h2 id="dashboardTitle">Vue d’ensemble</h2><p class="sub" data-info-tooltip>Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher.</p></div>
  </div>
  <p id="dashboardConclusion" class="dashboard-conclusion">Préparation de la synthèse décisionnelle…</p>
  <nav class="dashboard-quick-links" aria-label="Accès rapide depuis l’accueil">
@@ -90,7 +90,7 @@
 </section>
 <section class="card diagnostic-page" id="diagnostic" aria-labelledby="diagnosticTitle">
  <h2 id="diagnosticTitle">Diagnostic</h2>
- <p class="note">Constats fondés sur l’historique sélectionné, les contrôles et les calculs existants. Les causes possibles ne sont pas présentées comme des pannes confirmées ; les recommandations sont des vérifications à effectuer par l’utilisateur.</p>
+ <p class="note" data-info-tooltip>Constats fondés sur l’historique sélectionné, les contrôles et les calculs existants. Les causes possibles ne sont pas présentées comme des pannes confirmées ; les recommandations sont des vérifications à effectuer par l’utilisateur.</p>
  <p id="diagnosisPeriod" class="diagnosis-period">Période analysée : en attente des données.</p>
  <div class="coverage-card" id="coverageCard">
   <div class="coverage-heading">Couverture des relevés</div>
@@ -102,7 +102,7 @@
  <div id="diagnosisStatus" class="advice" role="status" aria-live="polite">Le diagnostic attend des mesures valides.</div>
  <div id="diagnosisEvidence" class="diagnosis-list">Les constats et pistes d’action apparaîtront avec un historique suffisant.</div>
  <h3>Conseils complémentaires</h3>
- <p class="note">Conseils généraux issus des mêmes analyses, en complément des actions propres à chaque constat. Toute modification de réglage reste manuelle.</p>
+ <p class="note" data-info-tooltip>Conseils généraux issus des mêmes analyses, en complément des actions propres à chaque constat. Toute modification de réglage reste manuelle.</p>
  <div id="diagnosisAdditionalRecommendations" class="diagnosis-list" aria-live="polite"></div>
  <details class="diagnosis-limit"><summary>Comprendre les limites du diagnostic</summary><p id="diagnosisLimits" class="note">Le diagnostic est explicable et indicatif ; il ne pilote pas la VMI.</p></details>
 </section>
@@ -133,7 +133,7 @@
  </section>
  <details class="card compact" id="historyBackfillPanel">
   <summary>Rattrapage historique manuel — tentative bornée</summary>
-  <p class="note">La VMI transmet son flux historique ; la fenêtre est appliquée après correction des dates et ne réduit pas le transfert Bluetooth. Le plafond compte les signatures candidates inconnues ou partielles examinées, y compris celles hors fenêtre. Choisis explicitement ce plafond et une durée maximale. Les nouvelles lignes retenues restent partielles ; les relevés complets déjà présents ne sont pas dégradés. Cette tentative ne certifie jamais que toute la fenêtre a été couverte. Le transfert s’arrête par limite ou inactivité et la connexion est ensuite fermée.</p>
+  <p class="note" data-info-tooltip>La VMI transmet son flux historique ; la fenêtre est appliquée après correction des dates et ne réduit pas le transfert Bluetooth. Le plafond compte les signatures candidates inconnues ou partielles examinées, y compris celles hors fenêtre. Choisis explicitement ce plafond et une durée maximale. Les nouvelles lignes retenues restent partielles ; les relevés complets déjà présents ne sont pas dégradés. Cette tentative ne certifie jamais que toute la fenêtre a été couverte. Le transfert s’arrête par limite ou inactivité et la connexion est ensuite fermée.</p>
   <div class="grid cols3">
    <label for="backfillFrom">Début de la fenêtre corrigée<input id="backfillFrom" type="date" required></label>
    <label for="backfillTo">Fin de la fenêtre corrigée<input id="backfillTo" type="date" required></label>
@@ -143,7 +143,7 @@
   <button type="button" class="outline" id="backfillHistory">Démarrer le rattrapage manuel</button>
   <details class="compact" id="backfillCandidateDiagnostics" hidden>
    <summary>Détail des candidats après correction d’horloge</summary>
-   <p class="note">Pour chaque ligne collectée : date VMI+ brute, compteur de jours, date après correction et résultat du filtrage. Aucune valeur de capteur ni trame Bluetooth brute n’est affichée ou enregistrée dans l’historique.</p>
+   <p class="note" data-info-tooltip>Pour chaque ligne collectée : date VMI+ brute, compteur de jours, date après correction et résultat du filtrage. Aucune valeur de capteur ni trame Bluetooth brute n’est affichée ou enregistrée dans l’historique.</p>
    <pre id="backfillCandidateDiagnosticsContent" class="note" style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre>
   </details>
  </details>
@@ -244,7 +244,7 @@
  <details class="assistant-details" open><summary>Incidents et intégrité Bluetooth (session courante)</summary><pre id="technicalDiagnosticBle">Aucun événement BLE enregistré.</pre></details>
  <dl class="technical-diagnostic-grid" id="technicalDiagnosticValues"></dl>
  <details class="assistant-details"><summary>Trame d’état brute validée</summary><pre id="technicalDiagnosticRawFrame">Aucune trame d’état brute disponible.</pre></details>
- <details class="assistant-details"><summary>Comment lire ce diagnostic ?</summary><p>« À jour » signifie qu’une trame d’état valide a été reçue depuis moins de 35 secondes pendant une connexion active. « Périmée » signifie que la donnée ne peut plus être considérée comme actuelle. Une donnée absente n’est pas assimilée à zéro. Le débit en m³/h est une estimation calculée à partir du volume et du taux de renouvellement, pas une mesure directe.</p></details>
+ <details class="assistant-details"><summary>Comment lire ce diagnostic ?</summary><p data-info-tooltip>« À jour » signifie qu’une trame d’état valide a été reçue depuis moins de 35 secondes pendant une connexion active. « Périmée » signifie que la donnée ne peut plus être considérée comme actuelle. Une donnée absente n’est pas assimilée à zéro. Le débit en m³/h est une estimation calculée à partir du volume et du taux de renouvellement, pas une mesure directe.</p></details>
 </details>
  <details class="card compact" id="logDetails">
    <summary>Journal Bluetooth brut</summary>
@@ -270,7 +270,7 @@
    <button type="button" class="outline" id="applyAnalysisCustomPeriod">Appliquer</button>
   </div>
   <p id="analysisPeriodStatus" class="note" role="status" aria-live="polite">Analyse initiale sur les 7 derniers jours disponibles.</p>
-  <p class="note">La période du diagnostic suit la sélection ci-dessus. Les graphiques de l’Historique utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p>
+  <p class="note" data-info-tooltip>La période du diagnostic suit la sélection ci-dessus. Les graphiques de l’Historique utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p>
  </div>
  <nav class="analysis-subnav" aria-label="Sections d’analyse">
   <a href="#analysis-hygrometry">Hygrométrie</a><a href="#analysis-temporal">Temporalité</a><a href="#analysis-speeds">Vitesses</a><a href="#analysis-energy">Énergie</a><a href="#analysis-quality">Qualité et données</a>
@@ -300,16 +300,16 @@
   </details>
   <h4>Comparaison des quatre saisons</h4>
   <div id="seasonalPairedHygrometry" class="chart-table-scroll">Les saisons seront comparées lorsque chacune disposera de journées suffisamment représentatives.</div>
-  <p class="note">Les médianes quotidiennes et saisonnières reposent sur des relevés appariés et validés. Les heures/jours sous le minimum restent visibles avec leur effectif, sans valeur extrapolée. Les variations rapides sont des signaux à vérifier, pas des diagnostics de panne.</p>
+  <p class="note" data-info-tooltip>Les médianes quotidiennes et saisonnières reposent sur des relevés appariés et validés. Les heures/jours sous le minimum restent visibles avec leur effectif, sans valeur extrapolée. Les variations rapides sont des signaux à vérifier, pas des diagnostics de panne.</p>
   <h4>Conseils de ventilation saisonniers</h4>
-  <p class="note">Le moteur de conseil existant distingue hiver, été et intersaison ; les tableaux hygrométriques ci-dessus séparent désormais printemps et automne pour la comparaison descriptive.</p>
+  <p class="note" data-info-tooltip>Le moteur de conseil existant distingue hiver, été et intersaison ; les tableaux hygrométriques ci-dessus séparent désormais printemps et automne pour la comparaison descriptive.</p>
   <div id="seasonalAdvice" class="advice">Les conseils apparaîtront après import d’un historique contenant les températures intérieure et extérieure.</div>
   <h4>Variations rapides à examiner</h4>
   <div id="rapidChanges" class="advice">Les variations inhabituelles seront signalées ici, sans conclure automatiquement à une panne.</div>
  </details>
  <details class="analysis-subsection" id="analysis-speeds" aria-labelledby="analysisSpeedsTitle">
   <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisSpeedsTitle">3. Comparaison des vitesses</span></summary>
-  <p class="note">Les modes manuels 1, 2 et 3 sont comparés séparément du boost. Les résultats décrivent les périodes observées ; ils ne désignent pas une vitesse optimale et ne prouvent pas de causalité.</p>
+  <p class="note" data-info-tooltip>Les modes manuels 1, 2 et 3 sont comparés séparément du boost. Les résultats décrivent les périodes observées ; ils ne désignent pas une vitesse optimale et ne prouvent pas de causalité.</p>
   <div id="recommendation" class="advice">Les conseils apparaîtront avec un historique exploitable.</div>
   <h4>Comparaison observée selon la vitesse</h4><div id="speedAnalysis" class="status">Pas encore assez de données.</div>
   <details class="settings-group" id="reglageAides">
@@ -337,13 +337,13 @@
  <details class="analysis-subsection" id="analysis-quality" aria-labelledby="analysisQualityTitle">
   <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisQualityTitle">5. Qualité et données</span></summary>
   <div id="dataQuality" class="advice">Le contrôle qualité apparaîtra lorsque les données seront chargées.</div>
-  <p class="note">Les graphiques, les fichiers sources archivés et les détails de provenance restent consultables dans Historique et Données. Les relevés rejetés ne sont pas supprimés de leur archive source.</p>
+  <p class="note" data-info-tooltip>Les graphiques, les fichiers sources archivés et les détails de provenance restent consultables dans Historique et Données. Les relevés rejetés ne sont pas supprimés de leur archive source.</p>
  </details>
 </section>
 
 <section class="card" id="historique">
  <h2>Historique</h2>
- <p class="note">La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
+ <p class="note" data-info-tooltip>La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
  <div class="history-period-controls" role="group" aria-label="Choix de la période des graphiques et de l’historique">
   <div class="row">
    <label for="dayPicker">Jour précis :</label><button class="outline" id="prev" aria-label="Jour précédent">◀</button><input type="date" id="dayPicker"><button class="outline" id="next" aria-label="Jour suivant">▶</button><button class="outline" id="clearDay">Annuler le jour</button>
@@ -367,13 +367,13 @@
     <option value="live">Captures de capteurs Bluetooth</option>
     <option value="telemetry">Transitions d’état Bluetooth</option>
    </select>
-   <p class="note">Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures live et les transitions d’état restent séparées. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Analyses.</p>
+   <p class="note" data-info-tooltip>Les lignes sans identifiant d’archive sont indiquées « origine non documentée » : elles ne sont pas assimilées automatiquement à du Bluetooth. Les captures live et les transitions d’état restent séparées. Les statuts qualité ne sont pas persistés par ligne ; la qualité agrégée est dans Analyses.</p>
   </div>
   <div id="historyChronology" class="history-chronology" aria-live="polite">Les relevés et événements apparaîtront ici.</div>
  </details>
  <details id="historyCharts" class="history-charts" open>
   <summary>Explorer les graphiques et la télémétrie</summary>
-  <p class="note">Les séries sont comparables uniquement lorsqu’elles partagent la même unité. Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p>
+  <p class="note" data-info-tooltip>Les séries sont comparables uniquement lorsqu’elles partagent la même unité. Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
  <h3>Humidité absolue exportée par VMI+ (unité brute non confirmée)</h3><p class="note">Valeurs brutes du fichier VMI+ ; l’unité source n’est pas confirmée. Ne pas les comparer directement aux valeurs calculées en g/m³.</p><div id="chartVmiAbs" class="chart"></div>
  <h3>Humidité absolue calculée (g/m³)</h3><p class="note">Calcul VMI2 à partir de la température et de l’humidité relative de chaque sonde. Ce n’est pas une mesure directe. Pour cette comparaison, les séries affichées sont l’intérieur (Salon) et l’air entrant.</p><div id="chartHA" class="chart"></div>
@@ -399,7 +399,7 @@
 
 <section class="card data-section" id="donnees" aria-labelledby="dataSectionTitle">
  <h2 id="dataSectionTitle">Données</h2>
- <p class="note">Les fichiers sources originaux, les exports analytiques et les sauvegardes restaurables sont des objets distincts. Les imports et sauvegardes sont déclenchés explicitement.</p>
+ <p class="note" data-info-tooltip>Les fichiers sources originaux, les exports analytiques et les sauvegardes restaurables sont des objets distincts. Les imports et sauvegardes sont déclenchés explicitement.</p>
  <section class="data-overview" aria-labelledby="dataOverviewTitle">
   <h3 id="dataOverviewTitle">État des données</h3>
   <p id="dataAvailabilityStatus" class="data-overview-status" role="status" aria-live="polite">Lecture de l’historique local…</p>
@@ -422,7 +422,7 @@
     <div><dt>Lignes sources identifiées</dt><dd id="dataSourceRowCount">–</dd></div>
     <div><dt>Captures Bluetooth · états Bluetooth</dt><dd id="dataLiveCounts">–</dd></div>
    </dl>
-   <p class="note">Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu : cela signifie seulement que sa provenance n’est pas reliée à un fichier source dans les métadonnées disponibles. Les données brutes et les archives ne sont pas supprimées par ce bilan.</p>
+   <p class="note" data-info-tooltip>Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu : cela signifie seulement que sa provenance n’est pas reliée à un fichier source dans les métadonnées disponibles. Les données brutes et les archives ne sont pas supprimées par ce bilan.</p>
   </section>
   <details class="data-nature-details">
    <summary>Comprendre la nature des données</summary>
@@ -437,7 +437,7 @@
  </section>
  <section id="dataImport" aria-labelledby="dataImportTitle">
   <h3 id="dataImportTitle">1. Import</h3>
-  <p class="note">Importer un export VMI+ CSV ou Excel. Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. Le fichier est actuellement traité dès sa sélection : l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p>
+  <p class="note" data-info-tooltip>Importer un export VMI+ CSV ou Excel. Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. Le fichier est actuellement traité dès sa sélection : l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p>
   <div class="row">
    <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
   </div>
@@ -455,7 +455,7 @@
   <p class="sub">Ton historique est stocké dans ce navigateur, qui peut le vider. La VMI ne garde que ses 800 derniers relevés (environ 4 semaines) : fais régulièrement une sauvegarde.</p>
 
   <div class="row"><button class="outline" id="expHist">Exporter l’historique normalisé (CSV)</button><button class="outline" id="expBackup">Sauvegarde complète (JSON)</button></div>
-  <p class="note">L’export CSV contient les champs normalisés compris par VMI2 ; il ne remplace pas le fichier source VMI+ original, disponible dans la bibliothèque des archives lorsqu’il a été conservé.</p>
+  <p class="note" data-info-tooltip>L’export CSV contient les champs normalisés compris par VMI2 ; il ne remplace pas le fichier source VMI+ original, disponible dans la bibliothèque des archives lorsqu’il a été conservé.</p>
   <div class="row"><label for="includeSourceArchives"><input type="checkbox" id="includeSourceArchives" checked> Inclure les fichiers sources originaux (CSV/XLS/XLSX)</label></div>
   <div class="row"><label for="includeLiveSamples"><input type="checkbox" id="includeLiveSamples"> Inclure les captures Bluetooth (5 min)</label></div>
   <p id="backupSourceEstimate" class="note">Sauvegarde avec fichiers sources originaux activée par défaut (format v2, ou v3 avec captures Bluetooth).</p>
@@ -480,7 +480,7 @@
  
  
  <details class="card compact"><summary>Diagnostic technique (à ouvrir si un problème survient)</summary>
-  <p class="sub">En cas de problème : touche « Diagnostic », puis « Copier » et colle le texte dans la conversation. Il contient l’état de l’appli, de ton historique et les erreurs, sans donnée personnelle.</p>
+  <p class="sub" data-info-tooltip>En cas de problème : touche « Diagnostic », puis « Copier » et colle le texte dans la conversation. Il contient l’état de l’appli, de ton historique et les erreurs, sans donnée personnelle.</p>
   <div class="row"><button class="outline" id="diagBtn">Diagnostic</button><button class="outline" id="diagCopy">Copier</button></div>
   <pre id="diagOut"></pre>
  </details>
