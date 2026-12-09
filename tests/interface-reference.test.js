@@ -94,7 +94,7 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
 
   const energy = await readFile(new URL('../js/modules/energy-readiness-renderer.js', import.meta.url), 'utf8');
   const telemetry = await readFile(new URL('../js/modules/bluetooth-telemetry-chart.js', import.meta.url), 'utf8');
-  assert.ok(energy.includes("help.dataset.infoTooltip = 'true'"));
+  assert.ok(energy.includes("help.setAttribute('data-info-tooltip', 'true')"));
   assert.ok(telemetry.includes("note.dataset.infoTooltip = 'true'"));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
