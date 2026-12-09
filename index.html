@@ -44,7 +44,7 @@
    <article class="metric"><span>Air entrant · température</span><b id="dashboardLiveIncomingTemp">–</b></article>
    <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardLiveIncomingRH">–</b></article>
    <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardLiveIncomingHA">–</b></article>
-   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardLiveDeltaHA">–</b></article>
+   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardLiveDeltaHA">–</b><small>ΔHA positif : air entrant plus sec</small></article>
   </div>
   <p id="dashboardLiveFreshness" class="note dashboard-measurement-freshness">Aucune réception Bluetooth enregistrée.</p>
  </section>
@@ -59,10 +59,11 @@
    <article class="metric"><span>Air entrant · température</span><b id="dashboardHistoricalIncomingTemp">–</b></article>
    <article class="metric"><span>Air entrant · humidité relative</span><b id="dashboardHistoricalIncomingRH">–</b></article>
    <article class="metric"><span>Air entrant · humidité absolue calculée</span><b id="dashboardHistoricalIncomingHA">–</b></article>
-   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardHistoricalDeltaHA">–</b></article>
+   <article class="metric"><span>ΔHA · intérieur − air entrant</span><b id="dashboardHistoricalDeltaHA">–</b><small>ΔHA positif : air entrant plus sec</small></article>
   </div>
  </section>
 
+ <details class="explanation-details dashboard-method-details"><summary>Méthode et limites</summary><p>ΔHA = humidité absolue intérieure − humidité absolue de l’air entrant. Un résultat positif signifie que l’air entrant est plus sec ; un résultat négatif signifie qu’il est plus humide. Les humidités absolues sont calculées à partir de la température et de l’humidité relative, elles ne sont pas mesurées directement.</p></details>
  <section class="dashboard-vmi-state" aria-labelledby="dashboardVmiTitle">
   <h3 class="dashboard-section-title" id="dashboardVmiTitle">État VMI observé</h3>
   <div class="dashboard-status dashboard-status-compact">
@@ -90,13 +91,13 @@
 <section class="card diagnostic-page" id="diagnostic" aria-labelledby="diagnosticTitle">
  <h2 id="diagnosticTitle">Diagnostic</h2>
  <p class="note">Les constats sont classés à partir des données disponibles. Les causes proposées restent des pistes à vérifier, pas des pannes confirmées.</p>
- <details class="explanation-details"><summary>Comment lire le diagnostic ?</summary><p>Les constats reposent sur l’historique sélectionné, les contrôles et les calculs existants. Les causes possibles ne sont pas des pannes confirmées ; les recommandations sont des vérifications à effectuer par l’utilisateur. La qualité et la couverture des données conditionnent la portée de chaque conclusion.</p></details>
+ <details class="explanation-details"><summary>Méthode et limites</summary><p>Les constats reposent sur l’historique sélectionné, les contrôles et les calculs existants. Les causes possibles ne sont pas des pannes confirmées ; les recommandations sont des vérifications à effectuer par l’utilisateur. La qualité et la couverture des données conditionnent la portée de chaque conclusion.</p></details>
  <p id="diagnosisPeriod" class="diagnosis-period">Période analysée : en attente des données.</p>
  <div class="coverage-card" id="coverageCard">
   <div class="coverage-heading">Couverture des relevés</div>
   <div class="coverage-value" id="coverageValue">–</div>
   <p id="coverageDescription">La couverture sera calculée à partir des horodatages de l’historique.</p>
-  <details><summary>Comment est calculé ce pourcentage ?</summary><p id="coverageMethod">Il compare les intervalles exploitables à la durée entre le premier et le dernier relevé. Les interruptions supérieures à la durée maximale autorisée sont exclues. Ce n’est pas une mesure continue.</p></details>
+  <details><summary>Méthode et limites</summary><p id="coverageMethod">Il compare les intervalles exploitables à la durée entre le premier et le dernier relevé. Les interruptions supérieures à la durée maximale autorisée sont exclues. Ce n’est pas une mesure continue.</p></details>
  </div>
  <h3>Constats et vérifications</h3>
  <div id="diagnosisStatus" class="advice" role="status" aria-live="polite">Le diagnostic attend des mesures valides.</div>
@@ -128,14 +129,14 @@
  <section class="connection-panel" id="connectionHistory" aria-labelledby="connectionHistoryTitle">
   <h3 id="connectionHistoryTitle">Synchronisation de l’historique</h3>
   <p class="note">L’historique se synchronise après connexion ; l’heure de la VMI est mise à jour avant le transfert. Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement.</p>
-  <details class="explanation-details"><summary>Fonctionnement de la synchronisation</summary><p>La synchronisation historique démarre automatiquement après la connexion. Avant chaque transfert, l’application met aussi l’heure de la VMI à jour. Les boutons permettent de relancer manuellement une synchronisation ou une mise à l’heure. Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement.</p></details>
+  <details class="explanation-details"><summary>Méthode et limites</summary><p>La synchronisation historique démarre automatiquement après la connexion. Avant chaque transfert, l’application met aussi l’heure de la VMI à jour. Les boutons permettent de relancer manuellement une synchronisation ou une mise à l’heure. Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement.</p></details>
   <div class="row connection-actions"><button class="outline" id="clk">Synchroniser l'heure VMI</button><button class="outline" id="dlh">Récupérer l'historique VMI</button></div>
   <p id="dlp" class="note" role="status" aria-live="polite"></p>
  </section>
  <details class="card compact" id="historyBackfillPanel">
   <summary>Rattrapage historique manuel — tentative bornée</summary>
   <p class="note">La fenêtre est appliquée après correction des dates ; le plafond et la durée bornent la tentative. Le transfert ne garantit pas une couverture complète.</p>
-  <details class="explanation-details"><summary>Comprendre les limites du rattrapage</summary><p>La VMI transmet son flux historique ; la fenêtre est appliquée après correction des dates et ne réduit pas le transfert Bluetooth. Le plafond compte les signatures candidates inconnues ou partielles examinées, y compris celles hors fenêtre. Choisis explicitement ce plafond et une durée maximale. Les nouvelles lignes retenues restent partielles ; les relevés complets déjà présents ne sont pas dégradés. Cette tentative ne certifie jamais que toute la fenêtre a été couverte. Le transfert s’arrête par limite ou inactivité et la connexion est ensuite fermée.</p></details>
+  <details class="explanation-details"><summary>Méthode et limites</summary><p>La VMI transmet son flux historique ; la fenêtre est appliquée après correction des dates et ne réduit pas le transfert Bluetooth. Le plafond compte les signatures candidates inconnues ou partielles examinées, y compris celles hors fenêtre. Choisis explicitement ce plafond et une durée maximale. Les nouvelles lignes retenues restent partielles ; les relevés complets déjà présents ne sont pas dégradés. Cette tentative ne certifie jamais que toute la fenêtre a été couverte. Le transfert s’arrête par limite ou inactivité et la connexion est ensuite fermée.</p></details>
   <div class="grid cols3">
    <label for="backfillFrom">Début de la fenêtre corrigée<input id="backfillFrom" type="date" required></label>
    <label for="backfillTo">Fin de la fenêtre corrigée<input id="backfillTo" type="date" required></label>
@@ -272,7 +273,7 @@
    <button type="button" class="outline" id="applyAnalysisCustomPeriod">Appliquer</button>
   </div>
   <p id="analysisPeriodStatus" class="note" role="status" aria-live="polite">Analyse initiale sur les 7 derniers jours disponibles.</p>
-  <details class="explanation-details"><summary>Comment fonctionne la période d’analyse ?</summary><p>La période du diagnostic suit la sélection ci-dessus. Les graphiques de l’Historique utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p></details>
+  <details class="explanation-details"><summary>Méthode et limites</summary><p>La période du diagnostic suit la sélection ci-dessus. Les graphiques de l’Historique utilisent leur propre période et peuvent donc afficher un autre nombre de relevés. « Saisons » utilise tout l’historique admissible.</p></details>
  </div>
  <nav class="analysis-subnav" aria-label="Sections d’analyse">
   <a href="#analysis-hygrometry">Hygrométrie</a><a href="#analysis-temporal">Temporalité</a><a href="#analysis-speeds">Vitesses</a><a href="#analysis-energy">Énergie</a><a href="#analysis-quality">Qualité et données</a>
@@ -280,14 +281,15 @@
  <details class="analysis-subsection" id="analysis-hygrometry" aria-labelledby="analysisHygrometryTitle">
   <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisHygrometryTitle">1. Hygrométrie</span></summary>
   <div class="grid cols3">
-   <div class="metric"><b id="deltaHA">–</b><span>Écart absolu salon − air entrant · g/m³</span></div>
+   <div class="metric"><b id="deltaHA">–</b><span>Écart absolu salon − air entrant · g/m³</span><small>ΔHA positif : air entrant plus sec</small></div>
    <div class="metric"><b id="deltaT">–</b><span>Écart température salon − air entrant · °C</span></div>
    <div class="metric"><b id="dewExt">–</b><span>Point de rosée air entrant · °C</span></div>
   </div>
   <div id="hygroAdvice" class="advice">Les indicateurs apparaîtront lorsque les mesures seront disponibles.</div>
-  <details class="analysis-details"><summary>Durées hygrométriques et méthode</summary>
-   <div id="hygroPeriods" class="advice">Les durées seront calculées à partir de l’historique disponible.</div>
-   <p class="note">Les durées sont estimées par interpolation linéaire entre deux relevés successifs, avec découpage au franchissement des seuils. Les intervalles de plus de 2 h sont exclus. Ce n’est pas une mesure continue.</p>
+  <div id="hygroPeriods" class="advice">Les durées seront calculées à partir de l’historique disponible.</div>
+  <details class="explanation-details"><summary>Méthode et limites</summary>
+   <p>ΔHA = humidité absolue intérieure − humidité absolue de l’air entrant. Positif : air entrant plus sec ; négatif : air entrant plus humide. Les humidités absolues sont calculées à partir de la température et de l’humidité relative.</p>
+   <p>Les durées sont estimées par interpolation linéaire entre deux relevés successifs, avec découpage au franchissement des seuils. Les intervalles de plus de 2 h sont exclus. Ce ne sont pas des mesures continues.</p>
   </details>
  </details>
  <details class="analysis-subsection" id="analysis-temporal" aria-labelledby="analysisTemporalTitle">
@@ -302,7 +304,7 @@
   </details>
   <h4>Comparaison des quatre saisons</h4>
   <div id="seasonalPairedHygrometry" class="chart-table-scroll">Les saisons seront comparées lorsque chacune disposera de journées suffisamment représentatives.</div>
-  <details class="explanation-details"><summary>Méthode et limites des comparaisons temporelles</summary>
+  <details class="explanation-details"><summary>Méthode et limites</summary>
    <p>Les médianes quotidiennes et saisonnières reposent sur des relevés appariés et validés. Les heures/jours sous le minimum restent visibles avec leur effectif, sans valeur extrapolée. Les variations rapides sont des signaux à vérifier, pas des diagnostics de panne.</p>
    <p>Le moteur de conseil existant distingue hiver, été et intersaison ; les tableaux hygrométriques ci-dessus séparent printemps et automne pour la comparaison descriptive.</p>
   </details>
@@ -313,8 +315,8 @@
  </details>
  <details class="analysis-subsection" id="analysis-speeds" aria-labelledby="analysisSpeedsTitle">
   <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisSpeedsTitle">3. Comparaison des vitesses</span></summary>
-  <p class="note">Les modes manuels 1, 2 et 3 sont comparés séparément du boost.</p>
-  <details class="explanation-details"><summary>Comment interpréter la comparaison ?</summary><p>Les résultats décrivent les périodes observées ; ils ne désignent pas une vitesse optimale et ne prouvent pas de causalité.</p></details>
+  <p class="note">Les modes manuels 1, 2 et 3 sont comparés séparément du boost. Comparaison observationnelle : association, pas preuve de causalité.</p>
+  <details class="explanation-details"><summary>Méthode et limites</summary><p>Les résultats décrivent les périodes observées ; ils ne désignent pas une vitesse optimale et ne prouvent pas de causalité.</p></details>
   <div id="recommendation" class="advice">Les conseils apparaîtront avec un historique exploitable.</div>
   <h4>Comparaison observée selon la vitesse</h4><div id="speedAnalysis" class="status">Pas encore assez de données.</div>
   <details class="settings-group" id="reglageAides">
@@ -331,7 +333,7 @@
  <details class="analysis-subsection" id="analysis-energy" aria-labelledby="analysisEnergyTitle">
   <summary class="analysis-chapter-summary"><span class="analysis-chapter-heading" role="heading" aria-level="3" id="analysisEnergyTitle">4. Énergie estimée</span></summary>
   <p class="note">Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe de la VMI complète.</p>
-  <details class="explanation-details"><summary>Comment est calculée cette estimation ?</summary><p>Le calcul utilise le débit exporté en m³/h et les points de puissance de la notice constructeur.</p></details>
+  <details class="explanation-details"><summary>Méthode et limites</summary><p>Le calcul utilise le débit exporté en m³/h et les points de puissance de la notice constructeur.</p></details>
   <div class="energy-panel" id="energyEstimateCard">
    <div id="fanEnergyEstimate" class="advice">Importe ou télécharge un historique VMI+ pour calculer une première estimation.</div>
    <h4>Estimation selon les vitesses manuelles</h4><div id="fanEnergyByMode" class="status">La comparaison apparaîtra si le CSV contient le champ Mode manuel.</div>
@@ -382,7 +384,7 @@
  <details id="historyCharts" class="history-charts" open>
   <summary>Explorer les graphiques et la télémétrie</summary>
   <p class="note">Compare uniquement des séries de même unité. Le curseur et le tableau permettent d’explorer les valeurs dans le temps.</p>
- <details class="explanation-details"><summary>Comment lire les graphiques ?</summary><p>Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p></details>
+ <details class="explanation-details"><summary>Méthode et limites</summary><p>Utilise les cases « Séries affichées » pour isoler ou comparer les sondes. Le curseur de chaque graphique permet de lire un instant précis au clavier ou au toucher ; le tableau répartit un échantillon sur toute la période.</p></details>
  <h3>Humidité relative (%)</h3><div id="chartRH" class="chart"></div>
  <h3>Humidité absolue exportée par VMI+ (unité brute non confirmée)</h3><p class="note">Valeurs brutes du fichier VMI+ ; l’unité source n’est pas confirmée. Ne pas les comparer directement aux valeurs calculées en g/m³.</p><div id="chartVmiAbs" class="chart"></div>
  <h3>Humidité absolue calculée (g/m³)</h3><p class="note">Calcul VMI2 à partir de la température et de l’humidité relative de chaque sonde. Ce n’est pas une mesure directe. Pour cette comparaison, les séries affichées sont l’intérieur (Salon) et l’air entrant.</p><div id="chartHA" class="chart"></div>
@@ -399,7 +401,7 @@
  <h3>Modes manuels et vitesses rapportées par l’historique VMI+</h3>
  <div id="operatingProfileSummary" class="telemetry-table-wrap"></div>
  <p class="note">Ces courbes montrent les transitions d’état reçues par Bluetooth, pas une mesure continue.</p>
- <details class="explanation-details"><summary>Comprendre les états et le débit</summary><p>Les états identiques successifs sont dédupliqués : un écart supérieur à 2 h indique un délai entre transitions enregistrées, pas nécessairement une perte de liaison Bluetooth. Le segment est interrompu car l’état intermédiaire est inconnu. Le débit est calculé depuis le volume et le renouvellement transmis : ce n’est pas une mesure directe du débit d’air. Le code vitesse reste brut et n’est pas assimilé aux modes manuels 1, 2 ou 3.</p></details>
+ <details class="explanation-details"><summary>Méthode et limites</summary><p>Les états identiques successifs sont dédupliqués : un écart supérieur à 2 h indique un délai entre transitions enregistrées, pas nécessairement une perte de liaison Bluetooth. Le segment est interrompu car l’état intermédiaire est inconnu. Le débit est calculé depuis le volume et le renouvellement transmis : ce n’est pas une mesure directe du débit d’air. Le code vitesse reste brut et n’est pas assimilé aux modes manuels 1, 2 ou 3.</p></details>
  <details class="telemetry-transitions">
   <summary>Détail des 30 dernières transitions et du temps écoulé entre elles</summary>
   <div id="telemetryTransitionTable" class="telemetry-table-wrap"></div>
@@ -433,7 +435,7 @@
     <div><dt>Captures Bluetooth · états Bluetooth</dt><dd id="dataLiveCounts">–</dd></div>
    </dl>
    <p class="note">Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu.</p>
-   <details class="explanation-details"><summary>Interpréter les liens d’archive</summary><p>Cela signifie seulement que sa provenance n’est pas reliée à un fichier source dans les métadonnées disponibles. Les données brutes et les archives ne sont pas supprimées par ce bilan.</p></details>
+   <details class="explanation-details"><summary>Méthode et limites</summary><p>Cela signifie seulement que sa provenance n’est pas reliée à un fichier source dans les métadonnées disponibles. Les données brutes et les archives ne sont pas supprimées par ce bilan.</p></details>
   </section>
   <details class="data-nature-details">
    <summary>Comprendre la nature des données</summary>
@@ -449,7 +451,7 @@
  <section id="dataImport" aria-labelledby="dataImportTitle">
   <h3 id="dataImportTitle">1. Import</h3>
   <p class="note">Sélectionne un export VMI+ CSV ou Excel. Le fichier est traité dès sa sélection ; aucun aperçu détaillé préalable des colonnes n’est proposé.</p>
-  <details class="explanation-details"><summary>Archivage et fonctionnement de l’import</summary><p>Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. L’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p></details>
+  <details class="explanation-details"><summary>Méthode et limites</summary><p>Le fichier source est archivé séparément des relevés normalisés lorsque l’archivage est disponible. L’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.</p></details>
   <div class="row">
    <label for="fx">Importer un export VMI+ (.csv/.xlsx/.xls, nécessite internet la première fois) :</label><input type="file" id="fx" accept=".csv,.xlsx,.xls">
   </div>
