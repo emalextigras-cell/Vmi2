@@ -8,7 +8,7 @@ export function renderHygrometricPeriods(result = {}, {
   container,
   formatDuration,
   formatNumber
-} = {}) {
+}) {
   if (!container) return;
   const sampleCount = Number.isInteger(result.sampleCount) ? result.sampleCount : null;
   if (sampleCount === null) {
