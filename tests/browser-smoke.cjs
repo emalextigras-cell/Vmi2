@@ -249,6 +249,8 @@ async function main() {
         assert.ok(json.scientific.assistantSummary);
         assert.ok(json.formulaMetadata.psychrometry);
         assert.ok(Array.isArray(json.datasets.history));
+        assert.ok(Array.isArray(json.datasets.liveSamples));
+        assert.ok(Array.isArray(json.datasets.stateTelemetry));
         assert.equal(json.diagnostic.ble, undefined);
       } }
     ];
