@@ -74,3 +74,55 @@ test('la sauvegarde v2 restaure les archives source dans la même transaction qu
   assert.ok(html.includes('id="backupSourceEstimate"'));
   assert.ok(sw.includes("'./js/modules/source-archive.js'"));
 });
+
+
+test('les textes explicatifs sont accessibles en info-bulles sans masquer les mesures et états', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok((html.match(/data-info-tooltip/g) || []).length >= 6);
+  for (const phrase of [
+    'Constats fondés',
+    '« À jour » signifie',
+    'La période du diagnostic suit',
+    'Les médianes quotidiennes et saisonnières',
+    'Le moteur de conseil existant distingue',
+    'Les modes manuels 1, 2 et 3',
+    'Les graphiques, les fichiers sources archivés',
+    'Les lignes sans identifiant d’archive',
+    'Les séries sont comparables uniquement',
+    'Les fichiers sources originaux, les exports',
+    'Un relevé sans lien d’archive enregistré'
+  ]) {
+    assert.ok(html.includes(phrase), `L’explication méthodologique « ${phrase} » reste dans l’interface.`);
+    assert.ok(!html.includes(`data-info-tooltip>${phrase}`), `L’explication méthodologique « ${phrase} » reste visible, hors info-bulle.`);
+  }
+  assert.ok(html.includes('Toute modification de réglage reste manuelle.'), 'La règle de commande manuelle reste dans le HTML visible.');
+  assert.ok(html.includes('class="note">La VMI transmet son flux historique'));
+  assert.ok(html.includes('class="note">Importer un export VMI+ CSV ou Excel.'));
+  assert.ok(!html.includes('data-info-tooltip>La VMI transmet son flux historique'));
+  assert.ok(!html.includes('data-info-tooltip>Importer un export VMI+ CSV ou Excel.'));
+  assert.ok(html.includes('id="dashboardLiveMeasurementStatus" class="note dashboard-measurement-status"'));
+  assert.ok(html.includes('id="liveCaptureStatus" role="status" aria-live="polite"'));
+  assert.ok(html.includes('id="unverifiedAdvancedCommands"'));
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("from './modules/info-tooltips.js'"));
+  assert.ok(app.includes('enhanceInfoTooltips(document)'));
+
+  const tooltips = await readFile(new URL('../js/modules/info-tooltips.js', import.meta.url), 'utf8');
+  assert.ok(tooltips.includes("aria-label', 'Afficher l’explication'"));
+  assert.ok(tooltips.includes("event.key !== 'Escape'"));
+  assert.ok(tooltips.includes("details.info-tooltip[open]"));
+
+  const energy = await readFile(new URL('../js/modules/energy-readiness-renderer.js', import.meta.url), 'utf8');
+  const telemetry = await readFile(new URL('../js/modules/bluetooth-telemetry-chart.js', import.meta.url), 'utf8');
+  assert.ok(!energy.includes("help.setAttribute('data-info-tooltip', 'true')"));
+  assert.ok(!energy.includes("source.setAttribute('data-info-tooltip', 'true')"));
+  assert.ok(energy.includes("if (description) parent.append(element(documentRef, 'p', description, 'muted'));"));
+  assert.ok(!telemetry.includes("note.dataset.infoTooltip = 'true'"));
+  assert.ok(telemetry.includes("note.textContent = 'Source : historique VMI+"));
+  assert.ok(telemetry.includes('container.append(note)'));
+
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("'./js/modules/info-tooltips.js'"));
+  assert.ok(sw.includes("vmi-test-v24-cache-43"));
+});

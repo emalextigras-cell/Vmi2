@@ -15,7 +15,7 @@
 <header>
  <div>
   <h1>VMI Purevent</h1>
-  <p class="sub">Comprendre simplement le fonctionnement de ta VMI</p>
+  <p class="sub" data-info-tooltip>Comprendre simplement le fonctionnement de ta VMI</p>
  </div>
  <div class="row"><span class="pill" id="ver">v24</span><button class="outline" id="themeBtn" title="Changer le thème">Thème</button></div>
 </header>
@@ -23,7 +23,7 @@
 <nav class="main-nav" aria-label="Navigation principale"><a href="#accueil">Accueil</a><a href="#diagnostic">Diagnostic</a><a href="#analyses">Analyses</a><a href="#historique">Historique</a><a href="#reglages">Connexion</a><a href="#donnees">Données</a></nav>
 <section class="card dashboard-intro dashboard-home" id="accueil" aria-labelledby="dashboardTitle">
  <div class="dashboard-heading">
-  <div><h2 id="dashboardTitle">Vue d’ensemble</h2><p class="sub">Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher.</p></div>
+  <div><h2 id="dashboardTitle">Vue d’ensemble</h2><p class="sub" data-info-tooltip>Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher.</p></div>
  </div>
  <p id="dashboardConclusion" class="dashboard-conclusion">Préparation de la synthèse décisionnelle…</p>
  <nav class="dashboard-quick-links" aria-label="Accès rapide depuis l’accueil">
@@ -143,7 +143,7 @@
   <button type="button" class="outline" id="backfillHistory">Démarrer le rattrapage manuel</button>
   <details class="compact" id="backfillCandidateDiagnostics" hidden>
    <summary>Détail des candidats après correction d’horloge</summary>
-   <p class="note">Pour chaque ligne collectée : date VMI+ brute, compteur de jours, date après correction et résultat du filtrage. Aucune valeur de capteur ni trame Bluetooth brute n’est affichée ou enregistrée dans l’historique.</p>
+   <p class="note" data-info-tooltip>Pour chaque ligne collectée : date VMI+ brute, compteur de jours, date après correction et résultat du filtrage. Aucune valeur de capteur ni trame Bluetooth brute n’est affichée ou enregistrée dans l’historique.</p>
    <pre id="backfillCandidateDiagnosticsContent" class="note" style="white-space:pre-wrap;max-height:24rem;overflow:auto"></pre>
   </details>
  </details>
@@ -343,7 +343,7 @@
 
 <section class="card" id="historique">
  <h2>Historique</h2>
- <p class="note">La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
+ <p class="note" data-info-tooltip>La chronologie est la vue principale. Les graphiques servent à explorer les séries ; les relevés détaillés restent repliés par journée.</p>
  <div class="history-period-controls" role="group" aria-label="Choix de la période des graphiques et de l’historique">
   <div class="row">
    <label for="dayPicker">Jour précis :</label><button class="outline" id="prev" aria-label="Jour précédent">◀</button><input type="date" id="dayPicker"><button class="outline" id="next" aria-label="Jour suivant">▶</button><button class="outline" id="clearDay">Annuler le jour</button>
@@ -455,7 +455,7 @@
   <p class="sub">Ton historique est stocké dans ce navigateur, qui peut le vider. La VMI ne garde que ses 800 derniers relevés (environ 4 semaines) : fais régulièrement une sauvegarde.</p>
 
   <div class="row"><button class="outline" id="expHist">Exporter l’historique normalisé (CSV)</button><button class="outline" id="expBackup">Sauvegarde complète (JSON)</button></div>
-  <p class="note">L’export CSV contient les champs normalisés compris par VMI2 ; il ne remplace pas le fichier source VMI+ original, disponible dans la bibliothèque des archives lorsqu’il a été conservé.</p>
+  <p class="note" data-info-tooltip>L’export CSV contient les champs normalisés compris par VMI2 ; il ne remplace pas le fichier source VMI+ original, disponible dans la bibliothèque des archives lorsqu’il a été conservé.</p>
   <div class="row"><label for="includeSourceArchives"><input type="checkbox" id="includeSourceArchives" checked> Inclure les fichiers sources originaux (CSV/XLS/XLSX)</label></div>
   <div class="row"><label for="includeLiveSamples"><input type="checkbox" id="includeLiveSamples"> Inclure les captures Bluetooth (5 min)</label></div>
   <p id="backupSourceEstimate" class="note">Sauvegarde avec fichiers sources originaux activée par défaut (format v2, ou v3 avec captures Bluetooth).</p>
@@ -480,7 +480,7 @@
  
  
  <details class="card compact"><summary>Diagnostic technique (à ouvrir si un problème survient)</summary>
-  <p class="sub">En cas de problème : touche « Diagnostic », puis « Copier » et colle le texte dans la conversation. Il contient l’état de l’appli, de ton historique et les erreurs, sans donnée personnelle.</p>
+  <p class="sub" data-info-tooltip>En cas de problème : touche « Diagnostic », puis « Copier » et colle le texte dans la conversation. Il contient l’état de l’appli, de ton historique et les erreurs, sans donnée personnelle.</p>
   <div class="row"><button class="outline" id="diagBtn">Diagnostic</button><button class="outline" id="diagCopy">Copier</button></div>
   <pre id="diagOut"></pre>
  </details>

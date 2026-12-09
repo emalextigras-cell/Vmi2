@@ -134,6 +134,79 @@ async function main() {
     await page.getByRole('link', { name: 'Analyses', exact: true }).click();
     await page.locator('#analyses').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#analyses');
+    for (const sectionId of ['#analysis-temporal', '#analysis-speeds']) {
+      const section = page.locator(sectionId);
+      if (!(await section.getAttribute('open'))) await section.locator(':scope > summary').click();
+    }
+    for (const note of [
+      page.locator('#analysis-temporal > p.note').filter({ hasText: 'Les médianes quotidiennes et saisonnières' }),
+      page.locator('#analysis-temporal > p.note').filter({ hasText: 'Le moteur de conseil existant distingue' }),
+      page.locator('#analysis-speeds > p.note').filter({ hasText: 'Les modes manuels 1, 2 et 3' })
+    ]) {
+      assert.equal(await note.count(), 1, 'Une explication méthodologique est présente dans les Analyses.');
+      assert.equal(await note.isVisible(), true, 'Une explication méthodologique reste visible sans info-bulle.');
+      assert.equal(await note.locator('xpath=ancestor::details[contains(@class, "info-tooltip")]').count(), 0);
+    }
+
+    await page.waitForFunction(() => document.querySelectorAll('[data-info-tooltip]').length === 0, null, { timeout: 5000 });
+    const infoTooltips = page.locator('details.info-tooltip');
+    const tooltipCount = await infoTooltips.count();
+    const remainingMarkers = await page.locator('[data-info-tooltip]').count();
+    assert.ok(tooltipCount >= 6, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
+    const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
+    await page.locator('#historyBackfillPanel > summary').click();
+    const backfillLimitNote = page.locator('#historyBackfillPanel > p.note').filter({ hasText: 'Cette tentative ne certifie jamais que toute la fenêtre a été couverte.' });
+    const importPreviewNote = page.locator('#dataImport > p.note').filter({ hasText: 'l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.' });
+    for (const note of [manualSafetyNote, backfillLimitNote, importPreviewNote]) {
+      assert.equal(await note.count(), 1, 'Chaque avertissement important reste présent une seule fois.');
+      assert.equal(await note.isVisible(), true, 'Chaque avertissement important reste visible sans ouvrir une info-bulle.');
+      assert.equal(await note.locator('xpath=ancestor::details[contains(@class, "info-tooltip")]').count(), 0);
+    }
+    const firstTooltip = infoTooltips.first();
+    assert.equal(await firstTooltip.getAttribute('open'), null, 'Une info-bulle est fermée par défaut.');
+    assert.equal(await firstTooltip.locator('.info-tooltip-content').isVisible(), false);
+    await firstTooltip.locator('summary').click();
+    await firstTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
+    assert.ok(await firstTooltip.getAttribute('open') !== null, 'Un toucher ouvre l’explication.');
+    await page.locator('main h1').click();
+    assert.equal(await firstTooltip.getAttribute('open'), null, 'Un toucher hors de la bulle la referme.');
+    await firstTooltip.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await firstTooltip.getAttribute('open') !== null, 'Le clavier permet d’ouvrir l’explication.');
+    await page.keyboard.press('Escape');
+    assert.equal(await firstTooltip.getAttribute('open'), null, 'Échap referme la bulle.');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Afficher l’explication');
+    await page.setViewportSize({ width: 320, height: 900 });
+    await firstTooltip.locator('summary').click();
+    const tooltipBounds = await firstTooltip.locator('.info-tooltip-content').boundingBox();
+    assert.ok(tooltipBounds && tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 320,
+      'La bulle doit rester entièrement visible sur un écran de 320 px.');
+    await page.locator('main h1').click();
+    const rubricIds = ['#accueil', '#historique', '#donnees'];
+    let previousRubricTooltip = null;
+    for (const rubricId of rubricIds) {
+      if (rubricId === '#donnees') {
+        const exportOptions = page.locator('#dataBackup details.card.compact');
+        if (!(await exportOptions.getAttribute('open'))) await exportOptions.locator(':scope > summary').click();
+      }
+      const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip:visible').first();
+      assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle visible existe dans la rubrique ${rubricId}.`);
+      await rubricTooltip.locator('summary').click();
+      await rubricTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
+      assert.ok(await rubricTooltip.getAttribute('open') !== null, `L’aide de ${rubricId} s’ouvre.`);
+      if (previousRubricTooltip) {
+        assert.equal(await previousRubricTooltip.getAttribute('open'), null, 'Une seule info-bulle reste ouverte à la fois.');
+      }
+      const rubricBounds = await rubricTooltip.locator('.info-tooltip-content').boundingBox();
+      assert.ok(rubricBounds && rubricBounds.x >= 0 && rubricBounds.x + rubricBounds.width <= 320,
+        `L’info-bulle de ${rubricId} reste dans l’écran de 320 px.`);
+      previousRubricTooltip = rubricTooltip;
+    }
+    await page.locator('main h1').click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
+    assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
+    assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
 
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');

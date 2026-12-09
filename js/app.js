@@ -53,6 +53,7 @@ import { createBleDiagnosticTracker, formatBleDiagnosticSnapshot } from './modul
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
 import { historyToCsv } from './modules/history-csv.js';
+import { enhanceInfoTooltips } from './modules/info-tooltips.js';
 
 /** @typedef {import('./types/vmi-types.js').VmiRecord} VmiRecord */
 /** @typedef {import('./types/vmi-types.js').UnknownRecord} UnknownRecord */
@@ -1781,9 +1782,11 @@ function render(){
  renderStateTelemetryPanel();
  renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary);
  renderTemporalAnalysis(analysisContext);renderTemporalAnalysisDetails(analysisContext,{format:fmt});analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderVmiAnalysisExplanations(assistantSummary,{documentRef:document,targets:{speeds:$('speedAnalysis'),airflow:$('speedAnalysis'),seasonal:$('seasonalAdvice'),energy:$('energyEstimateCard')}});renderFreshness();
+ enhanceInfoTooltips(document);
 }
 $('targetRH').onchange=render;$('minSamples').onchange=render;
 
+enhanceInfoTooltips(document);
 setInterval(()=>{if(cur.sal_t!==undefined)updateLiveMetrics();else $('sampleAge').textContent=buildLiveFreshnessText(lastSeen);refreshTechnicalDiagnostic();void tickLiveSensorCapture(Date.now())},5000);
 refreshTechnicalDiagnostic();
 $('copyLog').onclick=()=>navigator.clipboard.writeText(logLines.join('\n')).then(()=>showError('Journal copié.'),showError);
