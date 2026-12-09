@@ -21,7 +21,7 @@ test('les explications longues sont accessibles dans des sections repliées', as
     'Comment lire les graphiques ?',
     'Comprendre les états et le débit',
     'Interpréter les liens d’archive',
-    'Traitement et limites de l’import'
+    'Archivage et fonctionnement de l’import'
   ]) {
     assert.ok(html.includes('<summary>' + summary + '</summary>'), 'Section explicative présente : ' + summary);
   }
@@ -38,6 +38,12 @@ test('les explications longues sont accessibles dans des sections repliées', as
     assert.ok(html.includes('id="' + id + '"'), 'Fonctionnalité existante conservée : ' + id);
   }
 
+  assert.match(html, /Les causes proposées restent des pistes à vérifier, pas des pannes confirmées\./);
+  assert.match(html, /La fenêtre est appliquée après correction des dates/);
+  assert.match(html, /Les modes manuels 1, 2 et 3 sont comparés séparément du boost/);
+  assert.match(html, /Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe/);
+  assert.match(html, /Ces courbes montrent les transitions d’état reçues par Bluetooth, pas une mesure continue/);
+  assert.match(html, /Le fichier est traité dès sa sélection/);
   assert.match(html, /Toute modification de réglage reste manuelle\./);
   assert.match(html, /Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement\./);
   assert.match(html, /id="dashboardLiveMeasurementStatus"/);
