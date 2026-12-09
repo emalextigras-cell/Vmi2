@@ -240,6 +240,7 @@ async function main() {
       } },
       { type: 'reliability', title: /Diagnostic de fiabilité des données VMI2/, verify: json => {
         assert.ok(json.dataQuality);
+        assert.ok(json.synchronization);
         assert.ok(Array.isArray(json.datasets.history));
         assert.ok(Array.isArray(json.datasets.sourceArchives));
         assert.equal(json.diagnostic, undefined);
