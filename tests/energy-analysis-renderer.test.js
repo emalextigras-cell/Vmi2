@@ -50,5 +50,6 @@ test('diagnostic hebdomadaire : détaille les fenêtres insuffisamment couvertes
   format
  });
  assert.match(box.innerHTML,/Comparaison hebdomadaire non disponible/);
- assert.match(box.innerHTML,/2 \/ 4 jours exploitables/);
+ assert.match(box.innerHTML,/2 \/ 7 jours exploitables \(minimum requis : 4\)/);
+ assert.match(box.innerHTML,/3 \/ 7 jours exploitables \(minimum requis : 4\)/);
 });
