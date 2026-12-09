@@ -1402,6 +1402,7 @@ async function exportAiDiagnostic(){
    fresh:Number.isFinite(timestamp)&&timestamp<=now&&now-timestamp<=LIVE_SENSOR_MAX_AGE_MS,
    freshnessLimitMs:LIVE_SENSOR_MAX_AGE_MS
   });
+  const livePsychrometry=psychro({st:cur.sal_t,sh:cur.sal_h,te:cur.s2_t,he:cur.s2_h});
   const currentMeasurements={
    source:'Dernières notifications Bluetooth reçues ; ces valeurs ne sont pas nécessairement persistées.',
    salon:{
@@ -1424,6 +1425,11 @@ async function exportAiDiagnostic(){
     temperatureValid:Number.isFinite(cur.s2_t)&&isPlausibleTemperature(cur.s2_t),
     humidityValid:Number.isFinite(cur.s2_h)&&isPlausibleHumidity(cur.s2_h),
     ...measurementFreshness(lastSeen.probes)
+   },
+   psychrometric:{
+    ...livePsychrometry,
+    deltaHA:Number.isFinite(livePsychrometry.haIn)&&Number.isFinite(livePsychrometry.haOut)
+     ? livePsychrometry.haIn-livePsychrometry.haOut : null
    }
   };
   const fullPayload=buildAiDiagnosticSnapshot({
