@@ -1438,16 +1438,19 @@ async function exportAiDiagnostic(){
     technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
     ble:bleDiagnosticTracker.snapshot(),
     liveCapture:{active:Boolean(liveCaptureState.active),startedAt:liveCaptureState.startedAt??null,nextSampleAt:liveCaptureState.nextSampleAt??null,pending:Boolean(liveCaptureState.pending)},
+    storage:{persistentStorageStatus:$('storageProtection')?.textContent||null,sourceArchiveIndexLoaded:sourceArchivesLoaded},
+    backfill:{outcome:$('backfillOutcomeNote')?.textContent||null,candidateDetails:$('backfillCandidateDiagnosticsContent')?.textContent||null},
     historySync:{
      active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
      framesReceived:dlFrames,diagnostics:download.diagnostics||{},collectedRows:download.rows?.length??0,
+     pendingRows:download.on?download.rows:[],candidateDiagnostics:download.candidateDiagnostics||[],
      lastAcceptedHistoryFragment:download.lastAcceptedHistoryFragment||null,
      integrityGap:Boolean(download.integrityGap),stopReason:download.stopReason||null,
      startedAt:download.startedAt??null,finishedAt:download.finishedAt??null,status:$('dlp')?.textContent||null
     },
     metadata:{lastSync:meta.lastSync??null,lastBackupAt:meta.lastBackupAt??null},
     display:{selectedDate:selectedDate||null,daysSetting,analysisPeriod,analysisCustomStart,analysisCustomEnd},
-    analysis,errors:errors.slice(-30),logs:logLines.slice(-100),
+    analysis,errors:errors.slice(-100),logs:logLines.slice(-300),
     commandStatus:$('cmdResult')?.textContent||null,
     legacyDiagnosticText:buildDiagnostic(),
     sourceArchiveIndexError:sourceArchiveFailures.find(item=>item.fileName==='Index des archives')?.error||null
