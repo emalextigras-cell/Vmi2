@@ -85,7 +85,7 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   const snapshot = buildAiDiagnosticSnapshot({
     app: { version: '24' },
     environment: { online: true },
-    connection: { connected: true, status: 'connected', bleState: 'connected' },
+    connection: { connected: true, status: 'Connecté à Maison VMI-Atelier', bleState: 'connected' },
     history: [{ t: 1000, st: 20, sh: 50, te: 10, he: 60, vmiModeRaw: 2 }],
     liveSamples: [{ t: 2000, te: 0 }],
     stateTelemetry: [{ t: 3000, rawSpeed: 0 }],
@@ -115,6 +115,7 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
   const scientific = buildAiDiagnosticExport(snapshot, 'scientific');
 
   assert.equal(full.diagnosticType, 'full');
+  assert.doesNotMatch(JSON.stringify(full.connection), /Maison VMI-Atelier/);
   assert.equal(technical.diagnosticType, 'technical');
   assert.equal(technical.diagnostic.technicalState.status, 'fresh');
   assert.equal(technical.diagnostic.ble.totalEvents, 1);
