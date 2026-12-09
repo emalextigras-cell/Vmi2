@@ -94,7 +94,9 @@ test('les explications longues sont repliables et les informations essentielles 
     'Comment lire les graphiques ?',
     'Comprendre les états et le débit',
     'Interpréter les liens d’archive',
-    'Archivage et fonctionnement de l’import'
+    'Archivage et fonctionnement de l’import',
+    'Conservation et provenance des données',
+    'Chronologie et relevés détaillés'
   ]) {
     assert.ok(html.includes('<summary>' + summary + '</summary>'), 'Section explicative présente : ' + summary);
   }
