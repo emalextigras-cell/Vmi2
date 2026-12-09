@@ -1355,7 +1355,13 @@ async function exportAiDiagnostic(){
   const timestamps=rows.map(record=>record?.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
   const bounds=minMax(timestamps);
   const periodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
-  const archiveMetadata=await listSourceArchives(dbStore);
+  const archiveIndex=await listSourceArchives(dbStore);
+  const archiveMetadata=await Promise.all(archiveIndex.map(async entry=>{
+   const record=await getSourceArchive(dbStore,entry.id);
+   if(!record)return {...entry,integrity:'missing'};
+   const integrity=await verifySourceArchive(record);
+   return {...entry,integrity:integrity.valid?'sha256-valid':'sha256-mismatch'};
+  }));
   const eligible=filterAnalyticallyEligibleRecords(filterRawDateHistory(hist,MIN_VALID));
   const diagnostic=buildAiDiagnosticExport({
    appVersion:APP_VERSION,
