@@ -74,3 +74,30 @@ test('la sauvegarde v2 restaure les archives source dans la même transaction qu
   assert.ok(html.includes('id="backupSourceEstimate"'));
   assert.ok(sw.includes("'./js/modules/source-archive.js'"));
 });
+
+
+test('les textes explicatifs sont accessibles en info-bulles sans masquer les mesures et états', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok((html.match(/data-info-tooltip/g) || []).length >= 20);
+  assert.ok(html.includes('id="dashboardLiveMeasurementStatus" class="note dashboard-measurement-status"'));
+  assert.ok(html.includes('id="liveCaptureStatus" role="status" aria-live="polite"'));
+  assert.ok(html.includes('id="unverifiedAdvancedCommands"'));
+
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("from './modules/info-tooltips.js'"));
+  assert.ok(app.includes('enhanceInfoTooltips(document)'));
+
+  const tooltips = await readFile(new URL('../js/modules/info-tooltips.js', import.meta.url), 'utf8');
+  assert.ok(tooltips.includes("aria-label', 'Afficher l’explication'"));
+  assert.ok(tooltips.includes("event.key !== 'Escape'"));
+  assert.ok(tooltips.includes("details.info-tooltip[open]"));
+
+  const energy = await readFile(new URL('../js/modules/energy-readiness-renderer.js', import.meta.url), 'utf8');
+  const telemetry = await readFile(new URL('../js/modules/bluetooth-telemetry-chart.js', import.meta.url), 'utf8');
+  assert.ok(energy.includes("help.dataset.infoTooltip = 'true'"));
+  assert.ok(telemetry.includes("note.dataset.infoTooltip = 'true'"));
+
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("'./js/modules/info-tooltips.js'"));
+  assert.ok(sw.includes("vmi-test-v24-cache-42"));
+});
