@@ -1,4 +1,4 @@
-const SENSITIVE_KEY_PATTERN = /(?:mac(?:address)?|device(?:id|address)|serial(?:number)?|password|token|secret)/i;
+const SENSITIVE_KEY_PATTERN = /(?:mac(?:address)?|device(?:id|address|name)|serial(?:number)?|password|token|secret)/i;
 const MAC_ADDRESS_PATTERN = /\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi;
 const HEX_PAYLOAD_PATTERN = /\b(?:[0-9a-f]{2}\s+){7,}[0-9a-f]{2}\b/gi;
 
@@ -29,10 +29,15 @@ function cloneSafe(value, depth = 0) {
 }
 
 function timestampBounds(records) {
-  const values = records.map(record => record?.t)
-    .filter(value => typeof value === 'number' && Number.isFinite(value));
-  if (!values.length) return { first: null, last: null };
-  return { first: Math.min(...values), last: Math.max(...values) };
+  let first = null, last = null;
+  for (const record of records) {
+    const value = record?.t;
+    if (typeof value !== 'number' || !Number.isFinite(value) ||
+        !Number.isFinite(new Date(value).getTime())) continue;
+    first = first === null ? value : Math.min(first, value);
+    last = last === null ? value : Math.max(last, value);
+  }
+  return { first, last };
 }
 
 /**
