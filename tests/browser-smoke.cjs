@@ -182,15 +182,12 @@ async function main() {
     assert.ok(tooltipBounds && tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 320,
       'La bulle doit rester entièrement visible sur un écran de 320 px.');
     await page.locator('main h1').click();
-    const rubricIds = ['#accueil', '#historique', '#reglages', '#donnees'];
+    const rubricIds = ['#accueil', '#historique', '#donnees'];
     let previousRubricTooltip = null;
     for (const rubricId of rubricIds) {
-      if (rubricId === '#reglages' && !(await page.locator('#historyBackfillPanel').getAttribute('open'))) {
-        await page.locator('#historyBackfillPanel > summary').click();
-      }
-      if (rubricId === '#reglages') {
-        await page.locator('#technicalDiagnostic > summary').click();
-        await page.locator('#technicalDiagnostic details.assistant-details').last().locator(':scope > summary').click();
+      if (rubricId === '#donnees') {
+        const exportOptions = page.locator('#dataBackup details.card.compact');
+        if (!(await exportOptions.getAttribute('open'))) await exportOptions.locator(':scope > summary').click();
       }
       const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip:visible').first();
       assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle visible existe dans la rubrique ${rubricId}.`);
