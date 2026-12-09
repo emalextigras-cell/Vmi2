@@ -61,6 +61,7 @@ test('les identifiants matériels connus et longues suites hexadécimales sont f
   assert.equal(snapshot.connection.deviceId, undefined);
   assert.equal(snapshot.diagnostic.currentMeasurements.salon.temperature, 0);
   assert.equal(snapshot.diagnostic.currentMeasurements.salon.relativeHumidity, null);
+  assert.match(formatAiDiagnosticMarkdown(snapshot), /diagnostic.currentMeasurements/);
 });
 
 test('le Markdown rappelle les conventions ΔHA et la séparation sauvegarde/export', () => {
