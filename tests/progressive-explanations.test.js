@@ -44,7 +44,8 @@ test('les explications longues sont accessibles dans des sections repliées', as
   assert.match(app, /qualityDetails\.className='explanation-details'/);
   assert.match(app, /qualitySummaryLabel\.textContent='Détail des contrôles'/);
   assert.match(app, /renderHygrometricPeriodsView\(analysisContext\.hygrometricPeriods/);
-  assert.match(app, /Ce n’est pas une mesure continue/);
+  const hygroRenderer = await readFile(new URL('../js/modules/hygrometric-periods-renderer.js', import.meta.url), 'utf8');
+  assert.match(hygroRenderer, /Ce n’est pas une mesure continue/);
   const quality = await readFile(new URL('../js/modules/data-quality.js', import.meta.url), 'utf8');
   assert.match(quality, /details: parts/);
   const energy = await readFile(new URL('../js/modules/energy-analysis-renderer.js', import.meta.url), 'utf8');

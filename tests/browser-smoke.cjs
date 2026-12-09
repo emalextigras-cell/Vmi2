@@ -170,7 +170,7 @@ async function main() {
       await disclosure.locator(':scope > summary').click();
       assert.equal(await paragraph.isVisible(), false, `Le détail « ${summaryText} » peut être refermé.`);
     }
-    for (const [sectionSelector, , bodyText] of explanationChecks) {
+    for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
       const summary = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: bodyText }).locator(':scope > summary');
       const bounds = await summary.boundingBox();
       assert.ok(bounds && bounds.height >= 44, 'La zone tactile des explications mesure au moins 44 px.');
@@ -192,11 +192,6 @@ async function main() {
       'Le détail qualité ligne par ligne est replié par défaut.');
     assert.equal(await page.locator('#analysis-energy > summary').textContent().then(value => value.includes('Énergie estimée')), true,
       'Le caractère estimé reste visible dans le titre énergie.');
-    const dashboardMethod = page.locator('.dashboard-method-details');
-    assert.equal(await dashboardMethod.count(), 1);
-    assert.equal(await dashboardMethod.getAttribute('open'), null, 'La méthode ΔHA de l’Accueil est repliée par défaut.');
-    const dashboardMethodBounds = await dashboardMethod.locator(':scope > summary').boundingBox();
-    assert.ok(dashboardMethodBounds && dashboardMethodBounds.height >= 44, 'La zone tactile de la méthode ΔHA mesure au moins 44 px.');
     assert.equal(await page.locator('[data-info-tooltip]').count(), 0, 'Aucun paragraphe long n’est réduit à une bulle isolée.');
     assert.equal(await page.locator('details.info-tooltip').count(), 0, 'Les anciennes bulles de paragraphes ne sont plus utilisées.');
     const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });

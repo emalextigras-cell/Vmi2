@@ -83,8 +83,10 @@ test('les explications longues sont repliables et les informations essentielles 
   const css = await readFile(new URL('../css/style.css', import.meta.url), 'utf8');
 
   assert.equal((html.match(/data-info-tooltip/g) || []).length, 0);
+  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
+    'Les 14 sections explicatives statiques doivent être présentes.');
   assert.ok(html.includes('<details class="explanation-details dashboard-method-details">'),
-    'La méthode ΔHA de l’Accueil est présente.');
+    'La méthode ΔHA de l’Accueil est comptée séparément.');
   assert.ok(html.includes('<summary>Conservation et provenance des données</summary>'));
   assert.ok(html.includes('<summary>Chronologie et relevés détaillés</summary>'));
 
