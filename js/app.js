@@ -1484,7 +1484,7 @@ async function exportAiDiagnostic(){
   const exportNames={full:'complet',technical:'technique',reliability:'fiabilite-donnees',scientific:'scientifique'};
   downloadText(JSON.stringify(payload,null,2),'vmi2-diagnostic-'+exportNames[diagnosticType]+'-'+stamp+'.json','application/json;charset=utf-8',false);
   const failed=sourceArchiveFailures.length;
-  status.textContent='Export '+({full:'complet',technical:'technique',reliability:'fiabilité des données',scientific:'scientifique et analytique'}[diagnosticType])+' terminé : JSON avec résumé Markdown intégré. '+payload.inventory.history.count+' relevé(s), '+payload.inventory.liveSamples.count+' capture(s), '+payload.inventory.stateTelemetry.count+' transition(s).'+
+  status.textContent='Export terminé ('+({full:'complet',technical:'technique',reliability:'fiabilité des données',scientific:'scientifique et analytique'}[diagnosticType])+') : JSON avec résumé Markdown intégré. '+payload.inventory.history.count+' relevé(s), '+payload.inventory.liveSamples.count+' capture(s), '+payload.inventory.stateTelemetry.count+' transition(s).'+
    (includeSources?' Archives originales incluses : '+sourceArchiveContents.length+'.':' Fichiers originaux non inclus.')+
    (failed?' '+failed+' élément(s) source non exporté(s), détaillés dans le JSON.':'');
   status.dataset.state=failed?'warning':'success';
