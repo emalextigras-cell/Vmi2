@@ -34,6 +34,9 @@ test('exclut les identifiants, trames et contenus binaires sensibles', () => {
   const masked = buildAiDiagnosticExport({ connection: { detail: 'Adresse AA:BB:CC:DD:EE:FF détectée' } });
   assert.match(masked.connection.detail, /adresse Bluetooth masquée/);
   assert.doesNotMatch(masked.connection.detail, /AA:BB:CC:DD:EE:FF/);
+  const rawFrame = buildAiDiagnosticExport({ applicationLog: ['RX A5 B6 01 0A'] });
+  assert.match(rawFrame.applicationLog[0], /séquence hexadécimale masquée/);
+  assert.doesNotMatch(rawFrame.applicationLog[0], /A5 B6 01 0A/);
 });
 
 test('conserve les zéros et les valeurs absentes sans les transformer', () => {
