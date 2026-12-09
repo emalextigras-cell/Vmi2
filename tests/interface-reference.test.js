@@ -104,5 +104,5 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'./js/modules/info-tooltips.js'"));
-  assert.ok(sw.includes("vmi-test-v24-cache-42"));
+  assert.ok(sw.includes("vmi-test-v24-cache-43"));
 });
