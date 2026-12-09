@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildAiDiagnosticSnapshot,
+  formatAiDiagnosticMarkdown,
+  sanitizeAiDiagnosticText
+} from '../js/modules/ai-diagnostic-export.js';
+
+test('le snapshot distingue les jeux de données et conserve les zéros et valeurs absentes', () => {
+  const history = [{ t: 1000, st: 0, sh: null, boost: false }];
+  const snapshot = buildAiDiagnosticSnapshot({
+    generatedAt: '2026-12-09T18:00:00.000Z',
+    app: { version: '24' },
+    history,
+    liveSamples: [{ t: 2000, te: 0, he: null }],
+    stateTelemetry: [{ t: 3000, rawSpeed: 0 }],
+    sourceArchives: [{ id: 'a'.repeat(64), fileName: 'source.csv' }]
+  });
+  assert.equal(snapshot.schema, 'vmi2-ai-diagnostic');
+  assert.equal(snapshot.schemaVersion, 1);
+  assert.equal(snapshot.inventory.history.count, 1);
+  assert.equal(snapshot.inventory.history.firstTimestamp, 1000);
+  assert.equal(snapshot.datasets.history[0].st, 0);
+  assert.equal(snapshot.datasets.history[0].sh, null);
+  assert.equal(snapshot.datasets.history[0].boost, false);
+  assert.equal(snapshot.datasets.liveSamples[0].te, 0);
+  assert.equal(snapshot.datasets.liveSamples[0].he, null);
+  assert.equal(snapshot.inventory.stateTelemetry.count, 1);
+  assert.equal(snapshot.datasets.sourceArchives.length, 1);
+  assert.deepEqual(history, [{ t: 1000, st: 0, sh: null, boost: false }]);
+});
+
+test('les contenus originaux des archives ne sont présents que lorsqu’ils sont fournis après opt-in', () => {
+  const metadataOnly = buildAiDiagnosticSnapshot({
+    sourceArchives: [{ id: 'b'.repeat(64), fileName: 'source.csv' }]
+  });
+  assert.equal(metadataOnly.inventory.sourceArchives.includedOriginalContents, 0);
+  assert.deepEqual(metadataOnly.datasets.sourceArchiveContents, []);
+
+  const withOriginal = buildAiDiagnosticSnapshot({
+    sourceArchives: [{ id: 'b'.repeat(64), fileName: 'source.csv' }],
+    sourceArchiveContents: [{ fileName: 'source.csv', contentBase64: 'YWJj' }]
+  });
+  assert.equal(withOriginal.inventory.sourceArchives.includedOriginalContents, 1);
+  assert.equal(withOriginal.datasets.sourceArchiveContents[0].contentBase64, 'YWJj');
+});
+
+test('les identifiants matériels connus et longues suites hexadécimales sont filtrés', () => {
+  const snapshot = buildAiDiagnosticSnapshot({
+    diagnostic: {
+      logs: ['Connexion à AA:BB:CC:DD:EE:FF', 'Trame 01 02 03 04 05 06 07 08 09 0A']
+    },
+    connection: { deviceId: 'private-device', status: 'connecté' }
+  });
+  const serialized = JSON.stringify(snapshot);
+  assert.doesNotMatch(serialized, /AA:BB:CC:DD:EE:FF|private-device|01 02 03 04 05 06 07 08 09 0A/);
+  assert.match(serialized, /adresse matérielle masquée/);
+  assert.match(serialized, /payload hexadécimal masqué/);
+  assert.equal(snapshot.connection.deviceId, undefined);
+});
+
+test('le Markdown rappelle les conventions ΔHA et la séparation sauvegarde/export', () => {
+  const snapshot = buildAiDiagnosticSnapshot({
+    app: { version: '24' },
+    connection: { connected: true },
+    history: [{ t: 1000 }]
+  });
+  const markdown = formatAiDiagnosticMarkdown(snapshot);
+  assert.match(markdown, /ΔHA = HA intérieure − HA air entrant/);
+  assert.match(markdown, /L’historique normalisé n’est pas une copie exhaustive/);
+  assert.match(markdown, /ne peut pas être restauré comme une sauvegarde VMI/);
+});
