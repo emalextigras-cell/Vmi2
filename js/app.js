@@ -29,7 +29,7 @@ import { renderHygrometricPeriods as renderHygrometricPeriodsView } from './modu
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
-import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample, escapeLiveSensorCsvCell } from './modules/live-sensor-capture.js';
+import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, LIVE_SENSOR_MAX_AGE_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample, escapeLiveSensorCsvCell } from './modules/live-sensor-capture.js';
 import { applyAdvancedCommand } from './modules/bluetooth-advanced-commands.js';
 import { createStateTelemetryRecord, appendStateTelemetry, normalizeStateTelemetry } from './modules/bluetooth-state-telemetry.js';
 import { renderStateTelemetryChart, renderOperatingProfile } from './modules/bluetooth-telemetry-chart.js';
@@ -1355,7 +1355,7 @@ async function exportAiDiagnostic(){
    sourceArchivesLoaded=true;
   }catch(error){
    sourceArchivesLoaded=false;
-   sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
+   sourceArchives=[];\n   sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
   }
   if(includeSources){
    if(!sourceArchivesLoaded){
@@ -1384,6 +1384,30 @@ async function exportAiDiagnostic(){
    'fanEnergyByMode','dailyEnergyClimateContext','weeklyDiagnostic','energyReadiness','dataQuality'
   ];
   const analysis=Object.fromEntries(analysisIds.map(id=>[id,$(id)?.textContent?.trim()||null]));
+  const measurementFreshness=timestamp=>({
+   receivedAt:Number.isFinite(timestamp)?timestamp:null,
+   ageMs:Number.isFinite(timestamp)?Math.max(0,now-timestamp):null,
+   fresh:Number.isFinite(timestamp)&&timestamp<=now&&now-timestamp<=LIVE_SENSOR_MAX_AGE_MS,
+   freshnessLimitMs:LIVE_SENSOR_MAX_AGE_MS
+  });
+  const currentMeasurements={
+   source:'Dernières notifications Bluetooth reçues ; ces valeurs ne sont pas nécessairement persistées.',
+   salon:{
+    temperature:cur.sal_t??null,relativeHumidity:cur.sal_h??null,
+    temperatureRaw:cur.sal_t_raw??null,humidityRaw:cur.sal_h_raw??null,
+    ...measurementFreshness(lastSeen.salon)
+   },
+   resistanceProbe:{
+    temperature:cur.s1_t??null,relativeHumidity:cur.s1_h??null,
+    temperatureRaw:cur.s1_t_raw??null,humidityRaw:cur.s1_h_raw??null,
+    ...measurementFreshness(lastSeen.probes)
+   },
+   incomingAir:{
+    temperature:cur.s2_t??null,relativeHumidity:cur.s2_h??null,
+    temperatureRaw:cur.s2_t_raw??null,humidityRaw:cur.s2_h_raw??null,
+    ...measurementFreshness(lastSeen.probes)
+   }
+  };
   const payload=buildAiDiagnosticSnapshot({
    generatedAt:new Date(now).toISOString(),
    app:{name:'VMI Purevent',version:APP_VERSION,mode:'supervision consultative'},
@@ -1403,7 +1427,7 @@ async function exportAiDiagnostic(){
    sourceArchiveContents,sourceArchiveFailures,
    dataQuality:dataOverview,
    diagnostic:{
-    technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
+    currentMeasurements,\n    technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
     ble:bleDiagnosticTracker.snapshot(),
     historySync:{
      active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
