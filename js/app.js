@@ -1343,8 +1343,9 @@ $('diagCopy').onclick=async()=>{
 };
 
 async function exportAiDiagnostic(){
- const button=$('exportAiDiagnostic'),status=$('aiDiagnosticExportStatus');
- const includeSources=$('includeAiDiagnosticSources').checked;
+ const button=/** @type {HTMLButtonElement} */ ($('exportAiDiagnostic'));
+ const status=$('aiDiagnosticExportStatus');
+ const includeSources=/** @type {HTMLInputElement} */ ($('includeAiDiagnosticSources')).checked;
  button.disabled=true;
  status.textContent='Préparation du diagnostic complet…';
  status.dataset.state='pending';
