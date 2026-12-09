@@ -151,7 +151,9 @@ async function main() {
       ['#historique', 'Comment lire les graphiques ?', 'Utilise les cases « Séries affichées »'],
       ['#historique', 'Comprendre les états et le débit', 'Les états identiques successifs sont dédupliqués'],
       ['#donnees', 'Interpréter les liens d’archive', 'Cela signifie seulement que sa provenance n’est pas reliée'],
-      ['#donnees', 'Archivage et fonctionnement de l’import', 'Le fichier source est archivé séparément des relevés normalisés']
+      ['#donnees', 'Archivage et fonctionnement de l’import', 'Le fichier source est archivé séparément des relevés normalisés'],
+      ['#donnees', 'Conservation et provenance des données', 'Les graphiques, les fichiers sources archivés'],
+      ['#historique', 'Chronologie et relevés détaillés', 'La chronologie est la vue principale']
     ];
     for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
       const disclosure = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: summaryText });
