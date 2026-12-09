@@ -290,6 +290,8 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
       '## Diagnostic technique',
       '',
       '- État technique : ' + (diagnostic.technicalState?.statusLabel || diagnostic.technicalState?.status || 'non disponible'),
+      '- IndexedDB disponible : ' + (diagnostic.storage?.indexedDbAvailable === true ? 'oui' : diagnostic.storage?.indexedDbAvailable === false ? 'non' : 'non renseigné'),
+      '- Service Worker contrôlant la page : ' + (snapshot.environment?.serviceWorkerControlled ? 'oui' : 'non'),
       '- Événements BLE : ' + (diagnostic.ble?.totalEvents ?? 0),
       '- Services GATT décrits : ' + (diagnostic.gatt?.services?.length ?? 0),
       '- En-tête protocolaire : ' + (diagnostic.gatt?.frame?.header?.join(' ') || 'non disponible'),
