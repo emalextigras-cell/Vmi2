@@ -230,6 +230,7 @@ async function main() {
         assert.ok(json.diagnostic.technicalState);
         assert.ok(json.diagnostic.ble);
         assert.equal(json.diagnostic.gatt.services.length, 2);
+        assert.equal(json.diagnostic.gatt.crc.finalXor, 0x13);
         assert.ok(json.diagnostic.gatt.notificationEvents);
         assert.ok(json.diagnostic.registerObservations.register24);
         assert.ok(json.diagnostic.registerObservations.register25);
