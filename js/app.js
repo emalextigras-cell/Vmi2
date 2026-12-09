@@ -105,6 +105,7 @@ let stateTelemetryWrite=Promise.resolve();
 let selectedDate=null,daysSetting=30;
 /** @type {'24h'|'7d'|'30d'|'season'|'custom'} */
 let analysisPeriod='7d',analysisCustomStart='',analysisCustomEnd='';
+let latestAnalysisSnapshot=null;
 let logLines=[],dlFrames=0,pendingBackfillOptions=null;
 let download={on:false,mode:'incremental',rows:[],buf:'',sigs:new Set(),knownSigs:new Set(),seenSigs:new Set(),bootstrap:false,got:false,lastPacket:0,lastAcceptedHistoryFragment:null,timeout:null,backfillDeadlineTimer:null,backfillSession:null,backfillWindow:null,historyStream:createHistoryStreamState(),integrityGap:false,dataStarted:false,announcedTotalRows:null,diagnostics:createHistoryDownloadDiagnostics(),candidateDiagnostics:[]};
 const bleDiagnosticTracker=createBleDiagnosticTracker();
@@ -1348,10 +1349,13 @@ async function exportAiDiagnostic(){
  try{
   await stateTelemetryWrite;
   await liveSampleWrite;
-  const options={targetRH:Number($('targetRH').value),minSamples:Number($('minSamples').value)};
   const rows=selectedHistoricalData();
-  const analysisContext=buildVmiAnalysisContext(rows,options);
-  const assistantSummary=buildVmiAssistantSummary(rows,options,analysisContext);
+  if(!latestAnalysisSnapshot||latestAnalysisSnapshot.rows!==rows)render();
+  const analysisSnapshot=latestAnalysisSnapshot;
+  if(!analysisSnapshot)throw new Error('Le contexte analytique n’est pas encore disponible. Réessaie après le chargement des données.');
+  const options=analysisSnapshot.options;
+  const analysisContext=analysisSnapshot.analysisContext;
+  const assistantSummary=analysisSnapshot.assistantSummary;
   const timestamps=rows.map(record=>record?.t).filter(timestamp=>Number.isFinite(timestamp)&&Number.isFinite(new Date(timestamp).getTime()));
   const bounds=minMax(timestamps);
   const periodLabels={'24h':'Dernières 24 heures','7d':'7 derniers jours','30d':'30 derniers jours',season:'Toutes les saisons disponibles',custom:'Période personnalisée'};
@@ -1811,6 +1815,7 @@ function render(){
   const analysisContext=buildVmiAnalysisContext(analysisData,analysisOptions);
   const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
   const assistantSummary=buildVmiAssistantSummary(analysisData,analysisOptions,analysisContext);
+  latestAnalysisSnapshot={rows:analysisData,options:analysisOptions,analysisContext,assistantSummary};
   const dashboardSummary=buildDashboardDecisionSummary({
    history:filterRawDateHistory(hist,MIN_VALID),
    analysisData,
