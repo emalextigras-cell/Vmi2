@@ -225,6 +225,40 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Export terminé'));
     assert.match(await page.locator('#aiDiagnosticExportStatus').textContent(), /Export terminé/);
 
+    const specializedExports = [
+      { type: 'technical', title: /Diagnostic technique de l’application VMI2/, verify: json => {
+        assert.ok(json.diagnostic.technicalState);
+        assert.ok(json.diagnostic.ble);
+        assert.equal(json.datasets, undefined);
+        assert.equal(json.connection.status, undefined);
+      } },
+      { type: 'reliability', title: /Diagnostic de fiabilité des données VMI2/, verify: json => {
+        assert.ok(json.dataQuality);
+        assert.ok(Array.isArray(json.datasets.history));
+        assert.ok(Array.isArray(json.datasets.sourceArchives));
+        assert.equal(json.diagnostic, undefined);
+      } },
+      { type: 'scientific', title: /Diagnostic scientifique et analytique VMI2/, verify: json => {
+        assert.ok(json.scientific.analysisContext);
+        assert.ok(json.scientific.assistantSummary);
+        assert.ok(json.formulaMetadata.psychrometry);
+        assert.ok(Array.isArray(json.datasets.history));
+        assert.equal(json.diagnostic.ble, undefined);
+      } }
+    ];
+    for (const item of specializedExports) {
+      await page.locator('#aiDiagnosticType').selectOption(item.type);
+      const specializedDownloadPromise = page.waitForEvent('download');
+      await page.locator('#exportAiDiagnostic').click();
+      const specializedDownload = await specializedDownloadPromise;
+      assert.ok(specializedDownload.suggestedFilename().endsWith('.json'));
+      const specializedJson = JSON.parse(fs.readFileSync(await specializedDownload.path(), 'utf8'));
+      assert.equal(specializedJson.diagnosticType, item.type);
+      assert.match(specializedJson.markdownSummary, item.title);
+      item.verify(specializedJson);
+      await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Export terminé'));
+    }
+
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
 
