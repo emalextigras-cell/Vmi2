@@ -90,7 +90,7 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
     liveSamples: [{ t: 2000, te: 0 }],
     stateTelemetry: [{ t: 3000, rawSpeed: 0 }],
     sourceArchives: [{ id: 'c'.repeat(64), fileName: 'source.csv' }],
-    dataQuality: { storedCount: 1, eligibleCount: 1, quality: { completeHygrometricRecords: 1 } },
+    dataQuality: { storedCount: 1, eligibleCount: 1, knownAnalysisExclusions: { count: 2, archives: [] }, quality: { completeHygrometricRecords: 1 } },
     scientific: {
       period: { period: '7d' },
       analysisContext: { hygrometricDiagnosis: { status: 'analysis-available' }, speedLevels: { groups: [{ v: 2 }] } },
@@ -129,6 +129,7 @@ test('les quatre exports sont autonomes et projettent le même snapshot sans rec
 
   assert.equal(reliability.diagnosticType, 'reliability');
   assert.equal(reliability.dataQuality.quality.completeHygrometricRecords, 1);
+  assert.equal(reliability.dataQuality.knownAnalysisExclusions.count, 2);
   assert.equal(reliability.datasets.history.length, 1);
   assert.equal(reliability.datasets.sourceArchives.length, 1);
   assert.equal(reliability.diagnostic, undefined);
