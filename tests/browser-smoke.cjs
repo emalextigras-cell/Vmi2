@@ -74,7 +74,7 @@ async function main() {
 
   try {
     browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ acceptDownloads: true });
     const browserErrors = [];
 
     page.on('pageerror', error => browserErrors.push(`pageerror: ${error.message}`));
@@ -208,6 +208,28 @@ async function main() {
     assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
     assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
+
+    await page.locator('#diagnostic .diagnosis-export > summary').click();
+    const exportDownloadsPromise = Promise.all([
+      page.waitForEvent('download'),
+      page.waitForEvent('download')
+    ]);
+    await page.locator('#exportAiDiagnostic').click();
+    const exportDownloads = await exportDownloadsPromise;
+    const jsonDownload = exportDownloads.find(download => download.suggestedFilename().endsWith('.json'));
+    const markdownDownload = exportDownloads.find(download => download.suggestedFilename().endsWith('.md'));
+    assert.ok(jsonDownload, 'L’export doit produire un fichier JSON.');
+    assert.ok(markdownDownload, 'L’export doit produire un fichier Markdown.');
+    const diagnosticJson = JSON.parse(fs.readFileSync(await jsonDownload.path(), 'utf8'));
+    assert.equal(diagnosticJson.schema, 'vmi2-ai-diagnostic');
+    assert.equal(diagnosticJson.schemaVersion, 1);
+    assert.ok(diagnosticJson.markdownSummary.includes('ΔHA = HA intérieure − HA air entrant'));
+    assert.deepEqual(diagnosticJson.datasets.history, []);
+    assert.deepEqual(diagnosticJson.datasets.sourceArchiveContents, []);
+    assert.match(await fs.promises.readFile(await markdownDownload.path(), 'utf8'), /Diagnostic complet VMI2/);
+    await page.locator('#aiDiagnosticExportStatus').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#aiDiagnosticExportStatus').textContent(), /Export terminé/);
+
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
 
