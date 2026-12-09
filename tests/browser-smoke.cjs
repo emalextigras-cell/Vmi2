@@ -221,7 +221,11 @@ async function main() {
     const jsonDownloadPromise = page.waitForEvent('download');
     const markdownDownloadPromise = page.waitForEvent('download');
     await page.locator('#diagExport').click();
-    const [jsonDownload, markdownDownload] = await Promise.all([jsonDownloadPromise, markdownDownloadPromise]);
+    const downloads = await Promise.all([jsonDownloadPromise, markdownDownloadPromise]);
+    const jsonDownload = downloads.find(download => download.suggestedFilename().endsWith('.json'));
+    const markdownDownload = downloads.find(download => download.suggestedFilename().endsWith('.md'));
+    assert.ok(jsonDownload, 'L’export JSON doit être téléchargé.');
+    assert.ok(markdownDownload, 'Le rapport Markdown doit être téléchargé.');
     const jsonPath = await jsonDownload.path();
     const markdownPath = await markdownDownload.path();
     const aiDiagnostic = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
