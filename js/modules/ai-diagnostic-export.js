@@ -4,7 +4,7 @@
  * Il conserve les valeurs mesurées/calculées et leur provenance, sans données BLE brutes.
  */
 
-const EXCLUDED_KEYS = /^(?:deviceId|deviceName|bluetoothAddress|macAddress|address|token|password|secret|contentBase64|blob|rawFrame|stateFrame|payload)$/i;
+const EXCLUDED_KEYS = /^(?:deviceId|deviceName|bluetoothAddress|macAddress|address|token|password|secret|contentBase64|content|blob|rawFrame|stateFrame|payload)$/i;
 const MAX_DEPTH = 12;
 
 function sanitizeValue(value, depth = 0, seen = new WeakSet()) {
