@@ -6,7 +6,7 @@ test('les graphiques de débit affichent l’unité m³/h', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('Débit VMI+ (m³/h)'));
   assert.ok(html.includes('Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe de la VMI complète.'));
-  assert.ok(html.includes('<summary>Comment est calculée cette estimation ?</summary>'));
+  assert.ok(html.includes('<summary>Méthode et limites</summary>'));
   assert.ok(html.includes('Le calcul utilise le débit exporté en m³/h'));
   const chart = await readFile(new URL('../js/modules/chart-renderer.js', import.meta.url), 'utf8');
   assert.ok(chart.includes('Débit VMI+ (m³/h)'));
@@ -84,17 +84,17 @@ test('les explications longues sont repliables et les informations essentielles 
 
   assert.equal((html.match(/data-info-tooltip/g) || []).length, 0);
   for (const summary of [
-    'Comment lire le diagnostic ?',
-    'Fonctionnement de la synchronisation',
-    'Comprendre les limites du rattrapage',
-    'Comment fonctionne la période d’analyse ?',
-    'Méthode et limites des comparaisons temporelles',
-    'Comment interpréter la comparaison ?',
-    'Comment est calculée cette estimation ?',
-    'Comment lire les graphiques ?',
-    'Comprendre les états et le débit',
-    'Interpréter les liens d’archive',
-    'Archivage et fonctionnement de l’import',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
+    'Méthode et limites',
     'Conservation et provenance des données',
     'Chronologie et relevés détaillés'
   ]) {
@@ -106,6 +106,8 @@ test('les explications longues sont repliables et les informations essentielles 
     'Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement.',
     'La fenêtre est appliquée après correction des dates',
     'Les modes manuels 1, 2 et 3 sont comparés séparément du boost.',
+    'Comparaison observationnelle : association, pas preuve de causalité.',
+    'ΔHA positif : air entrant plus sec',
     'Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe',
     'Ces courbes montrent les transitions d’état reçues par Bluetooth, pas une mesure continue.',
     'Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu.',
@@ -131,5 +133,5 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.ok(assistant.includes('renderVmiAnalysisExplanations'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("vmi-test-v24-cache-44"));
+  assert.ok(sw.includes("vmi-test-v24-cache-45"));
 });
