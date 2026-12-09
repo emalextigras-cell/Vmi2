@@ -134,7 +134,7 @@ async function main() {
     await page.getByRole('link', { name: 'Analyses', exact: true }).click();
     await page.locator('#analyses').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#analyses');
-    for (const sectionId of ['#analysis-temporal', '#analysis-speeds']) {
+    for (const sectionId of ['#analysis-hygrometry', '#analysis-temporal', '#analysis-speeds']) {
       const section = page.locator(sectionId);
       if (!(await section.getAttribute('open'))) await section.locator(':scope > summary').click();
     }
@@ -142,23 +142,25 @@ async function main() {
     await page.locator('#analysis-quality > summary').click();
     await page.locator('#historyBackfillPanel > summary').click();
     const explanationChecks = [
-      ['#diagnostic', 'Comment lire le diagnostic ?', 'Les constats reposent sur l’historique sélectionné'],
-      ['#reglages', 'Fonctionnement de la synchronisation', 'La synchronisation historique démarre automatiquement'],
-      ['#historyBackfillPanel', 'Comprendre les limites du rattrapage', 'La VMI transmet son flux historique'],
-      ['#analyses', 'Comment fonctionne la période d’analyse ?', 'La période du diagnostic suit la sélection ci-dessus'],
-      ['#analysis-temporal', 'Méthode et limites des comparaisons temporelles', 'Les médianes quotidiennes et saisonnières reposent'],
-      ['#analysis-speeds', 'Comment interpréter la comparaison ?', 'Les résultats décrivent les périodes observées'],
-      ['#analysis-energy', 'Comment est calculée cette estimation ?', 'Le calcul utilise le débit exporté en m³/h'],
-      ['#historique', 'Comment lire les graphiques ?', 'Utilise les cases « Séries affichées »'],
-      ['#historique', 'Comprendre les états et le débit', 'Les états identiques successifs sont dédupliqués'],
-      ['#donnees', 'Interpréter les liens d’archive', 'Cela signifie seulement que sa provenance n’est pas reliée'],
-      ['#donnees', 'Archivage et fonctionnement de l’import', 'Le fichier source est archivé séparément des relevés normalisés'],
+      ['#diagnostic', 'Méthode et limites', 'Les constats reposent sur l’historique sélectionné'],
+      ['#reglages', 'Méthode et limites', 'La synchronisation historique démarre automatiquement'],
+      ['#historyBackfillPanel', 'Méthode et limites', 'La VMI transmet son flux historique'],
+      ['#analyses', 'Méthode et limites', 'La période du diagnostic suit la sélection ci-dessus'],
+      ['#analysis-hygrometry', 'Méthode et limites', 'ΔHA = humidité absolue intérieure'],
+      ['#analysis-temporal', 'Méthode et limites', 'Les médianes quotidiennes et saisonnières reposent'],
+      ['#analysis-speeds', 'Méthode et limites', 'Les résultats décrivent les périodes observées'],
+      ['#analysis-energy', 'Méthode et limites', 'Le calcul utilise le débit exporté en m³/h'],
+      ['#historique', 'Méthode et limites', 'Utilise les cases « Séries affichées »'],
+      ['#historique', 'Méthode et limites', 'Les états identiques successifs sont dédupliqués'],
+      ['#donnees', 'Méthode et limites', 'Cela signifie seulement que sa provenance n’est pas reliée'],
+      ['#donnees', 'Méthode et limites', 'Le fichier source est archivé séparément des relevés normalisés'],
       ['#analyses', 'Conservation et provenance des données', 'Les graphiques, les fichiers sources archivés'],
       ['#historique', 'Chronologie et relevés détaillés', 'La chronologie est la vue principale']
     ];
     for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
-      const disclosure = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: summaryText });
+      const disclosure = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: bodyText });
       assert.equal(await disclosure.count(), 1, `L’explication « ${summaryText} » est présente.`);
+      assert.equal((await disclosure.locator(':scope > summary').textContent()).trim(), summaryText);
       assert.equal(await disclosure.getAttribute('open'), null, `L’explication « ${summaryText} » est repliée par défaut.`);
       const paragraph = disclosure.locator('p').filter({ hasText: bodyText });
       assert.equal(await paragraph.count(), 1, `Le contenu « ${summaryText} » est conservé.`);
@@ -168,6 +170,17 @@ async function main() {
       await disclosure.locator(':scope > summary').click();
       assert.equal(await paragraph.isVisible(), false, `Le détail « ${summaryText} » peut être refermé.`);
     }
+    const deltaHint = page.locator('#deltaHA').locator('xpath=..').locator('small');
+    assert.equal((await deltaHint.textContent()).trim(), 'ΔHA positif : air entrant plus sec');
+    assert.equal(await page.locator('#hygroPeriods').locator('xpath=ancestor::details[contains(@class,"explanation-details")]').count(), 0,
+      'Les durées restent visibles hors du bloc méthodologique replié.');
+    await page.locator('#dataQuality details.explanation-details').waitFor({ state: 'attached' });
+    assert.equal((await page.locator('#dataQuality details.explanation-details > summary').textContent()).trim(), 'Méthode et limites');
+    assert.equal(await page.locator('#dataQuality > p.note').count(), 2, 'Couverture et alertes qualité restent visibles.');
+    assert.equal(await page.locator('#dataQuality details.explanation-details').getAttribute('open'), null,
+      'Le détail qualité ligne par ligne est replié par défaut.');
+    assert.equal(await page.locator('#analysis-energy > summary').textContent().then(value => value.includes('Énergie estimée')), true,
+      'Le caractère estimé reste visible dans le titre énergie.');
     assert.equal(await page.locator('[data-info-tooltip]').count(), 0, 'Aucun paragraphe long n’est réduit à une bulle isolée.');
     assert.equal(await page.locator('details.info-tooltip').count(), 0, 'Les anciennes bulles de paragraphes ne sont plus utilisées.');
     const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
