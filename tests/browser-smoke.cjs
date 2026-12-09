@@ -146,11 +146,11 @@ async function main() {
       ['#historyBackfillPanel', 'Comprendre les limites du rattrapage', 'La VMI transmet son flux historique'],
       ['#analyses', 'Comment fonctionne la période d’analyse ?', 'La période du diagnostic suit la sélection ci-dessus'],
       ['#analysis-temporal', 'Méthode et limites des comparaisons temporelles', 'Les médianes quotidiennes et saisonnières reposent'],
-      ['#analysis-speeds', 'Comment interpréter la comparaison ?', 'Les modes manuels 1, 2 et 3 sont comparés séparément du boost'],
-      ['#analysis-energy', 'Comment est calculée cette estimation ?', 'Estimation du ventilateur PUREVENT'],
-      ['#historique', 'Comment lire les graphiques ?', 'Les séries sont comparables uniquement'],
-      ['#historique', 'Comprendre les états et le débit', 'Ces courbes affichent les transitions d’état reçues par Bluetooth'],
-      ['#donnees', 'Interpréter les liens d’archive', 'Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu'],
+      ['#analysis-speeds', 'Comment interpréter la comparaison ?', 'Les résultats décrivent les périodes observées'],
+      ['#analysis-energy', 'Comment est calculée cette estimation ?', 'Le calcul utilise le débit exporté en m³/h'],
+      ['#historique', 'Comment lire les graphiques ?', 'Utilise les cases « Séries affichées »'],
+      ['#historique', 'Comprendre les états et le débit', 'Les états identiques successifs sont dédupliqués'],
+      ['#donnees', 'Interpréter les liens d’archive', 'Cela signifie seulement que sa provenance n’est pas reliée'],
       ['#donnees', 'Archivage et fonctionnement de l’import', 'Le fichier source est archivé séparément des relevés normalisés']
     ];
     for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
