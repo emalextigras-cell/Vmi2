@@ -37,7 +37,7 @@ export function enhanceInfoTooltips(documentRef = document) {
   if (!documentRef?.querySelectorAll) return 0;
   bindTooltipDismissal(documentRef);
 
-  const targets = [...documentRef.querySelectorAll('[data-info-tooltip]')];
+  const targets = [...documentRef.querySelectorAll('*')].filter(target => target.hasAttribute('data-info-tooltip'));
   targets.forEach(target => {
     const details = documentRef.createElement('details');
     details.className = 'info-tooltip';
