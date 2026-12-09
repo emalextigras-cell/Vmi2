@@ -12,23 +12,12 @@ test('les explications longues sont accessibles dans des sections repliées', as
   assert.doesNotMatch(html, /Comprendre simplement le fonctionnement de ta VMI|Les dernières mesures, l’état de la VMI et les graphiques, sans avoir à les chercher/,
     'Les sous-titres génériques sans information opérationnelle sont retirés.');
 
-  for (const summary of [
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Conservation et provenance des données',
-    'Chronologie et relevés détaillés'
-  ]) {
-    assert.ok(html.includes('<summary>' + summary + '</summary>'), 'Section explicative présente : ' + summary);
-  }
+  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
+    'Les 14 sections explicatives statiques doivent être présentes.');
+  assert.ok(html.includes('<details class="explanation-details dashboard-method-details">'),
+    'La méthode ΔHA de l’Accueil est comptée séparément.');
+  assert.ok(html.includes('<summary>Conservation et provenance des données</summary>'));
+  assert.ok(html.includes('<summary>Chronologie et relevés détaillés</summary>'));
 
   assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
     'Les 14 explications progressives doivent toutes être présentes.');
@@ -56,6 +45,8 @@ test('les explications longues sont accessibles dans des sections repliées', as
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /qualitySummary\.textContent/);
   assert.match(app, /qualityDetails\.className='explanation-details'/);
+  assert.match(app, /qualitySummaryLabel\.textContent='Détail des contrôles'/);
+  assert.match(app, /renderHygrometricPeriodsView\(analysisContext\.hygrometricPeriods/);
   assert.match(app, /Ce n’est pas une mesure continue/);
   const quality = await readFile(new URL('../js/modules/data-quality.js', import.meta.url), 'utf8');
   assert.match(quality, /details: parts/);
@@ -65,6 +56,9 @@ test('les explications longues sont accessibles dans des sections repliées', as
   assert.match(html, /Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe/);
   assert.match(html, /Ces courbes montrent les transitions d’état reçues par Bluetooth, pas une mesure continue/);
   assert.match(html, /Le fichier est traité dès sa sélection/);
+  assert.match(html, /id="backfillOutcomeNote"/);
+  assert.match(html, /id="operatingProfileSpeedCodeNote"/);
+  assert.match(html, /id="diagnosticSharingNote"/);
   assert.match(html, /Toute modification de réglage reste manuelle\./);
   assert.match(html, /Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement\./);
   assert.match(html, /id="dashboardLiveMeasurementStatus"/);

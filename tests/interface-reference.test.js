@@ -83,23 +83,12 @@ test('les explications longues sont repliables et les informations essentielles 
   const css = await readFile(new URL('../css/style.css', import.meta.url), 'utf8');
 
   assert.equal((html.match(/data-info-tooltip/g) || []).length, 0);
-  for (const summary of [
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Méthode et limites',
-    'Conservation et provenance des données',
-    'Chronologie et relevés détaillés'
-  ]) {
-    assert.ok(html.includes('<summary>' + summary + '</summary>'), 'Section explicative présente : ' + summary);
-  }
+  assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
+    'Les 14 sections explicatives statiques doivent être présentes.');
+  assert.ok(html.includes('<details class="explanation-details dashboard-method-details">'),
+    'La méthode ΔHA de l’Accueil est comptée séparément.');
+  assert.ok(html.includes('<summary>Conservation et provenance des données</summary>'));
+  assert.ok(html.includes('<summary>Chronologie et relevés détaillés</summary>'));
 
   for (const phrase of [
     'Les causes proposées restent des pistes à vérifier, pas des pannes confirmées.',
@@ -119,6 +108,11 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.match(css, /\.explanation-details\s*\{/);
   assert.match(css, /\.explanation-details>summary/);
   assert.match(css, /\.explanation-details>p/);
+  assert.match(css, /\.explanation-details>summary\{min-height:44px/);
+  assert.match(css, /#analysis-hygrometry \.metric small\{display:block/);
+  assert.ok(html.includes('id="operatingProfileSpeedCodeNote"'));
+  assert.ok(html.includes('id="backfillOutcomeNote"'));
+  assert.ok(html.includes('id="diagnosticSharingNote"'));
 
   assert.ok(html.includes('Toute modification de réglage reste manuelle.'));
   assert.ok(html.includes('id="dashboardLiveMeasurementStatus" class="note dashboard-measurement-status"'));
@@ -133,5 +127,6 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.ok(assistant.includes('renderVmiAnalysisExplanations'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("vmi-test-v24-cache-45"));
+  assert.ok(sw.includes("vmi-test-v24-cache-46"));
+  assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
 });

@@ -25,6 +25,7 @@ import { fixClock, evaluateCounterBaseline } from './modules/clock-correction.js
 import { absoluteHumidity, psychro, validTemp } from './modules/psychrometry.js';
 import { isPlausibleHumidity, isPlausibleTemperature, buildDataQualityMessage } from './modules/data-quality.js';
 import { buildDataOverview } from './modules/data-overview.js';
+import { renderHygrometricPeriods as renderHygrometricPeriodsView } from './modules/hygrometric-periods-renderer.js';
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
@@ -1369,30 +1370,6 @@ function selectedHistoricalData(){
  return data;
 }
 
-function renderHygrometricPeriods(result){
- const box=$('hygroPeriods');
- if(result.sampleCount<2||!result.observedDurationMs){
-  box.className='advice';
-  box.textContent=result.sampleCount<2?'Pas assez de mesures simultanées valides pour analyser une durée.':'Aucune durée exploitable : les mesures sont trop espacées (plus de 2 h entre deux relevés).';
-  return;
- }
- const total=result.observedDurationMs;
- const pct=value=>Math.round(value/total*100);
- let message='Durées estimées sur '+formatDuration(total)+' d’intervalles exploitables à partir de '+result.sampleCount+' mesures appariées. ';
- message+='Dans le diagnostic global, le seuil de 1 g/m³ et la règle de dominance de 60 % sont des critères heuristiques, pas des seuils physiques validés pour ces capteurs. ';
- message+='Potentiel favorable (air entrant plus sec) : '+formatDuration(result.dryDurationMs)+' ('+pct(result.dryDurationMs)+' %). ';
- message+='Potentiel défavorable (air entrant plus humide) : '+formatDuration(result.humidDurationMs)+' ('+pct(result.humidDurationMs)+' %). ';
- message+='Écart faible : '+formatDuration(result.neutralDurationMs)+' ('+pct(result.neutralDurationMs)+' %). ';
- message+='Écart médian salon − air entrant : '+fmt(result.medianDelta)+' g/m³. ';
- message+='Plus longue séquence estimée avec un écart favorable : '+formatDuration(result.longestDryMs)+'. ';
- message+='Plus longue séquence avec un air entrant plus humide : '+formatDuration(result.longestHumidMs)+'.';
- if(result.gapCount)message+=' Couverture : '+result.gapCount+' interruption(s) de plus de '+result.maxGapHours+' h exclue(s) du calcul.';
- message+=' Ce n’est pas une mesure continue.';
- message+=' Ces durées décrivent uniquement l’écart d’humidité absolue entre les deux capteurs. Elles ne prouvent pas une baisse de l’humidité dans le logement : cette évolution est évaluée séparément à partir des mesures intérieures. Le débit réellement renouvelé et les échanges d’humidité avec les parois ne sont pas mesurés ici.';
- box.className=result.humidDurationMs>result.dryDurationMs?'advice warn':'advice';
- box.textContent=message;
-}
-
 function renderTemporalAnalysis(analysisContext){
  const dailyBox=$('dailyTrends'), hourlyBox=$('hourlyPatterns'), anomalyBox=$('rapidChanges');
  const daily=analysisContext.dailyTrends;
@@ -1794,7 +1771,7 @@ function render(){
  const qualityDetails=document.createElement('details');
  qualityDetails.className='explanation-details';
  const qualitySummaryLabel=document.createElement('summary');
- qualitySummaryLabel.textContent='Méthode et limites';
+ qualitySummaryLabel.textContent='Détail des contrôles';
  const qualityList=document.createElement('ul');
  for(const detail of (qualityMessage.details||[qualityMessage.text])){
   const item=document.createElement('li');
@@ -1813,7 +1790,7 @@ function render(){
  qualityBox.replaceChildren(qualitySummary,qualityAlertLine,qualityDetails);
  renderCharts(filterAnalyticallyEligibleRecords(data),selectedDate,$);
  renderStateTelemetryPanel();
- renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriods(analysisContext.hygrometricPeriods);renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary);
+ renderRecommendation(analysisData,{container:$('recommendation'),targetRH:Number($('targetRH').value),median,absoluteHumidity,isPlausibleTemperature,isPlausibleHumidity,format:fmt});renderSeasonalAdvice(analysisData,{container:$('seasonalAdvice'),analysisContext,format:fmt,formatShort:fmtShort});renderHygrometricPeriodsView(analysisContext.hygrometricPeriods,{container:$('hygroPeriods'),formatDuration,formatNumber:fmt});renderIntelligentDiagnosis(dashboardDiagnosis,analysisData,assistantSummary);
  renderTemporalAnalysis(analysisContext);renderTemporalAnalysisDetails(analysisContext,{format:fmt});analyzeSpeeds(analysisData,analysisContext);renderEnergyReadiness(analysisData,{analysisContext});renderFanEnergyEstimate(analysisData,{fanEnergyEstimate:$('fanEnergyEstimate'),fanEnergyByMode:$('fanEnergyByMode'),analysisContext,format:fmt,formatShort:fmtShort});renderDailyEnergyClimateContext(analysisData,{dailyEnergyClimateContext:$('dailyEnergyClimateContext'),analysisContext,format:fmt});renderWeeklyDiagnostic(analysisData,{weeklyDiagnostic:$('weeklyDiagnostic'),analysisContext,format:fmt});renderVmiAnalysisExplanations(assistantSummary,{documentRef:document,targets:{speeds:$('speedAnalysis'),airflow:$('speedAnalysis'),seasonal:$('seasonalAdvice'),energy:$('energyEstimateCard')}});renderFreshness();
  enhanceInfoTooltips(document);
 }

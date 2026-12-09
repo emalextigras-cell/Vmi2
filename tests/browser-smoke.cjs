@@ -170,12 +170,23 @@ async function main() {
       await disclosure.locator(':scope > summary').click();
       assert.equal(await paragraph.isVisible(), false, `Le détail « ${summaryText} » peut être refermé.`);
     }
-    const deltaHint = page.locator('#deltaHA').locator('xpath=..').locator('small');
+    for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
+      const summary = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: bodyText }).locator(':scope > summary');
+      const bounds = await summary.boundingBox();
+      assert.ok(bounds && bounds.height >= 44, 'La zone tactile des explications mesure au moins 44 px.');
+    }
+    const deltaValue = page.locator('#deltaHA');
+    const deltaHint = deltaValue.locator('xpath=following-sibling::small[1]');
     assert.equal((await deltaHint.textContent()).trim(), 'ΔHA positif : air entrant plus sec');
+    assert.equal(await deltaHint.evaluate(node => getComputedStyle(node).display), 'block');
+    const deltaValueBounds = await deltaValue.boundingBox();
+    const deltaHintBounds = await deltaHint.boundingBox();
+    assert.ok(deltaValueBounds && deltaHintBounds && deltaHintBounds.y >= deltaValueBounds.bottom,
+      'Le rappel ΔHA est affiché sous la valeur.');
     assert.equal(await page.locator('#hygroPeriods').locator('xpath=ancestor::details[contains(@class,"explanation-details")]').count(), 0,
       'Les durées restent visibles hors du bloc méthodologique replié.');
     await page.locator('#dataQuality details.explanation-details').waitFor({ state: 'attached' });
-    assert.equal((await page.locator('#dataQuality details.explanation-details > summary').textContent()).trim(), 'Méthode et limites');
+    assert.equal((await page.locator('#dataQuality details.explanation-details > summary').textContent()).trim(), 'Détail des contrôles');
     assert.equal(await page.locator('#dataQuality > p.note').count(), 2, 'Couverture et alertes qualité restent visibles.');
     assert.equal(await page.locator('#dataQuality details.explanation-details').getAttribute('open'), null,
       'Le détail qualité ligne par ligne est replié par défaut.');
@@ -186,6 +197,9 @@ async function main() {
     const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
     assert.equal(await manualSafetyNote.count(), 1);
     assert.equal(await manualSafetyNote.isVisible(), true, 'La règle de commande manuelle reste immédiatement visible.');
+    assert.equal(await page.locator('#backfillOutcomeNote').isVisible(), true, 'Les conséquences du rattrapage restent visibles près du bouton.');
+    assert.equal(await page.locator('#operatingProfileSpeedCodeNote').isVisible(), true, 'Le code vitesse brut reste distingué des modes manuels.');
+    assert.equal(await page.locator('#diagnosticSharingNote').count(), 1, 'La précaution de partage du diagnostic est présente.');
     assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
     assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
