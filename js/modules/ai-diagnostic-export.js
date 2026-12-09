@@ -318,6 +318,7 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
       '- Relevés stockés : ' + (quality.storedCount ?? 'non disponible'),
       '- Relevés admissibles à l’analyse : ' + (quality.eligibleCount ?? 'non disponible'),
       '- Relevés exclus : ' + (quality.excludedCount ?? 'non disponible'),
+      '- Exclusions analytiques inter-archives connues : ' + (quality.knownAnalysisExclusions?.count ?? 0),
       '- Période admissible : ' + formatTimestamp(quality.periodStart) + ' → ' + formatTimestamp(quality.periodEnd),
       '- Messages de qualité : ' + (quality.qualityMessage?.text || 'non disponible'),
       '',
