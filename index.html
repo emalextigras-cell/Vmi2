@@ -108,8 +108,16 @@
  <details class="diagnosis-limit"><summary>Comprendre les limites du diagnostic</summary><p id="diagnosisLimits" class="note">Le diagnostic est explicable et indicatif ; il ne pilote pas la VMI.</p></details>
  <details class="diagnosis-export">
   <summary>Exporter un diagnostic complet pour analyse IA</summary>
-  <p class="note">Génère un fichier JSON structuré contenant les données, diagnostics et un résumé Markdown intégré. Cet export n’est pas une sauvegarde restaurable.</p>
-  <label class="row"><input type="checkbox" id="includeAiDiagnosticSources"> Inclure aussi les fichiers sources originaux CSV/XLS/XLSX (export potentiellement volumineux ; vérifier les métadonnées avant partage).</label>
+  <p class="note">Choisis un diagnostic autonome ou le dossier complet. Chaque export est un JSON structuré avec résumé Markdown intégré ; aucun n’est une sauvegarde restaurable.</p>
+  <label for="aiDiagnosticType">Type de diagnostic
+   <select id="aiDiagnosticType">
+    <option value="full">Dossier complet — tous les diagnostics</option>
+    <option value="technical">Technique — application, Bluetooth et synchronisation</option>
+    <option value="reliability">Fiabilité — qualité, couverture et provenance des données</option>
+    <option value="scientific">Scientifique — mesures, calculs et analyses VMI</option>
+   </select>
+  </label>
+  <label class="row"><input type="checkbox" id="includeAiDiagnosticSources"> Inclure aussi les fichiers sources originaux CSV/XLS/XLSX (uniquement dossier complet ou fiabilité ; export potentiellement volumineux).</label>
   <button type="button" class="outline" id="exportAiDiagnostic">Exporter le diagnostic complet (JSON)</button>
   <p class="note" id="aiDiagnosticExportStatus" role="status" aria-live="polite">Les fichiers originaux ne sont pas inclus sauf si tu coches explicitement l’option.</p>
  </details>
