@@ -292,6 +292,8 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
       '- État technique : ' + (diagnostic.technicalState?.statusLabel || diagnostic.technicalState?.status || 'non disponible'),
       '- Événements BLE : ' + (diagnostic.ble?.totalEvents ?? 0),
       '- Services GATT décrits : ' + (diagnostic.gatt?.services?.length ?? 0),
+      '- En-tête protocolaire : ' + (diagnostic.gatt?.frame?.header?.join(' ') || 'non disponible'),
+      '- CRC : XOR de rétroaction ' + (diagnostic.gatt?.crc?.feedbackXor ?? 'non disponible') + ' · XOR final ' + (diagnostic.gatt?.crc?.finalXor ?? 'non disponible'),
       '- Événements d’activation des notifications : ' + (diagnostic.gatt?.notificationEvents?.length ?? 0),
       '- Écriture manuelle en attente : ' + (diagnostic.gatt?.writeQueue?.manualCommandPending ? 'oui' : 'non'),
       '- Registres observés documentés : ' + (['register24','register25','register26'].filter(key => diagnostic.registerObservations?.[key]).length),
