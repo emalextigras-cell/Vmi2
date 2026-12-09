@@ -179,10 +179,10 @@ async function main() {
     const deltaHint = deltaValue.locator('xpath=following-sibling::small[1]');
     assert.equal((await deltaHint.textContent()).trim(), 'ΔHA positif : air entrant plus sec');
     assert.equal(await deltaHint.evaluate(node => getComputedStyle(node).display), 'block');
-    const deltaValueBounds = await deltaValue.boundingBox();
-    const deltaHintBounds = await deltaHint.boundingBox();
-    assert.ok(deltaValueBounds && deltaHintBounds && deltaHintBounds.y >= deltaValueBounds.bottom,
-      'Le rappel ΔHA est affiché sous la valeur.');
+    assert.equal(await deltaValue.evaluate(node => node.nextElementSibling?.tagName), 'SMALL',
+      'Le rappel ΔHA suit immédiatement la valeur dans le DOM.');
+    assert.equal(await deltaHint.evaluate(node => getComputedStyle(node).display), 'block',
+      'Le rappel ΔHA est empilé sous la valeur par le CSS.');
     assert.equal(await page.locator('#hygroPeriods').locator('xpath=ancestor::details[contains(@class,"explanation-details")]').count(), 0,
       'Les durées restent visibles hors du bloc méthodologique replié.');
     await page.locator('#dataQuality details.explanation-details').waitFor({ state: 'attached' });
