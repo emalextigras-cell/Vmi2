@@ -74,7 +74,8 @@ async function main() {
 
   try {
     browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage();
+    const context = await browser.newContext({ acceptDownloads: true });
+    const page = await context.newPage();
     const browserErrors = [];
 
     page.on('pageerror', error => browserErrors.push(`pageerror: ${error.message}`));
@@ -211,7 +212,30 @@ async function main() {
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
 
-    console.log('Smoke test navigateur réussi : démarrage, sections principales et navigation Diagnostic/Analyses.');
+    await page.getByRole('link', { name: 'Connexion', exact: true }).click();
+    await page.locator('#reglages').waitFor({ state: 'visible' });
+    const advancedTools = page.locator('#advancedTools');
+    if (!(await advancedTools.getAttribute('open'))) await advancedTools.locator(':scope > summary').click();
+    const technicalPanel = advancedTools.locator('details.card.compact').filter({ hasText: 'Diagnostic technique (à ouvrir si un problème survient)' });
+    if (!(await technicalPanel.getAttribute('open'))) await technicalPanel.locator(':scope > summary').click();
+    const jsonDownloadPromise = page.waitForEvent('download');
+    const markdownDownloadPromise = page.waitForEvent('download');
+    await page.locator('#diagExport').click();
+    const [jsonDownload, markdownDownload] = await Promise.all([jsonDownloadPromise, markdownDownloadPromise]);
+    const jsonPath = await jsonDownload.path();
+    const markdownPath = await markdownDownload.path();
+    const aiDiagnostic = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    const aiReport = fs.readFileSync(markdownPath, 'utf8');
+    assert.equal(aiDiagnostic.format, 'vmi2-ai-diagnostic');
+    assert.equal(aiDiagnostic.schemaVersion, 1);
+    assert.equal(aiDiagnostic.dataset.historyCount, 0);
+    assert.match(aiReport, /Diagnostic VMI2/);
+    assert.match(aiReport, /ΔHA = HA intérieure − HA air entrant/);
+    assert.match(await page.locator('#diagOut').textContent(), /Export diagnostic IA généré/);
+    assert.equal(await page.locator('#diagExport').isEnabled(), true);
+    assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage, pendant la navigation et l’export IA.');
+
+    console.log('Smoke test navigateur réussi : démarrage, navigation et génération des exports JSON/Markdown IA.');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
