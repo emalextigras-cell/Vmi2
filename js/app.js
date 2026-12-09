@@ -1355,7 +1355,8 @@ async function exportAiDiagnostic(){
    sourceArchivesLoaded=true;
   }catch(error){
    sourceArchivesLoaded=false;
-   sourceArchives=[];\n   sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
+   sourceArchives=[];
+   sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
   }
   if(includeSources){
    if(!sourceArchivesLoaded){
@@ -1427,7 +1428,8 @@ async function exportAiDiagnostic(){
    sourceArchiveContents,sourceArchiveFailures,
    dataQuality:dataOverview,
    diagnostic:{
-    currentMeasurements,\n    technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
+    currentMeasurements,
+    technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
     ble:bleDiagnosticTracker.snapshot(),
     historySync:{
      active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
