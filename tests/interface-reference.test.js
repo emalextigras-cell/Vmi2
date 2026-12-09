@@ -78,7 +78,21 @@ test('la sauvegarde v2 restaure les archives source dans la même transaction qu
 
 test('les textes explicatifs sont accessibles en info-bulles sans masquer les mesures et états', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok((html.match(/data-info-tooltip/g) || []).length >= 17);
+  assert.ok((html.match(/data-info-tooltip/g) || []).length >= 6);
+  for (const phrase of [
+    'Constats fondés',
+    '« À jour » signifie',
+    'La période du diagnostic suit',
+    'Les médianes quotidiennes et saisonnières',
+    'Le moteur de conseil existant distingue',
+    'Les modes manuels 1, 2 et 3',
+    'Les lignes sans identifiant d’archive',
+    'Les séries sont comparables uniquement',
+    'Un relevé sans lien d’archive enregistré'
+  ]) {
+    assert.ok(html.includes(phrase), `L’explication méthodologique « ${phrase} » reste dans l’interface.`);
+    assert.ok(!html.includes(`data-info-tooltip>${phrase}`), `L’explication méthodologique « ${phrase} » reste visible, hors info-bulle.`);
+  }
   assert.ok(html.includes('Toute modification de réglage reste manuelle.'), 'La règle de commande manuelle reste dans le HTML visible.');
   assert.ok(html.includes('class="note">La VMI transmet son flux historique'));
   assert.ok(html.includes('class="note">Importer un export VMI+ CSV ou Excel.'));
@@ -99,8 +113,10 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
 
   const energy = await readFile(new URL('../js/modules/energy-readiness-renderer.js', import.meta.url), 'utf8');
   const telemetry = await readFile(new URL('../js/modules/bluetooth-telemetry-chart.js', import.meta.url), 'utf8');
-  assert.ok(energy.includes("help.setAttribute('data-info-tooltip', 'true')"));
-  assert.ok(telemetry.includes("note.dataset.infoTooltip = 'true'"));
+  assert.ok(!energy.includes("help.setAttribute('data-info-tooltip', 'true')"));
+  assert.ok(!energy.includes("source.setAttribute('data-info-tooltip', 'true')"));
+  assert.ok(energy.includes("if (description) parent.append(element(documentRef, 'p', description, 'muted'));"));
+  assert.ok(!telemetry.includes("note.dataset.infoTooltip = 'true'"));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes("'./js/modules/info-tooltips.js'"));
