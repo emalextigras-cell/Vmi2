@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v24-cache-41';
+const CACHE_NAME = 'vmi-test-v24-cache-42';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   './js/modules/statistics.js',
   './js/modules/assistant-summary.js',
   './js/modules/assistant-view.js',
+  './js/modules/info-tooltips.js',
   './js/modules/dashboard-summary.js',
   './js/modules/dashboard-renderer.js',
   './js/modules/backup.js',
