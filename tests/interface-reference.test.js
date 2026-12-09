@@ -118,13 +118,14 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.ok(html.includes('id="unverifiedAdvancedCommands"'));
 
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.ok(app.includes("from './modules/info-tooltips.js'"));
-  assert.ok(app.includes('enhanceInfoTooltips(document)'));
+  assert.doesNotMatch(app, /info-tooltips|enhanceInfoTooltips/,
+    'Le module de bulles supprimé ne doit plus être importé ni appelé.');
   const assistant = await readFile(new URL('../js/modules/assistant-view.js', import.meta.url), 'utf8');
   assert.ok(assistant.includes('Comprendre ce constat'));
   assert.ok(assistant.includes('renderVmiAnalysisExplanations'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("vmi-test-v24-cache-46"));
+  assert.ok(sw.includes("vmi-test-v24-cache-47"));
+  assert.doesNotMatch(sw, /info-tooltips/, 'Le module supprimé ne doit plus être précaché.');
   assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
 });
