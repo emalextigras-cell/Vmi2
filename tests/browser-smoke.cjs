@@ -135,8 +135,11 @@ async function main() {
     await page.locator('#analyses').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#analyses');
 
+    await page.waitForFunction(() => document.querySelectorAll('[data-info-tooltip]').length === 0, null, { timeout: 5000 });
     const infoTooltips = page.locator('details.info-tooltip');
-    assert.ok(await infoTooltips.count() >= 20, 'Les textes explicatifs balisés doivent être convertis en info-bulles.');
+    const tooltipCount = await infoTooltips.count();
+    const remainingMarkers = await page.locator('[data-info-tooltip]').count();
+    assert.ok(tooltipCount >= 20, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
     const firstTooltip = infoTooltips.first();
     assert.equal(await firstTooltip.getAttribute('open'), null, 'Une info-bulle est fermée par défaut.');
     assert.equal(await firstTooltip.locator('.info-tooltip-content').isVisible(), false);
