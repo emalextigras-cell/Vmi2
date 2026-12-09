@@ -134,80 +134,80 @@ async function main() {
     await page.getByRole('link', { name: 'Analyses', exact: true }).click();
     await page.locator('#analyses').waitFor({ state: 'visible' });
     assert.equal(new URL(page.url()).hash, '#analyses');
-    for (const sectionId of ['#analysis-temporal', '#analysis-speeds']) {
+    for (const sectionId of ['#analysis-hygrometry', '#analysis-temporal', '#analysis-speeds']) {
       const section = page.locator(sectionId);
       if (!(await section.getAttribute('open'))) await section.locator(':scope > summary').click();
     }
-    for (const note of [
-      page.locator('#analysis-temporal > p.note').filter({ hasText: 'Les médianes quotidiennes et saisonnières' }),
-      page.locator('#analysis-temporal > p.note').filter({ hasText: 'Le moteur de conseil existant distingue' }),
-      page.locator('#analysis-speeds > p.note').filter({ hasText: 'Les modes manuels 1, 2 et 3' })
-    ]) {
-      assert.equal(await note.count(), 1, 'Une explication méthodologique est présente dans les Analyses.');
-      assert.equal(await note.isVisible(), true, 'Une explication méthodologique reste visible sans info-bulle.');
-      assert.equal(await note.locator('xpath=ancestor::details[contains(@class, "info-tooltip")]').count(), 0);
-    }
-
-    await page.waitForFunction(() => document.querySelectorAll('[data-info-tooltip]').length === 0, null, { timeout: 5000 });
-    const infoTooltips = page.locator('details.info-tooltip');
-    const tooltipCount = await infoTooltips.count();
-    const remainingMarkers = await page.locator('[data-info-tooltip]').count();
-    assert.ok(tooltipCount >= 6, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
-    const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
+    await page.locator('#analysis-energy > summary').click();
+    await page.locator('#analysis-quality > summary').click();
     await page.locator('#historyBackfillPanel > summary').click();
-    const backfillLimitNote = page.locator('#historyBackfillPanel > p.note').filter({ hasText: 'Cette tentative ne certifie jamais que toute la fenêtre a été couverte.' });
-    const importPreviewNote = page.locator('#dataImport > p.note').filter({ hasText: 'l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.' });
-    for (const note of [manualSafetyNote, backfillLimitNote, importPreviewNote]) {
-      assert.equal(await note.count(), 1, 'Chaque avertissement important reste présent une seule fois.');
-      assert.equal(await note.isVisible(), true, 'Chaque avertissement important reste visible sans ouvrir une info-bulle.');
-      assert.equal(await note.locator('xpath=ancestor::details[contains(@class, "info-tooltip")]').count(), 0);
+    const explanationChecks = [
+      ['#diagnostic', 'Méthode et limites', 'Les constats reposent sur l’historique sélectionné'],
+      ['#reglages', 'Méthode et limites', 'La synchronisation historique démarre automatiquement'],
+      ['#historyBackfillPanel', 'Méthode et limites', 'La VMI transmet son flux historique'],
+      ['#analyses', 'Méthode et limites', 'La période du diagnostic suit la sélection ci-dessus'],
+      ['#analysis-hygrometry', 'Méthode et limites', 'ΔHA = humidité absolue intérieure'],
+      ['#analysis-temporal', 'Méthode et limites', 'Les médianes quotidiennes et saisonnières reposent'],
+      ['#analysis-speeds', 'Méthode et limites', 'Les résultats décrivent les périodes observées'],
+      ['#analysis-energy', 'Méthode et limites', 'Le calcul utilise le débit exporté en m³/h'],
+      ['#historique', 'Méthode et limites', 'Utilise les cases « Séries affichées »'],
+      ['#historique', 'Méthode et limites', 'Les états identiques successifs sont dédupliqués'],
+      ['#donnees', 'Méthode et limites', 'Cela signifie seulement que sa provenance n’est pas reliée'],
+      ['#donnees', 'Méthode et limites', 'Le fichier source est archivé séparément des relevés normalisés'],
+      ['#analyses', 'Conservation et provenance des données', 'Les graphiques, les fichiers sources archivés'],
+      ['#historique', 'Chronologie et relevés détaillés', 'La chronologie est la vue principale']
+    ];
+    for (const [sectionSelector, summaryText, bodyText] of explanationChecks) {
+      const disclosure = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: bodyText });
+      assert.equal(await disclosure.count(), 1, `L’explication « ${summaryText} » est présente.`);
+      assert.equal((await disclosure.locator(':scope > summary').textContent()).trim(), summaryText);
+      assert.equal(await disclosure.getAttribute('open'), null, `L’explication « ${summaryText} » est repliée par défaut.`);
+      const paragraph = disclosure.locator('p').filter({ hasText: bodyText });
+      assert.equal(await paragraph.count(), 1, `Le contenu « ${summaryText} » est conservé.`);
+      assert.equal(await paragraph.isVisible(), false, `Le détail « ${summaryText} » est masqué par défaut.`);
+      await disclosure.locator(':scope > summary').click();
+      assert.equal(await paragraph.isVisible(), true, `Le détail « ${summaryText} » devient lisible à la demande.`);
+      await disclosure.locator(':scope > summary').click();
+      assert.equal(await paragraph.isVisible(), false, `Le détail « ${summaryText} » peut être refermé.`);
     }
-    const firstTooltip = infoTooltips.first();
-    assert.equal(await firstTooltip.getAttribute('open'), null, 'Une info-bulle est fermée par défaut.');
-    assert.equal(await firstTooltip.locator('.info-tooltip-content').isVisible(), false);
-    await firstTooltip.locator('summary').click();
-    await firstTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
-    assert.ok(await firstTooltip.getAttribute('open') !== null, 'Un toucher ouvre l’explication.');
-    await page.locator('main h1').click();
-    assert.equal(await firstTooltip.getAttribute('open'), null, 'Un toucher hors de la bulle la referme.');
-    await firstTooltip.locator('summary').focus();
-    await page.keyboard.press('Enter');
-    assert.ok(await firstTooltip.getAttribute('open') !== null, 'Le clavier permet d’ouvrir l’explication.');
-    await page.keyboard.press('Escape');
-    assert.equal(await firstTooltip.getAttribute('open'), null, 'Échap referme la bulle.');
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Afficher l’explication');
-    await page.setViewportSize({ width: 320, height: 900 });
-    await firstTooltip.locator('summary').click();
-    const tooltipBounds = await firstTooltip.locator('.info-tooltip-content').boundingBox();
-    assert.ok(tooltipBounds && tooltipBounds.x >= 0 && tooltipBounds.x + tooltipBounds.width <= 320,
-      'La bulle doit rester entièrement visible sur un écran de 320 px.');
-    await page.locator('main h1').click();
-    const rubricIds = ['#accueil', '#historique', '#donnees'];
-    let previousRubricTooltip = null;
-    for (const rubricId of rubricIds) {
-      if (rubricId === '#donnees') {
-        const exportOptions = page.locator('#dataBackup details.card.compact');
-        if (!(await exportOptions.getAttribute('open'))) await exportOptions.locator(':scope > summary').click();
-      }
-      const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip:visible').first();
-      assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle visible existe dans la rubrique ${rubricId}.`);
-      await rubricTooltip.locator('summary').click();
-      await rubricTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
-      assert.ok(await rubricTooltip.getAttribute('open') !== null, `L’aide de ${rubricId} s’ouvre.`);
-      if (previousRubricTooltip) {
-        assert.equal(await previousRubricTooltip.getAttribute('open'), null, 'Une seule info-bulle reste ouverte à la fois.');
-      }
-      const rubricBounds = await rubricTooltip.locator('.info-tooltip-content').boundingBox();
-      assert.ok(rubricBounds && rubricBounds.x >= 0 && rubricBounds.x + rubricBounds.width <= 320,
-        `L’info-bulle de ${rubricId} reste dans l’écran de 320 px.`);
-      previousRubricTooltip = rubricTooltip;
+    for (const [sectionSelector, , bodyText] of explanationChecks) {
+      const summary = page.locator(sectionSelector).locator('details.explanation-details').filter({ hasText: bodyText }).locator(':scope > summary');
+      const bounds = await summary.boundingBox();
+      assert.ok(bounds && bounds.height >= 44, 'La zone tactile des explications mesure au moins 44 px.');
     }
-    await page.locator('main h1').click();
-    await page.setViewportSize({ width: 1280, height: 900 });
+    const deltaValue = page.locator('#deltaHA');
+    const deltaHint = deltaValue.locator('xpath=following-sibling::small[1]');
+    assert.equal((await deltaHint.textContent()).trim(), 'ΔHA positif : air entrant plus sec');
+    assert.equal(await deltaHint.evaluate(node => getComputedStyle(node).display), 'block');
+    assert.equal(await deltaValue.evaluate(node => node.nextElementSibling?.tagName), 'SMALL',
+      'Le rappel ΔHA suit immédiatement la valeur dans le DOM.');
+    assert.equal(await deltaHint.evaluate(node => getComputedStyle(node).display), 'block',
+      'Le rappel ΔHA est empilé sous la valeur par le CSS.');
+    assert.equal(await page.locator('#hygroPeriods').locator('xpath=ancestor::details[contains(@class,"explanation-details")]').count(), 0,
+      'Les durées restent visibles hors du bloc méthodologique replié.');
+    await page.locator('#dataQuality details.explanation-details').waitFor({ state: 'attached' });
+    assert.equal((await page.locator('#dataQuality details.explanation-details > summary').textContent()).trim(), 'Détail des contrôles');
+    assert.equal(await page.locator('#dataQuality > p.note').count(), 2, 'Couverture et alertes qualité restent visibles.');
+    assert.equal(await page.locator('#dataQuality details.explanation-details').getAttribute('open'), null,
+      'Le détail qualité ligne par ligne est replié par défaut.');
+    assert.equal(await page.locator('#analysis-energy > summary').textContent().then(value => value.includes('Énergie estimée')), true,
+      'Le caractère estimé reste visible dans le titre énergie.');
+    const dashboardMethod = page.locator('.dashboard-method-details');
+    assert.equal(await dashboardMethod.count(), 1);
+    assert.equal(await dashboardMethod.getAttribute('open'), null, 'La méthode ΔHA de l’Accueil est repliée par défaut.');
+    const dashboardMethodBounds = await dashboardMethod.locator(':scope > summary').boundingBox();
+    assert.ok(dashboardMethodBounds && dashboardMethodBounds.height >= 44, 'La zone tactile de la méthode ΔHA mesure au moins 44 px.');
+    assert.equal(await page.locator('[data-info-tooltip]').count(), 0, 'Aucun paragraphe long n’est réduit à une bulle isolée.');
+    assert.equal(await page.locator('details.info-tooltip').count(), 0, 'Les anciennes bulles de paragraphes ne sont plus utilisées.');
+    const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
+    assert.equal(await manualSafetyNote.count(), 1);
+    assert.equal(await manualSafetyNote.isVisible(), true, 'La règle de commande manuelle reste immédiatement visible.');
+    assert.equal(await page.locator('#backfillOutcomeNote').isVisible(), true, 'Les conséquences du rattrapage restent visibles près du bouton.');
+    assert.equal(await page.locator('#operatingProfileSpeedCodeNote').isVisible(), true, 'Le code vitesse brut reste distingué des modes manuels.');
+    assert.equal(await page.locator('#diagnosticSharingNote').count(), 1, 'La précaution de partage du diagnostic est présente.');
     assert.equal(await page.locator('#dashboardLiveMeasurementStatus').evaluate(node => node.tagName), 'P');
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
     assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
-
     await page.waitForTimeout(1000);
     assert.deepEqual(browserErrors, [], 'Aucune erreur JavaScript ou console ne doit survenir au démarrage et pendant la navigation.');
 

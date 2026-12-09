@@ -5,7 +5,9 @@ import { readFile } from 'node:fs/promises';
 test('les graphiques de débit affichent l’unité m³/h', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('Débit VMI+ (m³/h)'));
-  assert.ok(html.includes('Estimation du ventilateur PUREVENT à partir du débit exporté en m³/h'));
+  assert.ok(html.includes('Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe de la VMI complète.'));
+  assert.ok(html.includes('<summary>Méthode et limites</summary>'));
+  assert.ok(html.includes('Le calcul utilise le débit exporté en m³/h'));
   const chart = await readFile(new URL('../js/modules/chart-renderer.js', import.meta.url), 'utf8');
   assert.ok(chart.includes('Débit VMI+ (m³/h)'));
 });
@@ -76,30 +78,41 @@ test('la sauvegarde v2 restaure les archives source dans la même transaction qu
 });
 
 
-test('les textes explicatifs sont accessibles en info-bulles sans masquer les mesures et états', async () => {
+test('les explications longues sont repliables et les informations essentielles restent visibles', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok((html.match(/data-info-tooltip/g) || []).length >= 6);
+  const css = await readFile(new URL('../css/style.css', import.meta.url), 'utf8');
+
+  assert.equal((html.match(/data-info-tooltip/g) || []).length, 0);
+  assert.ok(html.includes('<details class="explanation-details dashboard-method-details">'),
+    'La méthode ΔHA de l’Accueil est présente.');
+  assert.ok(html.includes('<summary>Conservation et provenance des données</summary>'));
+  assert.ok(html.includes('<summary>Chronologie et relevés détaillés</summary>'));
+
   for (const phrase of [
-    'Constats fondés',
-    '« À jour » signifie',
-    'La période du diagnostic suit',
-    'Les médianes quotidiennes et saisonnières',
-    'Le moteur de conseil existant distingue',
-    'Les modes manuels 1, 2 et 3',
-    'Les graphiques, les fichiers sources archivés',
-    'Les lignes sans identifiant d’archive',
-    'Les séries sont comparables uniquement',
-    'Les fichiers sources originaux, les exports',
-    'Un relevé sans lien d’archive enregistré'
+    'Les causes proposées restent des pistes à vérifier, pas des pannes confirmées.',
+    'Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement.',
+    'La fenêtre est appliquée après correction des dates',
+    'Les modes manuels 1, 2 et 3 sont comparés séparément du boost.',
+    'Comparaison observationnelle : association, pas preuve de causalité.',
+    'ΔHA positif : air entrant plus sec',
+    'Estimation du ventilateur uniquement : ce n’est pas une mesure électrique directe',
+    'Ces courbes montrent les transitions d’état reçues par Bluetooth, pas une mesure continue.',
+    'Un relevé sans lien d’archive enregistré n’est pas nécessairement perdu.',
+    'Le fichier est traité dès sa sélection'
   ]) {
-    assert.ok(html.includes(phrase), `L’explication méthodologique « ${phrase} » reste dans l’interface.`);
-    assert.ok(!html.includes(`data-info-tooltip>${phrase}`), `L’explication méthodologique « ${phrase} » reste visible, hors info-bulle.`);
+    assert.ok(html.includes(phrase), 'Information essentielle visible : ' + phrase);
   }
-  assert.ok(html.includes('Toute modification de réglage reste manuelle.'), 'La règle de commande manuelle reste dans le HTML visible.');
-  assert.ok(html.includes('class="note">La VMI transmet son flux historique'));
-  assert.ok(html.includes('class="note">Importer un export VMI+ CSV ou Excel.'));
-  assert.ok(!html.includes('data-info-tooltip>La VMI transmet son flux historique'));
-  assert.ok(!html.includes('data-info-tooltip>Importer un export VMI+ CSV ou Excel.'));
+
+  assert.match(css, /\.explanation-details\s*\{/);
+  assert.match(css, /\.explanation-details>summary/);
+  assert.match(css, /\.explanation-details>p/);
+  assert.match(css, /\.explanation-details>summary\{min-height:44px/);
+  assert.match(css, /#analysis-hygrometry \.metric small\{display:block/);
+  assert.ok(html.includes('id="operatingProfileSpeedCodeNote"'));
+  assert.ok(html.includes('id="backfillOutcomeNote"'));
+  assert.ok(html.includes('id="diagnosticSharingNote"'));
+
+  assert.ok(html.includes('Toute modification de réglage reste manuelle.'));
   assert.ok(html.includes('id="dashboardLiveMeasurementStatus" class="note dashboard-measurement-status"'));
   assert.ok(html.includes('id="liveCaptureStatus" role="status" aria-live="polite"'));
   assert.ok(html.includes('id="unverifiedAdvancedCommands"'));
@@ -107,22 +120,11 @@ test('les textes explicatifs sont accessibles en info-bulles sans masquer les me
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("from './modules/info-tooltips.js'"));
   assert.ok(app.includes('enhanceInfoTooltips(document)'));
-
-  const tooltips = await readFile(new URL('../js/modules/info-tooltips.js', import.meta.url), 'utf8');
-  assert.ok(tooltips.includes("aria-label', 'Afficher l’explication'"));
-  assert.ok(tooltips.includes("event.key !== 'Escape'"));
-  assert.ok(tooltips.includes("details.info-tooltip[open]"));
-
-  const energy = await readFile(new URL('../js/modules/energy-readiness-renderer.js', import.meta.url), 'utf8');
-  const telemetry = await readFile(new URL('../js/modules/bluetooth-telemetry-chart.js', import.meta.url), 'utf8');
-  assert.ok(!energy.includes("help.setAttribute('data-info-tooltip', 'true')"));
-  assert.ok(!energy.includes("source.setAttribute('data-info-tooltip', 'true')"));
-  assert.ok(energy.includes("if (description) parent.append(element(documentRef, 'p', description, 'muted'));"));
-  assert.ok(!telemetry.includes("note.dataset.infoTooltip = 'true'"));
-  assert.ok(telemetry.includes("note.textContent = 'Source : historique VMI+"));
-  assert.ok(telemetry.includes('container.append(note)'));
+  const assistant = await readFile(new URL('../js/modules/assistant-view.js', import.meta.url), 'utf8');
+  assert.ok(assistant.includes('Comprendre ce constat'));
+  assert.ok(assistant.includes('renderVmiAnalysisExplanations'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("'./js/modules/info-tooltips.js'"));
-  assert.ok(sw.includes("vmi-test-v24-cache-43"));
+  assert.ok(sw.includes("vmi-test-v24-cache-46"));
+  assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
 });

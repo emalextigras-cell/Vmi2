@@ -234,13 +234,13 @@ export function summarizeDataQuality(records) {
  * Construit un résumé lisible sans confondre mesures absentes et trames de remplacement.
  * @param {DataQualitySummary} quality Résultat de summarizeDataQuality.
  * @param {{formatNumber?:(value:number)=>string,formatTimestamp?:(timestamp:number)=>string}} [options] Formateurs d'affichage.
- * @returns {{text:string,hasWarnings:boolean}} Texte et état visuel du contrôle qualité.
+ * @returns {{text:string,details:string[],hasWarnings:boolean}} Texte, détails ligne par ligne et état visuel du contrôle qualité.
  */
 export function buildDataQualityMessage(quality, options = {}) {
   const formatNumber = options.formatNumber ?? (value => String(value));
   const formatTimestamp = options.formatTimestamp ?? (timestamp => new Date(timestamp).toLocaleString('fr-FR'));
   if (!quality.total) {
-    return { text: 'Aucun relevé historique dans la période sélectionnée.', hasWarnings: false };
+    return { text: 'Aucun relevé historique dans la période sélectionnée.', details: ['Aucun relevé historique dans la période sélectionnée.'], hasWarnings: false };
   }
 
   const coreMissing = quality.fieldCoverage
@@ -294,6 +294,7 @@ export function buildDataQualityMessage(quality, options = {}) {
 
   return {
     text: parts.join(' '),
+    details: parts,
     hasWarnings: quality.incompleteHygrometricRecords > 0 || quality.placeholderRecords > 0 ||
       quality.invalidValueRecords > 0 || quality.transientSpikes.count > 0
   };
