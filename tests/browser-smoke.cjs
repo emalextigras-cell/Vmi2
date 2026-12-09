@@ -218,10 +218,19 @@ async function main() {
     if (!(await advancedTools.getAttribute('open'))) await advancedTools.locator(':scope > summary').click();
     const technicalPanel = advancedTools.locator('details.card.compact').filter({ hasText: 'Diagnostic technique (à ouvrir si un problème survient)' });
     if (!(await technicalPanel.getAttribute('open'))) await technicalPanel.locator(':scope > summary').click();
-    const jsonDownloadPromise = page.waitForEvent('download');
-    const markdownDownloadPromise = page.waitForEvent('download');
+    const downloadsPromise = new Promise(resolve => {
+      const downloads = [];
+      const onDownload = download => {
+        downloads.push(download);
+        if (downloads.length === 2) {
+          page.off('download', onDownload);
+          resolve(downloads);
+        }
+      };
+      page.on('download', onDownload);
+    });
     await page.locator('#diagExport').click();
-    const downloads = await Promise.all([jsonDownloadPromise, markdownDownloadPromise]);
+    const downloads = await downloadsPromise;
     const jsonDownload = downloads.find(download => download.suggestedFilename().endsWith('.json'));
     const markdownDownload = downloads.find(download => download.suggestedFilename().endsWith('.md'));
     assert.ok(jsonDownload, 'L’export JSON doit être téléchargé.');
