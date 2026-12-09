@@ -81,7 +81,7 @@ export function renderDailyEnergyClimateContext(data,{dailyEnergyClimateContext,
   html+='<tr><td>'+label+'</td><td>'+value(item.estimatedKwh,'kWh')+'<br><small>'+format(item.fanHours)+' h intégrées</small></td><td>'+value(item.averagePowerW,'W')+'</td><td>'+value(item.medianIndoorAbsHumidity,'g/m³')+'</td><td>'+value(item.medianIncomingAbsHumidity,'g/m³')+'</td><td>'+value(item.medianDeltaAbsHumidity,'g/m³')+'</td></tr>';
  }
  html+='</tbody></table></div><p class="note">Lecture : ce tableau met côte à côte des observations des mêmes journées. Il ne démontre pas qu’une puissance plus élevée assèche davantage le logement et ne calcule pas de rendement. L’énergie est estimée à partir du débit et de la courbe constructeur, pas mesurée directement.</p>';
- html+='<details><summary>Critères et limites</summary><ul>'+result.limits.map(item=>'<li>'+item+'</li>').join('')+'</ul></details>';
+ html+='<details class="explanation-details"><summary>Méthode et limites</summary><ul>'+result.limits.map(item=>'<li>'+item+'</li>').join('')+'</ul></details>';
  box.className='advice';
  box.innerHTML=html;
 }
@@ -109,16 +109,16 @@ export function renderWeeklyDiagnostic(data,{weeklyDiagnostic,summarizeWeeklyDia
  if(result.status!=='available'){
   box.className='advice';
   box.innerHTML='<p>Comparaison hebdomadaire non disponible : il faut au moins '+result.minDaysPerWindow+' journées exploitables dans chacune des deux fenêtres de '+result.windowDays+' jours.</p>'+
-   '<ul>'+result.periods.map(period=>'<li><b>'+(period.id==='previous'?'Semaine précédente':'Semaine récente')+'</b> · '+periodLabel(period)+' : '+period.dayCount+' / '+result.minDaysPerWindow+' jours exploitables, '+period.sampleCount+' relevés complets.</li>').join('')+'</ul>'+
+   '<ul>'+result.periods.map(period=>'<li><b>'+(period.id==='previous'?'Semaine précédente':'Semaine récente')+'</b> · '+periodLabel(period)+' : '+period.dayCount+' / '+result.windowDays+' jours exploitables (minimum requis : '+result.minDaysPerWindow+'), '+period.sampleCount+' relevés complets.</li>').join('')+'</ul>'+
    '<p class="note">Les périodes ne sont pas rapprochées lorsqu’une couverture minimale manque. Les trous de plusieurs jours ne sont pas comblés.</p>'+duplicateSummary;
   return;
  }
- let html='<p class="note">Comparaison des deux fenêtres calendaires de '+result.windowDays+' jours, ancrées sur la date du dernier relevé. Chaque journée a le même poids dans les médianes.</p>'+duplicateSummary;
+ let html='<p class="note">Comparaison de deux fenêtres de '+result.windowDays+' jours. Couverture réelle : '+result.periods.map(period=>(period.id==='previous'?'Semaine précédente':'Semaine récente')+' '+period.dayCount+'/'+result.windowDays+' jours exploitables').join(' · ')+'. Chaque journée exploitable a le même poids dans les médianes.</p>'+duplicateSummary;
  html+='<div class="table-wrap"><table><thead><tr><th>Période</th><th>Jours / relevés</th><th>HA intérieure</th><th>HA air entrant</th><th>Écart intérieur − entrant</th><th>HR intérieure</th><th>Température</th><th>Ventilateur estimé</th></tr></thead><tbody>';
  for(const period of result.periods){
   const energy=period.estimatedFanKwh==null?'–':format(period.estimatedFanKwh)+' kWh ('+period.energyCoveredDays+' j)';
   html+='<tr><td>'+(period.id==='previous'?'Précédente':'Récente')+'<br><small>'+periodLabel(period)+'</small></td>'+
-   '<td>'+period.dayCount+' j · '+period.sampleCount+'</td>'+
+   '<td>'+period.dayCount+'/'+result.windowDays+' j exploitables · '+period.sampleCount+' relevés</td>'+
    '<td>'+formatValue(period.medianIndoorHA,'g/m³')+'</td>'+
    '<td>'+formatValue(period.medianIncomingHA,'g/m³')+'</td>'+
    '<td>'+formatValue(period.medianDeltaHA,'g/m³')+'</td>'+
@@ -130,7 +130,7 @@ export function renderWeeklyDiagnostic(data,{weeklyDiagnostic,summarizeWeeklyDia
  const change=result.comparison;
  html+='<h4>Constats entre les deux périodes</h4><ul>'+result.findings.map(item=>'<li><b>'+item.title+'</b> : '+item.text+'</li>').join('')+'</ul>';
  html+='<p class="note">Évolution des médianes : HA intérieure '+formatValue(change.indoorHA,'g/m³')+' · air entrant '+formatValue(change.incomingHA,'g/m³')+' · écart intérieur − entrant '+formatValue(change.deltaHA,'g/m³')+'.</p>';
- html+='<details><summary>Critères et limites de lecture</summary><ul>'+result.limits.map(item=>'<li>'+item+'</li>').join('')+'</ul></details>';
+ html+='<details class="explanation-details"><summary>Méthode et limites</summary><ul>'+result.limits.map(item=>'<li>'+item+'</li>').join('')+'</ul></details>';
  box.className='advice';
  box.innerHTML=html;
 }
