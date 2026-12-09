@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { renderWeeklyDiagnostic } from '../js/modules/energy-analysis-renderer.js';
+import { buildDataQualityMessage } from '../js/modules/data-quality.js';
 
 test('les explications longues sont accessibles dans des sections repliées', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -29,7 +31,7 @@ test('les explications longues sont accessibles dans des sections repliées', as
   }
 
   assert.equal((html.match(/<details class="explanation-details">/g) || []).length, 14,
-    'Les 13 explications progressives doivent toutes être présentes.');
+    'Les 14 explications progressives doivent toutes être présentes.');
 
   assert.match(css, /\.explanation-details\s*\{/);
   assert.match(css, /\.explanation-details>summary/);
@@ -67,4 +69,50 @@ test('les explications longues sont accessibles dans des sections repliées', as
   assert.match(html, /Aucun réglage de vitesse, boost ou vacances n’est envoyé automatiquement\./);
   assert.match(html, /id="dashboardLiveMeasurementStatus"/);
   assert.match(html, /id="dashboardHistoricalMeasurementStatus"/);
+});
+
+
+test('la couverture hebdomadaire réelle reste visible quand une fenêtre est incomplète', () => {
+  const box = { className: '', innerHTML: '' };
+  renderWeeklyDiagnostic([], {
+    weeklyDiagnostic: box,
+    format: value => String(value),
+    analysisContext: {
+      weeklyDiagnostic: {
+        status: 'available',
+        windowDays: 7,
+        periods: [
+          { id: 'previous', start: '2026-11-23', end: '2026-11-29', dayCount: 4, sampleCount: 18 },
+          { id: 'recent', start: '2026-11-30', end: '2026-12-06', dayCount: 7, sampleCount: 31 }
+        ],
+        findings: [],
+        comparison: { indoorHA: null, incomingHA: null, deltaHA: null },
+        duplicateTimestampCount: 0,
+        conflictingTimestampCount: 0,
+        limits: ['Les périodes doivent disposer d’une couverture minimale.']
+      }
+    }
+  });
+  assert.match(box.innerHTML, /4\/7 jours exploitables/);
+  assert.match(box.innerHTML, /7\/7 jours exploitables/);
+  assert.match(box.innerHTML, /Méthode et limites/);
+});
+
+test('le contrôle qualité conserve les détails ligne par ligne pour le bloc replié', () => {
+  const message = buildDataQualityMessage({
+    total: 2,
+    fieldCoverage: [],
+    coreSensorKeys: [],
+    incompleteHygrometricRecords: 0,
+    placeholderRecords: 0,
+    completeHygrometricRecords: 2,
+    hygrometricCoveragePercent: 100,
+    invalidValueRecords: 0,
+    fields: [],
+    transientSpikes: { count: 0, recordCount: 0, candidates: [] },
+    fixedRecords: 0
+  });
+  assert.ok(Array.isArray(message.details));
+  assert.ok(message.details.length > 0);
+  assert.equal(message.text, message.details.join(' '));
 });
