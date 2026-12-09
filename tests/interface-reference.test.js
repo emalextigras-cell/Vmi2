@@ -134,7 +134,9 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
 });
 
-\ntest('l’export de diagnostic IA est accessible, versionné et précaché hors ligne', async () => {
+
+
+test('l’export de diagnostic IA est accessible, versionné et précaché hors ligne', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
