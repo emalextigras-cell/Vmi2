@@ -202,6 +202,11 @@ export function buildAiDiagnosticExport(snapshot = {}, diagnosticType = 'full') 
     return {
       ...common,
       dataQuality: cloneSafe(snapshot.dataQuality ?? null),
+      synchronization: {
+        historySync: cloneSafe(snapshot.diagnostic?.historySync ?? null),
+        backfill: cloneSafe(snapshot.diagnostic?.backfill ?? null),
+        metadata: cloneSafe(snapshot.diagnostic?.metadata ?? null)
+      },
       sourceArchiveFailures: cloneSafe(snapshot.sourceArchiveFailures ?? []),
       datasets: {
         history: cloneSafe(snapshot.datasets?.history ?? []),
@@ -319,6 +324,8 @@ export function formatAiDiagnosticMarkdown(snapshot = {}) {
       '- Relevés admissibles à l’analyse : ' + (quality.eligibleCount ?? 'non disponible'),
       '- Relevés exclus : ' + (quality.excludedCount ?? 'non disponible'),
       '- Exclusions analytiques inter-archives connues : ' + (quality.knownAnalysisExclusions?.count ?? 0),
+      '- Lacune de synchronisation historique signalée : ' + (snapshot.synchronization?.historySync?.integrityGap ? 'oui' : 'non ou non détectée'),
+      '- Lignes annoncées / collectées : ' + (snapshot.synchronization?.historySync?.announcedTotalRows ?? 'non annoncé') + ' / ' + (snapshot.synchronization?.historySync?.collectedRows ?? 'non disponible'),
       '- Période admissible : ' + formatTimestamp(quality.periodStart) + ' → ' + formatTimestamp(quality.periodEnd),
       '- Messages de qualité : ' + (quality.qualityMessage?.text || 'non disponible'),
       '',
