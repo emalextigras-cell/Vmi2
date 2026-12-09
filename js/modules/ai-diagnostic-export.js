@@ -124,7 +124,7 @@ export function renderAiDiagnosticMarkdown(diagnostic) {
     '',
     '- Relevés contrôlés : ' + (quality.total ?? 'non calculé'),
     '- Paires hygrométriques complètes : ' + (quality.completeHygrometricRecords ?? 'non disponible'),
-    '- Paires hygrométriques exploitables : ' + (quality.presentHygrometricRecords ?? 'non disponible'),
+    '- Paires hygrométriques présentes : ' + (quality.presentHygrometricRecords ?? 'non disponible'),
     '- Couverture hygrométrique : ' + (Number.isFinite(quality.hygrometricCoveragePercent) ? quality.hygrometricCoveragePercent + ' %' : 'non disponible'),
     '',
     '## Périmètre d’analyse',
