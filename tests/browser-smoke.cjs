@@ -175,8 +175,12 @@ async function main() {
       if (rubricId === '#reglages' && !(await page.locator('#historyBackfillPanel').getAttribute('open'))) {
         await page.locator('#historyBackfillPanel > summary').click();
       }
-      const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip').first();
-      assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle existe dans la rubrique ${rubricId}.`);
+      if (rubricId === '#reglages') {
+        await page.locator('#technicalDiagnostic > summary').click();
+        await page.locator('#technicalDiagnostic details.assistant-details').last().locator('summary').click();
+      }
+      const rubricTooltip = page.locator(rubricId).locator('details.info-tooltip:visible').first();
+      assert.equal(await rubricTooltip.count(), 1, `Une aide contextuelle visible existe dans la rubrique ${rubricId}.`);
       await rubricTooltip.locator('summary').click();
       await rubricTooltip.locator('.info-tooltip-content').waitFor({ state: 'visible' });
       assert.ok(await rubricTooltip.getAttribute('open') !== null, `L’aide de ${rubricId} s’ouvre.`);
