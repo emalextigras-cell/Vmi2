@@ -139,7 +139,15 @@ async function main() {
     const infoTooltips = page.locator('details.info-tooltip');
     const tooltipCount = await infoTooltips.count();
     const remainingMarkers = await page.locator('[data-info-tooltip]').count();
-    assert.ok(tooltipCount >= 20, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
+    assert.ok(tooltipCount >= 17, `Les textes explicatifs balisés doivent être convertis en info-bulles (trouvées : ${tooltipCount}, marqueurs restants : ${remainingMarkers}).`);
+    const manualSafetyNote = page.locator('#diagnostic > p.note').filter({ hasText: 'Toute modification de réglage reste manuelle.' });
+    const backfillLimitNote = page.locator('#historyBackfillPanel > p.note').filter({ hasText: 'Cette tentative ne certifie jamais que toute la fenêtre a été couverte.' });
+    const importPreviewNote = page.locator('#dataImport > p.note').filter({ hasText: 'l’aperçu détaillé des colonnes et des ambiguïtés avant import reste à développer.' });
+    for (const note of [manualSafetyNote, backfillLimitNote, importPreviewNote]) {
+      assert.equal(await note.count(), 1, 'Chaque avertissement important reste présent une seule fois.');
+      assert.equal(await note.isVisible(), true, 'Chaque avertissement important reste visible sans ouvrir une info-bulle.');
+      assert.equal(await note.locator('xpath=ancestor::details[contains(@class, "info-tooltip")]').count(), 0);
+    }
     const firstTooltip = infoTooltips.first();
     assert.equal(await firstTooltip.getAttribute('open'), null, 'Une info-bulle est fermée par défaut.');
     assert.equal(await firstTooltip.locator('.info-tooltip-content').isVisible(), false);
