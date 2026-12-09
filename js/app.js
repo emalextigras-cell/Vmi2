@@ -1370,10 +1370,10 @@ async function exportAiDiagnostic(){
    sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
   }
   if(includeSources){
-   if(!sourceArchivesLoaded){
+   if(!exportSourceArchivesLoaded){
     sourceArchiveFailures.push({fileName:'Archives sources',error:'Index des archives indisponible ; aucun fichier original inclus.'});
    }else{
-    for(const entry of sourceArchives){
+    for(const entry of exportSourceArchives){
      try{
       const archive=await getSourceArchive(dbStore,entry.id);
       if(!archive)throw new Error('Archive absente du stockage local.');
@@ -1464,7 +1464,7 @@ async function exportAiDiagnostic(){
     analysis,errors:errors.slice(-100).map(sanitizeDeviceText),logs:logLines.slice(-300).map(sanitizeDeviceText),
     commandStatus:$('cmdResult')?.textContent||null,
     sourceArchiveIndexError:sourceArchiveFailures.find(item=>item.fileName==='Index des archives')?.error||null
-   }
+   },
    scientific:{
     period:latestAnalysisMetadata,
     analysisContext:latestAnalysisContext,
