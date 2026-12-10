@@ -21,7 +21,7 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
  *  getLastStateAt: Function, isDownloadActive: Function, isCommandPending: Function,
- *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, onSessionEnd?: Function, now?: Function,
+ *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, onSessionEnd?: Function, onSetupStalled?: Function, onSetupSettled?: Function, now?: Function,
  *  setTimeoutFn?: Function, clearTimeoutFn?: Function,
  *  setIntervalFn?: Function, clearIntervalFn?: Function
  * }} deps
@@ -36,6 +36,8 @@ export function createBluetoothService(deps) {
   const writeTimeoutLatchKey = 'vmi_gatt_write_timeout_requires_manual_connect';
   const connectionTimeoutMs = Number.isFinite(deps.connectionTimeoutMs) && deps.connectionTimeoutMs > 0
     ? deps.connectionTimeoutMs : 30000;
+  const setupStallTimeoutMs = Number.isFinite(deps.setupStallTimeoutMs) && deps.setupStallTimeoutMs > 0
+    ? deps.setupStallTimeoutMs : 45000;
   const disconnectTimeoutMs = Number.isFinite(deps.disconnectTimeoutMs) && deps.disconnectTimeoutMs > 0
     ? deps.disconnectTimeoutMs : 5000;
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
@@ -526,7 +528,8 @@ export function createBluetoothService(deps) {
     let timeoutId = null;
     const setStage = stage => { if (stage) activeConnectionStage = stage; };
     try {
-      const setupRecord = { device: targetDevice, token };
+      const setupStartedAt = now();
+      const setupRecord = { device: targetDevice, token, stalled: false, stallTimer: null };
       pendingSetup = setupRecord;
       const setupPromise = (async () => {
         setStage('gatt.connect');
@@ -547,15 +550,29 @@ export function createBluetoothService(deps) {
         if (!connectionTimedOut || !targetDevice.gatt?.connected || generation !== token + 1) return;
         void closeConnection('Connexion GATT tardive fermée.');
       };
-      setupPromise.then(
-        () => {
-          if (pendingSetup === setupRecord) pendingSetup = null;
-          closeLateConnection();
-        },
-        () => {
-          if (pendingSetup === setupRecord) pendingSetup = null;
-          closeLateConnection();
+      const releasePendingSetup = () => {
+        clearTimeoutFn(setupRecord.stallTimer);
+        setupRecord.stallTimer = null;
+        if (pendingSetup === setupRecord) {
+          pendingSetup = null;
+          deps.onSetupSettled?.();
         }
+      };
+      setupRecord.stallTimer = setTimeoutFn(() => {
+        if (pendingSetup !== setupRecord || setupRecord.stalled) return;
+        setupRecord.stalled = true;
+        const details = {
+          timeoutMs: setupStallTimeoutMs,
+          elapsedMs: Math.max(0, now() - setupStartedAt),
+          stage: activeConnectionStage
+        };
+        deps.onDiagnostic?.('gatt_setup_stalled', details);
+        deps.onSetupStalled?.(details);
+      }, setupStallTimeoutMs);
+      // Le verrou ne se libère qu'à la résolution ou au rejet réel de l'opération Web Bluetooth.
+      setupPromise.then(
+        () => { releasePendingSetup(); closeLateConnection(); },
+        () => { releasePendingSetup(); closeLateConnection(); }
       );
       const ready = await Promise.race([setupPromise, timeoutPromise]);
       if (!ready || !isCurrent()) {
@@ -612,7 +629,7 @@ export function createBluetoothService(deps) {
 
   async function connectBLE() {
     if (pendingSetup?.device) {
-      deps.setStatus('Une opération GATT précédente est toujours en attente. Attends sa résolution ; si elle ne se termine pas, recharge l’application avant de réessayer.');
+      deps.setStatus('Une opération GATT précédente est toujours en attente. Attends sa résolution ; si elle reste bloquée, utilise le bouton « Recharger l’application » lorsqu’il apparaît.');
       return;
     }
     if (closingDevice) {
