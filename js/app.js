@@ -431,6 +431,7 @@ function onNotification(ev){
 bluetoothService=createBluetoothService({
  sleep,
  onSessionStart:()=>{bleDiagnosticTracker.reset();refreshTechnicalDiagnostic();},
+ onSessionEnd:()=>{bleDiagnosticTracker.finish();refreshTechnicalDiagnostic();},
  onDiagnostic:(category,metadata)=>{bleDiagnosticTracker.record(category,metadata);refreshTechnicalDiagnostic();},
  setStatus,
  log,
