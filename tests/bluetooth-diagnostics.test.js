@@ -29,6 +29,30 @@ test('compte les catégories connues et remet à zéro chaque nouvelle session',
   assert.ok(Object.values(snapshot.counters).every(value => value === 0));
 });
 
+test('fige la durée du diagnostic à la fin de session', () => {
+  let now = 1000;
+  const tracker = createBleDiagnosticTracker({ now: () => now });
+  tracker.record('gatt_notifications_start', { channel: 'telemetry' });
+  now = 3500;
+  const ended = tracker.finish();
+
+  assert.equal(ended.durationMs, 2500);
+  assert.equal(ended.endedAt, 3500);
+
+  now = 9000;
+  tracker.record('gatt_disconnect_confirmed', { source: 'test' });
+  const snapshot = tracker.snapshot();
+  assert.equal(snapshot.durationMs, 2500, 'la durée ne doit plus évoluer après la fermeture');
+  assert.equal(snapshot.endedAt, 3500);
+  assert.equal(snapshot.events.at(-1).offsetMs, 2500, 'un événement tardif ne dépasse pas la durée figée');
+  assert.equal(tracker.finish().durationMs, 2500, 'finish est idempotent');
+
+  now = 12000;
+  tracker.reset();
+  assert.equal(tracker.snapshot().durationMs, 0);
+  assert.equal(tracker.snapshot().endedAt, null);
+});
+
 test('ignore les catégories inconnues et borne le journal circulaire', () => {
   let now = 0;
   const tracker = createBleDiagnosticTracker({ now: () => now++, maxEvents: 2 });
