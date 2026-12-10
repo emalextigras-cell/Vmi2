@@ -21,7 +21,7 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
  *  getLastStateAt: Function, isDownloadActive: Function, isCommandPending: Function,
- *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, now?: Function,
+ *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, onSessionEnd?: Function, now?: Function,
  *  setTimeoutFn?: Function, clearTimeoutFn?: Function,
  *  setIntervalFn?: Function, clearIntervalFn?: Function
  * }} deps
@@ -295,11 +295,6 @@ export function createBluetoothService(deps) {
     const wasConnecting = connectionRequestPending;
     connectionRequestPending = false;
     if (wasConnecting) deps.onManualConnectSettled(false);
-    if (pendingSetup?.device === targetDevice) {
-      // Toute confirmation de fermeture libère l'ancien setup, même si Android
-      // n'a pas émis gattserverdisconnected mais expose déjà connected === false.
-      pendingSetup = null;
-    }
     intentionalDisconnect = false;
     deps.onDiagnostic?.('gatt_disconnect_confirmed', {
       source,
@@ -307,6 +302,7 @@ export function createBluetoothService(deps) {
     });
     if (closeStatusMessage) deps.setStatus(closeStatusMessage);
     closeStatusMessage = null;
+    deps.onSessionEnd?.();
     const resolve = closeResolve;
     closeResolve = null;
     closePromise = null;
@@ -318,6 +314,7 @@ export function createBluetoothService(deps) {
     const targetDevice = device;
     if (!targetDevice?.gatt) {
       cleanupConnection();
+      deps.onSessionEnd?.();
       deps.setStatus(statusMessage);
       return Promise.resolve(true);
     }
@@ -596,7 +593,8 @@ export function createBluetoothService(deps) {
   }
 
   function onDisconnect() {
-    if (pendingSetup?.device === device) pendingSetup = null;
+    // Ne libère pas pendingSetup ici : l'opération Web Bluetooth peut encore
+    // être pendante malgré la déconnexion. Son propre then/catch libère le verrou.
     const wasConnecting = connectionRequestPending;
     connectionRequestPending = false;
     if (wasConnecting) deps.onManualConnectSettled(false);
@@ -609,11 +607,12 @@ export function createBluetoothService(deps) {
       return;
     }
     deps.setStatus('Connexion perdue. Appuie sur « Se connecter » pour reprendre.');
+    deps.onSessionEnd?.();
   }
 
   async function connectBLE() {
     if (pendingSetup?.device) {
-      deps.setStatus('Une opération GATT précédente n’est pas terminée. Attends sa résolution ou recharge l’application avant de réessayer.');
+      deps.setStatus('Une opération GATT précédente est toujours en attente. Attends sa résolution ; si elle ne se termine pas, recharge l’application avant de réessayer.');
       return;
     }
     if (closingDevice) {
