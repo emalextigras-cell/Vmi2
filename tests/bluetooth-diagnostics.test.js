@@ -40,7 +40,7 @@ test('fige la durée du diagnostic à la fin de session', () => {
   assert.equal(ended.endedAt, 3500);
 
   now = 9000;
-  tracker.record('gatt_disconnect_confirmed', { source: 'test' });
+  tracker.record('gatt_notifications_error', { stage: 'notifications.telemetry' });
   const snapshot = tracker.snapshot();
   assert.equal(snapshot.durationMs, 2500, 'la durée ne doit plus évoluer après la fermeture');
   assert.equal(snapshot.endedAt, 3500);
