@@ -90,6 +90,7 @@ function sanitizeMetadata(metadata = {}) {
 export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = {}) {
   const eventLimit = Number.isInteger(maxEvents) ? Math.max(1, Math.min(100, maxEvents)) : 40;
   let startedAt = now();
+  let endedAt = null;
   let totalEvents = 0;
   let counters = createCounters();
   let events = [];
@@ -101,6 +102,7 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
 
   function reset() {
     startedAt = now();
+    endedAt = null;
     totalEvents = 0;
     counters = createCounters();
     events = [];
@@ -111,8 +113,9 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
     if (!Object.hasOwn(BLE_DIAGNOSTIC_CATEGORIES, category)) return false;
     counters[category] = Math.min(MAX_COUNTER, counters[category] + 1);
     totalEvents = Math.min(MAX_COUNTER, totalEvents + 1);
+    const eventTime = endedAt === null ? now() : Math.min(now(), endedAt);
     const event = {
-      offsetMs: Math.max(0, now() - startedAt),
+      offsetMs: Math.max(0, eventTime - startedAt),
       category,
       ...sanitizeMetadata(metadata)
     };
@@ -122,10 +125,16 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
     return true;
   }
 
+  function finish() {
+    if (endedAt === null) endedAt = Math.max(startedAt, now());
+    return snapshot();
+  }
+
   function snapshot() {
-    const currentTime = now();
+    const currentTime = endedAt === null ? now() : endedAt;
     return {
       startedAt,
+      endedAt,
       durationMs: Math.max(0, currentTime - startedAt),
       totalEvents,
       counters: { ...counters },
@@ -134,7 +143,7 @@ export function createBleDiagnosticTracker({ now = Date.now, maxEvents = 40 } = 
     };
   }
 
-  return { reset, record, snapshot };
+  return { reset, record, finish, snapshot };
 }
 
 export function formatBleDiagnosticSnapshot(snapshot = {}) {
