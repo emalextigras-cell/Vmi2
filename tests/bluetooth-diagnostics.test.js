@@ -53,6 +53,34 @@ test('fige la durée du diagnostic à la fin de session', () => {
   assert.equal(tracker.snapshot().endedAt, null);
 });
 
+test('conserve les métadonnées d’un blocage GATT survenu après la fin de session', () => {
+  let now = 1000;
+  const tracker = createBleDiagnosticTracker({ now: () => now });
+
+  tracker.record('gatt_notifications_start', { channel: 'telemetry' });
+  now = 3500;
+  const ended = tracker.finish();
+  assert.equal(ended.durationMs, 2500);
+
+  now = 46000;
+  tracker.record('gatt_setup_stalled', {
+    timeoutMs: 45000,
+    elapsedMs: 45000,
+    stage: 'notifications.telemetry'
+  });
+
+  const snapshot = tracker.snapshot();
+  const event = snapshot.lastByCategory.gatt_setup_stalled;
+
+  assert.equal(snapshot.durationMs, 2500, 'la durée de session reste figée');
+  assert.equal(snapshot.endedAt, 3500);
+  assert.equal(event.offsetMs, 2500, 'offsetMs est plafonné à la durée de session');
+  assert.equal(event.elapsedMs, 45000, 'le délai réel du blocage reste conservé');
+  assert.equal(event.timeoutMs, 45000, 'le seuil de timeout reste conservé');
+  assert.equal(event.stage, 'notifications.telemetry', 'l’étape GATT reste conservée');
+  assert.equal(snapshot.events.at(-1).offsetMs, 2500);
+});
+
 test('diagnostique une opération GATT bloquée sans exposer de donnée sensible', () => {
   const tracker = createBleDiagnosticTracker({ now: () => 46000 });
   tracker.record('gatt_setup_stalled', {
