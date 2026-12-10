@@ -11,6 +11,7 @@ on:
       - 'css/**'
       - 'js/**'
       - 'vendor/**'
+      - 'docs/ble-notification-probe.html'
       - '.github/workflows/deploy-vmi2-pages.yml'
   workflow_dispatch:
 
@@ -43,6 +44,8 @@ jobs:
           mkdir -p _site
           cp index.html manifest.json sw.js _site/
           cp -R css js vendor _site/
+          mkdir -p _site/ble-probe
+          cp docs/ble-notification-probe.html _site/ble-probe/index.html
           touch _site/.nojekyll
 
       - name: Téléverser l'application
