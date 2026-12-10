@@ -16,12 +16,12 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  *  navigatorRef?: {bluetooth?: {requestDevice: Function, getDevices?: Function}},
  *  storageRef?: {getItem: Function, setItem: Function},
  *  sessionStorageRef?: {getItem: Function, setItem: Function, removeItem: Function} | null,
- *  writeTimeoutMs?: number, connectionTimeoutMs?: number, disconnectTimeoutMs?: number, sleep: Function,
+ *  writeTimeoutMs?: number, connectionTimeoutMs?: number, disconnectTimeoutMs?: number, setupStallTimeoutMs?: number, sleep: Function,
  *  setStatus: Function, log: Function, showError: Function,
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
  *  getLastStateAt: Function, isDownloadActive: Function, isCommandPending: Function,
- *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, now?: Function,
+ *  onAutoHistory: Function, onDiagnostic?: Function, onSessionStart?: Function, onSessionEnd?: Function, onSetupStalled?: Function, onSetupSettled?: Function, now?: Function,
  *  setTimeoutFn?: Function, clearTimeoutFn?: Function,
  *  setIntervalFn?: Function, clearIntervalFn?: Function
  * }} deps
@@ -36,6 +36,8 @@ export function createBluetoothService(deps) {
   const writeTimeoutLatchKey = 'vmi_gatt_write_timeout_requires_manual_connect';
   const connectionTimeoutMs = Number.isFinite(deps.connectionTimeoutMs) && deps.connectionTimeoutMs > 0
     ? deps.connectionTimeoutMs : 30000;
+  const setupStallTimeoutMs = Number.isFinite(deps.setupStallTimeoutMs) && deps.setupStallTimeoutMs > 0
+    ? deps.setupStallTimeoutMs : 45000;
   const disconnectTimeoutMs = Number.isFinite(deps.disconnectTimeoutMs) && deps.disconnectTimeoutMs > 0
     ? deps.disconnectTimeoutMs : 5000;
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
@@ -295,11 +297,6 @@ export function createBluetoothService(deps) {
     const wasConnecting = connectionRequestPending;
     connectionRequestPending = false;
     if (wasConnecting) deps.onManualConnectSettled(false);
-    if (pendingSetup?.device === targetDevice) {
-      // Toute confirmation de fermeture libère l'ancien setup, même si Android
-      // n'a pas émis gattserverdisconnected mais expose déjà connected === false.
-      pendingSetup = null;
-    }
     intentionalDisconnect = false;
     deps.onDiagnostic?.('gatt_disconnect_confirmed', {
       source,
@@ -307,6 +304,7 @@ export function createBluetoothService(deps) {
     });
     if (closeStatusMessage) deps.setStatus(closeStatusMessage);
     closeStatusMessage = null;
+    deps.onSessionEnd?.();
     const resolve = closeResolve;
     closeResolve = null;
     closePromise = null;
@@ -318,6 +316,7 @@ export function createBluetoothService(deps) {
     const targetDevice = device;
     if (!targetDevice?.gatt) {
       cleanupConnection();
+      deps.onSessionEnd?.();
       deps.setStatus(statusMessage);
       return Promise.resolve(true);
     }
@@ -529,7 +528,8 @@ export function createBluetoothService(deps) {
     let timeoutId = null;
     const setStage = stage => { if (stage) activeConnectionStage = stage; };
     try {
-      const setupRecord = { device: targetDevice, token };
+      const setupStartedAt = now();
+      const setupRecord = { device: targetDevice, token, stalled: false, stallTimer: null };
       pendingSetup = setupRecord;
       const setupPromise = (async () => {
         setStage('gatt.connect');
@@ -550,15 +550,29 @@ export function createBluetoothService(deps) {
         if (!connectionTimedOut || !targetDevice.gatt?.connected || generation !== token + 1) return;
         void closeConnection('Connexion GATT tardive fermée.');
       };
-      setupPromise.then(
-        () => {
-          if (pendingSetup === setupRecord) pendingSetup = null;
-          closeLateConnection();
-        },
-        () => {
-          if (pendingSetup === setupRecord) pendingSetup = null;
-          closeLateConnection();
+      const releasePendingSetup = () => {
+        clearTimeoutFn(setupRecord.stallTimer);
+        setupRecord.stallTimer = null;
+        if (pendingSetup === setupRecord) {
+          pendingSetup = null;
+          deps.onSetupSettled?.();
         }
+      };
+      setupRecord.stallTimer = setTimeoutFn(() => {
+        if (pendingSetup !== setupRecord || setupRecord.stalled) return;
+        setupRecord.stalled = true;
+        const details = {
+          timeoutMs: setupStallTimeoutMs,
+          elapsedMs: Math.max(0, now() - setupStartedAt),
+          stage: activeConnectionStage
+        };
+        deps.onDiagnostic?.('gatt_setup_stalled', details);
+        deps.onSetupStalled?.(details);
+      }, setupStallTimeoutMs);
+      // Le verrou ne se libère qu'à la résolution ou au rejet réel de l'opération Web Bluetooth.
+      setupPromise.then(
+        () => { releasePendingSetup(); closeLateConnection(); },
+        () => { releasePendingSetup(); closeLateConnection(); }
       );
       const ready = await Promise.race([setupPromise, timeoutPromise]);
       if (!ready || !isCurrent()) {
@@ -596,7 +610,8 @@ export function createBluetoothService(deps) {
   }
 
   function onDisconnect() {
-    if (pendingSetup?.device === device) pendingSetup = null;
+    // Ne libère pas pendingSetup ici : l'opération Web Bluetooth peut encore
+    // être pendante malgré la déconnexion. Son propre then/catch libère le verrou.
     const wasConnecting = connectionRequestPending;
     connectionRequestPending = false;
     if (wasConnecting) deps.onManualConnectSettled(false);
@@ -609,11 +624,12 @@ export function createBluetoothService(deps) {
       return;
     }
     deps.setStatus('Connexion perdue. Appuie sur « Se connecter » pour reprendre.');
+    deps.onSessionEnd?.();
   }
 
   async function connectBLE() {
     if (pendingSetup?.device) {
-      deps.setStatus('Une opération GATT précédente n’est pas terminée. Attends sa résolution ou recharge l’application avant de réessayer.');
+      deps.setStatus('Une opération GATT précédente est toujours en attente. Attends sa résolution ; si elle reste bloquée, utilise le bouton « Recharger l’application » lorsqu’il apparaît.');
       return;
     }
     if (closingDevice) {

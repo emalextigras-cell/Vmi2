@@ -430,7 +430,14 @@ function onNotification(ev){
 }
 bluetoothService=createBluetoothService({
  sleep,
- onSessionStart:()=>{bleDiagnosticTracker.reset();refreshTechnicalDiagnostic();},
+ onSessionStart:()=>{$('reloadAfterBleStall').hidden=true;bleDiagnosticTracker.reset();refreshTechnicalDiagnostic();},
+ onSetupStalled:details=>{
+  $('reloadAfterBleStall').hidden=false;
+  setStatus('Une opération GATT reste en attente depuis '+Math.round(details.elapsedMs/1000)+' s. Recharge l’application pour réinitialiser cette tentative.');
+  log('Opération GATT toujours en attente après '+details.elapsedMs+' ms ; le verrou est conservé.');
+ },
+ onSetupSettled:()=>{$('reloadAfterBleStall').hidden=true;},
+ onSessionEnd:()=>{bleDiagnosticTracker.finish();refreshTechnicalDiagnostic();},
  onDiagnostic:(category,metadata)=>{bleDiagnosticTracker.record(category,metadata);refreshTechnicalDiagnostic();},
  setStatus,
  log,
@@ -511,6 +518,7 @@ function updateLiveMetrics(){
 
 $('conn').onclick=()=>bluetoothService.connectBLE();
 $('disc').onclick=()=>bluetoothService.disconnect();
+$('reloadAfterBleStall').onclick=()=>window.location.reload();
 
 /* Boutons de commande : une commande à la fois, avec vérification de l'état renvoyé par la VMI */
 const EXPECT={24:v=>['vit',v+1,'Mode manuel '+(v+1)],25:v=>['boost',v,'Boost '+(v?'activé':'arrêté')],26:v=>['hol',v>0,'Mode vacances '+(v?`${v} jour(s)`:'arrêté')]};
