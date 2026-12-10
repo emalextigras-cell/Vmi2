@@ -16,7 +16,7 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  *  navigatorRef?: {bluetooth?: {requestDevice: Function, getDevices?: Function}},
  *  storageRef?: {getItem: Function, setItem: Function},
  *  sessionStorageRef?: {getItem: Function, setItem: Function, removeItem: Function} | null,
- *  writeTimeoutMs?: number, connectionTimeoutMs?: number, disconnectTimeoutMs?: number, sleep: Function,
+ *  writeTimeoutMs?: number, connectionTimeoutMs?: number, disconnectTimeoutMs?: number, setupStallTimeoutMs?: number, sleep: Function,
  *  setStatus: Function, log: Function, showError: Function,
  *  onNotification: Function, onSessionCleanup: Function, onConnected: Function,
  *  onManualConnectRequested: Function, onManualConnectSettled: Function,
