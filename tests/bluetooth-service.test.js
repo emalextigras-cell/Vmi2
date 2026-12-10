@@ -634,7 +634,7 @@ test('enregistre une erreur GATT d’écriture avec le registre sans conserver l
   assert.equal(JSON.stringify(h.diagnostics).includes('77'), false);
 });
 
-test('un timeout de connexion GATT libère la demande et permet une nouvelle tentative manuelle', async () => {
+test('un timeout avec opération GATT toujours pendante impose un rechargement avant reprise', async () => {
   const characteristic = {
     properties: { write: true },
     addEventListener() {},
@@ -678,8 +678,13 @@ test('un timeout de connexion GATT libère la demande et permet une nouvelle ten
 
   shouldHang = false;
   await h.service.connectBLE();
-  assert.equal(h.connectCalls, 2, 'une nouvelle action manuelle doit pouvoir retenter la connexion');
-  assert.equal(h.device.gatt.connected, true);
+  assert.equal(h.connectCalls, 1, 'aucune seconde opération ne doit démarrer tant que la première promesse est pendante');
+  assert.ok(h.statuses.some(status => status.includes('recharge l’application')));
+
+  const reloaded = makeService({ server });
+  await reloaded.service.connectBLE();
+  assert.equal(reloaded.connectCalls, 1, 'un nouveau contexte après rechargement peut reprendre la connexion');
+  assert.equal(reloaded.device.gatt.connected, true);
 });
 
 test('une connexion GATT qui se résout après expiration est immédiatement refermée', async () => {
@@ -910,7 +915,7 @@ for (const blockedStage of [
 
 
 // Régression Android/Web Bluetooth : l'état GATT peut passer à false sans livrer l'événement attendu.
-test('libère un setup en attente quand le watchdog constate GATT déjà déconnecté', async () => {
+test('le watchdog confirme la fermeture mais conserve le verrou tant que startNotifications reste pendante', async () => {
   let rejectFirstNotifications;
   let notificationsCalls = 0;
   let signalFirstNotifications;
@@ -945,16 +950,18 @@ test('libère un setup en attente quand le watchdog constate GATT déjà déconn
   assert.equal(await closing, true, 'l’état GATT déconnecté confirme la fermeture');
 
   await h.service.connectBLE();
-  assert.equal(h.connectCalls, 2, 'le setup précédent ne doit pas bloquer une nouvelle connexion');
-  assert.equal(h.service.connected(), true);
+  assert.equal(h.connectCalls, 1, 'le setup pendant bloque une nouvelle connexion même après fermeture confirmée');
+  assert.ok(h.statuses.some(status => status.includes('opération GATT précédente est toujours en attente')));
   assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être libéré après fermeture confirmée');
 
   rejectFirstNotifications(new Error('ancienne activation annulée'));
   await firstConnection;
-  assert.equal(h.service.connected(), true, 'l’ancienne promesse ne doit pas affecter la nouvelle session');
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'la résolution de l’ancienne promesse autorise la reprise');
+  assert.equal(h.service.connected(), true);
 });
 
-test('libère le setup en attente après une déconnexion GATT inattendue', async () => {
+test('une déconnexion inattendue conserve le verrou jusqu’à la fin de l’ancienne opération', async () => {
   let rejectFirstNotifications;
   let notificationsCalls = 0;
   let signalFirstNotifications;
@@ -986,11 +993,13 @@ test('libère le setup en attente après une déconnexion GATT inattendue', asyn
   h.listeners.get('gattserverdisconnected')?.();
   await h.service.connectBLE();
 
-  assert.equal(h.connectCalls, 2, 'la déconnexion inattendue confirmée doit libérer le verrou du setup');
-  assert.equal(h.service.connected(), true);
+  assert.equal(h.connectCalls, 1, 'une déconnexion inattendue ne libère pas le verrou tant que la promesse reste pendante');
+  assert.ok(h.statuses.some(status => status.includes('opération GATT précédente est toujours en attente')));
   assert.ok(h.manualConnectSettled.includes(false), 'le bouton doit être libéré dès la déconnexion inattendue');
 
   rejectFirstNotifications(new Error('ancienne activation annulée'));
   await firstConnection;
-  assert.equal(h.service.connected(), true, 'la résolution tardive ne doit pas fermer la nouvelle session');
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'la résolution de l’ancienne opération autorise la reprise');
+  assert.equal(h.service.connected(), true);
 });
