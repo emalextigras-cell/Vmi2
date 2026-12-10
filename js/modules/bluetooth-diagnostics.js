@@ -14,6 +14,7 @@ export const BLE_DIAGNOSTIC_CATEGORIES = Object.freeze({
   history_gap: 'Lacunes du flux historique',
   response_timeout: 'Timeouts de réponse',
   gatt_connect_error: 'Erreurs de connexion GATT',
+  gatt_setup_stalled: 'Opérations GATT bloquées',
   gatt_notifications_start: 'Débuts d’activation des notifications',
   gatt_notifications_ready: 'Notifications activées',
   gatt_notifications_late: 'Résolutions tardives des notifications',
