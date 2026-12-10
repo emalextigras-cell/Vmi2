@@ -220,7 +220,7 @@ test('une déconnexion manuelle conserve l’écouteur jusqu’à confirmation G
   assert.equal(h.connectCalls, 2);
 });
 
-test('permet une nouvelle connexion après fermeture confirmée malgré startNotifications encore en attente', async () => {
+test('bloque une nouvelle connexion tant que startNotifications de l’ancienne session reste en attente', async () => {
   let rejectNotifications;
   let signalNotificationsStarted;
   const notificationsStarted = new Promise(resolve => { signalNotificationsStarted = resolve; });
@@ -248,12 +248,14 @@ test('permet une nouvelle connexion après fermeture confirmée malgré startNot
 
   await h.service.disconnect();
   await h.service.connectBLE();
-  assert.equal(h.connectCalls, 2, 'la déconnexion GATT confirmée autorise une nouvelle session');
-  assert.equal(h.service.connected(), true);
+  assert.equal(h.connectCalls, 1, 'la fermeture GATT seule ne suffit pas tant que startNotifications est pendante');
+  assert.ok(h.statuses.some(status => status.includes('opération GATT précédente est toujours en attente')));
 
   rejectNotifications(new Error('opération GATT annulée après déconnexion'));
   await firstConnection;
-  assert.equal(h.service.connected(), true, 'la résolution tardive de l’ancienne session ne doit pas fermer la nouvelle');
+  await h.service.connectBLE();
+  assert.equal(h.connectCalls, 2, 'une nouvelle tentative est permise après résolution de l’ancienne promesse');
+  assert.equal(h.service.connected(), true);
   assert.equal(h.device.gatt.connected, true);
   assert.equal(h.disconnectCalls, 1);
 });
