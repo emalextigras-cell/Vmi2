@@ -343,12 +343,15 @@ test('signale un setup GATT bloqué après 45 s sans libérer le verrou', async 
   let now = 1000;
   let rejectNotifications;
   let signalNotificationsStarted;
+  let notificationsCalls = 0;
   const notificationsStarted = new Promise(resolve => { signalNotificationsStarted = resolve; });
   const characteristic = {
     properties: { write: true, notify: true },
     addEventListener() {},
     removeEventListener() {},
     startNotifications() {
+      notificationsCalls++;
+      if (notificationsCalls > 1) return Promise.resolve();
       signalNotificationsStarted();
       return new Promise((resolve, reject) => { rejectNotifications = reject; });
     },
@@ -829,7 +832,7 @@ test('un timeout avec opération GATT toujours pendante impose un rechargement a
   shouldHang = false;
   await h.service.connectBLE();
   assert.equal(h.connectCalls, 1, 'aucune seconde opération ne doit démarrer tant que la première promesse est pendante');
-  assert.ok(h.statuses.some(status => status.includes('recharge l’application')));
+  assert.ok(h.statuses.some(status => status.includes('Recharger l’application')));
 
   const reloaded = makeService({ server });
   await reloaded.service.connectBLE();
