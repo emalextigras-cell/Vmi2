@@ -53,6 +53,25 @@ test('fige la durée du diagnostic à la fin de session', () => {
   assert.equal(tracker.snapshot().endedAt, null);
 });
 
+test('diagnostique une opération GATT bloquée sans exposer de donnée sensible', () => {
+  const tracker = createBleDiagnosticTracker({ now: () => 46000 });
+  tracker.record('gatt_setup_stalled', {
+    timeoutMs: 45000,
+    elapsedMs: 45000,
+    stage: 'notifications.telemetry',
+    deviceId: 'private-device-id'
+  });
+  const snapshot = tracker.snapshot();
+
+  assert.equal(snapshot.counters.gatt_setup_stalled, 1);
+  assert.equal(snapshot.lastByCategory.gatt_setup_stalled.timeoutMs, 45000);
+  assert.equal(snapshot.lastByCategory.gatt_setup_stalled.elapsedMs, 45000);
+  assert.equal(snapshot.lastByCategory.gatt_setup_stalled.stage, 'notifications.telemetry');
+  assert.doesNotMatch(JSON.stringify(snapshot), /private-device-id|deviceId/);
+  assert.match(formatBleDiagnosticSnapshot(snapshot), /Opérations GATT bloquées : 1/);
+  assert.match(formatBleDiagnosticSnapshot(snapshot), /45000 ms/);
+});
+
 test('ignore les catégories inconnues et borne le journal circulaire', () => {
   let now = 0;
   const tracker = createBleDiagnosticTracker({ now: () => now++, maxEvents: 2 });
