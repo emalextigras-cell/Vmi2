@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vmi-test-v24-cache-47';
+const CACHE_NAME = 'vmi-test-v24-cache-48';
 const CACHE_PREFIX = 'vmi-test-';
 const APP_SHELL = [
   './',
@@ -50,6 +50,7 @@ const APP_SHELL = [
   './js/modules/numeric-utils.js',
   './js/modules/diagnostic-confidence.js',
   './js/modules/technical-diagnostic.js',
+  './js/modules/ai-diagnostic-export.js',
   './js/modules/energy-climate.js',
   './js/modules/energy-estimate.js',
   './js/modules/energy-readiness-renderer.js',
