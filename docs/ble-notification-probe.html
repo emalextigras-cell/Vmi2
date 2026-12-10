@@ -107,9 +107,9 @@
         connectButton.disabled = true;
         disconnectButton.disabled = true;
         setStatus('Ouverture du sélecteur Bluetooth…');
-        log('Demande d’accès au périphérique (filtre sur le service télémétrie).');
+        log('Demande d’accès au périphérique (tous les appareils ; service télémétrie autorisé pour la découverte GATT).');
         try {
-          device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_TELEMETRY] }] });
+          device = await navigator.bluetooth.requestDevice({\n            acceptAllDevices: true,\n            optionalServices: [SERVICE_TELEMETRY]\n          });
           if (thisSession !== session) return;
           device.addEventListener('gattserverdisconnected', onDisconnected);
           setStatus('Connexion GATT…');
