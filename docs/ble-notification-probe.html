@@ -48,13 +48,14 @@
   </div>
   <h2>Journal du test</h2>
   <pre id="log" aria-live="polite">Aucun événement pour le moment.</pre>
-  <p class="small">Confidentialité : aucun identifiant Bluetooth, nom de périphérique, octet, contenu de trame ou valeur de capteur n'est affiché ni transmis. Seuls les étapes, durées, propriétés de la caractéristique, présence/lecture du CCCD et compteurs d'événements sont consignés localement dans cette page.</p>
+  <p class="small">Confidentialité : aucun identifiant Bluetooth ni aucune donnée n'est transmis. Les valeurs des notifications sont affichées localement : les 20 premières trames exposent leurs octets, leur type, leur longueur déclarée et le contrôle XOR. Les échanges ATT/HCI de bas niveau restent masqués par Web Bluetooth.</p>
   <script>
     (() => {
       'use strict';
       const SERVICE_TELEMETRY = '0003cab5-0000-1000-8000-00805f9b0131';
       const CHARACTERISTIC_TELEMETRY = '0003caa2-0000-1000-8000-00805f9b0131';
       const CCCD_UUID = '00002902-0000-1000-8000-00805f9b34fb';
+      const MAX_RAW_FRAME_LOGS = 20;
       const connectButton = document.querySelector('#connect');
       const disconnectButton = document.querySelector('#disconnect');
       const clearButton = document.querySelector('#clear');
@@ -68,6 +69,8 @@
       let activationStartedAt = 0;
       let activationPending = false;
       let notificationCount = 0;
+      let rawFrameLogCount = 0;
+      let rawFrameLogLimitReached = false;
       let elapsedTimer = null;
       let thirtySecondNoticeWritten = false;
 
@@ -96,6 +99,27 @@
         });
         return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
       }
+      function formatHex(bytes) {
+        return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(' ');
+      }
+      function describeRawFrame(bytes) {
+        if (bytes.length < 5 || bytes[0] !== 0xA5 || bytes[1] !== 0xB6) {
+          return 'en-tête VMI absent · ' + bytes.length + ' octet(s)';
+        }
+        const type = bytes[2];
+        const frameLength = bytes[4] + 6;
+        if (frameLength < 6 || frameLength > bytes.length) {
+          return 'type=0x' + type.toString(16).padStart(2, '0') +
+            ' · longueur déclarée=' + frameLength + '/' + bytes.length +
+            ' · XOR non vérifiable';
+        }
+        let checksum = 0;
+        for (let i = 2; i < frameLength - 2; i++) checksum ^= bytes[i];
+        const checksumOk = checksum === bytes[frameLength - 1];
+        return 'type=0x' + type.toString(16).padStart(2, '0') +
+          ' · longueur déclarée=' + frameLength + '/' + bytes.length +
+          ' · XOR=' + (checksumOk ? 'OK' : 'KO');
+      }
       function updateButtons() {
         const connected = Boolean(device && device.gatt && device.gatt.connected);
         connectButton.disabled = !window.isSecureContext || !navigator.bluetooth || !navigator.bluetooth.requestDevice || connected;
@@ -114,6 +138,8 @@
         if ((device && device.gatt && device.gatt.connected) || activationPending) return;
         const thisSession = ++session;
         notificationCount = 0;
+        rawFrameLogCount = 0;
+        rawFrameLogLimitReached = false;
         thirtySecondNoticeWritten = false;
         connectButton.disabled = true;
         disconnectButton.disabled = true;
@@ -144,11 +170,18 @@
           }
           log('Inspection CCCD en lecture seule (UUID 0x2902) — aucune écriture.');
           const descriptorStartedAt = performance.now();
+          let descriptor = null;
+          let inspectionTimedOut = false;
           try {
-            const descriptor = await withTimeout(
+            descriptor = await withTimeout(
               characteristic.getDescriptor(CCCD_UUID), 5000, 'Découverte du descripteur CCCD'
             );
             log('Descripteur CCCD découvert en ' + Math.round(performance.now() - descriptorStartedAt) + ' ms.');
+          } catch (error) {
+            log('Découverte CCCD impossible : ' + (error && error.name ? error.name : 'Error') + ' — ' + (error && error.message ? error.message : 'aucun détail') + '.');
+            inspectionTimedOut = Boolean(error && error.name === 'TimeoutError');
+          }
+          if (descriptor && !inspectionTimedOut) {
             try {
               const descriptorValue = await withTimeout(descriptor.readValue(), 5000, 'Lecture du descripteur CCCD');
               const bytes = [];
@@ -159,14 +192,28 @@
               log('Lecture CCCD réussie en ' + Math.round(performance.now() - descriptorStartedAt) + ' ms : [' + bytes.join(' ') + '], notifications=' + ((flags & 0x01) ? 'ON' : 'OFF') + ', indications=' + ((flags & 0x02) ? 'ON' : 'OFF') + '.');
             } catch (error) {
               log('CCCD présent, mais lecture impossible : ' + (error && error.name ? error.name : 'Error') + ' — ' + (error && error.message ? error.message : 'aucun détail') + '.');
+              inspectionTimedOut = Boolean(error && error.name === 'TimeoutError');
             }
-          } catch (error) {
-            log('Découverte CCCD impossible : ' + (error && error.name ? error.name : 'Error') + ' — ' + (error && error.message ? error.message : 'aucun détail') + '.');
+          }
+          if (inspectionTimedOut) {
+            log('Une opération GATT CCCD est toujours en attente : aucune autre opération GATT ne sera lancée pour éviter un chevauchement.');
+            setStatus('Inspection CCCD toujours en attente. Déconnecte manuellement pour arrêter le test.');
+            updateButtons();
+            return;
           }
           if (thisSession !== session || !device.gatt.connected) return;
-          characteristic.addEventListener('characteristicvaluechanged', () => {
+          characteristic.addEventListener('characteristicvaluechanged', event => {
+            const dataView = event.target.value;
+            const bytes = new Uint8Array(dataView.buffer, dataView.byteOffset, dataView.byteLength);
             notificationCount++;
-            log('Événement de notification reçu (compteur=' + notificationCount + '). Valeur ignorée.');
+            const frameInfo = describeRawFrame(bytes);
+            if (rawFrameLogCount < MAX_RAW_FRAME_LOGS) {
+              rawFrameLogCount++;
+              log('Notification #' + notificationCount + ' · ' + frameInfo + ' · octets GATT=[' + formatHex(bytes) + '].');
+            } else if (!rawFrameLogLimitReached) {
+              rawFrameLogLimitReached = true;
+              log('Limite d’affichage atteinte : les notifications suivantes restent comptées, mais leurs octets ne sont plus affichés.');
+            }
           });
           activationPending = true;
           activationStartedAt = performance.now();
