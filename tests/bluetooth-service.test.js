@@ -827,8 +827,7 @@ test('un timeout avec opération GATT toujours pendante impose un rechargement a
   });
 
   const firstAttempt = h.service.connectBLE();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   const watchdog = timers.find(timer => timer.delay === 30000);
   assert.ok(watchdog, 'le watchdog de connexion doit être armé après le choix de l’appareil');
   watchdog.callback();
@@ -889,7 +888,7 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
   };
 
   const attempt = h.service.connectBLE();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   const watchdog = timers.find(timer => timer.delay === 15000);
   assert.ok(watchdog, 'le watchdog doit être armé pendant gatt.connect()');
   watchdog.callback();
@@ -1289,8 +1288,7 @@ test('conserve le verrou inter-onglets après déconnexion si startNotifications
   assert.equal(secondTab.connectCalls, 0, 'la déconnexion radio ne libère pas le verrou tant que la promesse GATT est pendante');
 
   resolveTelemetry();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   await secondTab.service.connectBLE();
   assert.equal(secondTab.service.connected(), true, 'le second onglet peut se connecter après résolution réelle du setup précédent');
   await secondTab.service.disconnect();
