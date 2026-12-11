@@ -48,7 +48,7 @@
   </div>
   <h2>Journal du test</h2>
   <pre id="log" aria-live="polite">Aucun événement pour le moment.</pre>
-  <p class="small">Confidentialité : aucun identifiant Bluetooth ni aucune donnée n'est transmis. Les valeurs des notifications sont affichées localement : les 20 premières trames exposent leurs octets, leur type, leur longueur déclarée et le contrôle XOR. Les échanges ATT/HCI de bas niveau restent masqués par Web Bluetooth.</p>
+  <p class="small">Confidentialité : aucun identifiant Bluetooth ni aucune donnée n'est transmis. Les 20 premières valeurs de notification sont affichées localement en hexadécimal ; si elles contiennent une trame VMI, son type, sa longueur déclarée et son contrôle XOR sont indiqués. Les échanges ATT/HCI de bas niveau restent masqués par Web Bluetooth.</p>
   <script>
     (() => {
       'use strict';
@@ -209,7 +209,7 @@
             const frameInfo = describeRawFrame(bytes);
             if (rawFrameLogCount < MAX_RAW_FRAME_LOGS) {
               rawFrameLogCount++;
-              log('Notification #' + notificationCount + ' · ' + frameInfo + ' · octets GATT=[' + formatHex(bytes) + '].');
+              log('Notification #' + notificationCount + ' · ' + frameInfo + ' · octets de la valeur caractéristique=[' + formatHex(bytes) + '].');
             } else if (!rawFrameLogLimitReached) {
               rawFrameLogLimitReached = true;
               log('Limite d’affichage atteinte : les notifications suivantes restent comptées, mais leurs octets ne sont plus affichés.');
