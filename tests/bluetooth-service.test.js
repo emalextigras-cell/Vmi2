@@ -1235,3 +1235,63 @@ test('refuse la connexion si Web Locks est indisponible', async () => {
   assert.equal(h.connectCalls, 0);
   assert.match(h.statuses.at(-1), /Web Locks/);
 });
+
+
+test('conserve le verrou inter-onglets après déconnexion si startNotifications reste réellement pendante', async () => {
+  const locks = createFakeLockManager();
+  let resolveTelemetry;
+  let signalTelemetryStarted;
+  const telemetryStarted = new Promise(resolve => { signalTelemetryStarted = resolve; });
+  const makeServer = (hangTelemetry = false) => {
+    let serviceCalls = 0;
+    const command = {
+      properties: { write: true, notify: true },
+      addEventListener() {},
+      removeEventListener() {},
+      async startNotifications() {},
+      async writeValueWithResponse() {}
+    };
+    const telemetry = {
+      properties: { notify: true },
+      addEventListener() {},
+      removeEventListener() {},
+      startNotifications() {
+        if (!hangTelemetry) return Promise.resolve();
+        signalTelemetryStarted();
+        return new Promise(resolve => { resolveTelemetry = resolve; });
+      }
+    };
+    return {
+      async getPrimaryService() {
+        serviceCalls++;
+        return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+      }
+    };
+  };
+
+  const firstTab = makeService({ server: makeServer(true), lockManager: locks });
+  const secondTab = makeService({ server: makeServer(false), lockManager: locks });
+
+  const firstConnection = firstTab.service.connectBLE();
+  await telemetryStarted;
+  assert.equal(firstTab.connectCalls, 1);
+
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.connectCalls, 0, 'le verrou doit empêcher le second onglet de se connecter');
+
+  const setupTimeout = firstTab.scheduledTimeouts.find(timer => timer.delay === 30000);
+  assert.ok(setupTimeout, 'le watchdog de connexion doit être programmé');
+  setupTimeout.callback();
+  await firstConnection;
+  assert.equal(firstTab.device.gatt.connected, false, 'le watchdog ferme la liaison GATT');
+
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.connectCalls, 0, 'la déconnexion radio ne libère pas le verrou tant que la promesse GATT est pendante');
+
+  resolveTelemetry();
+  await Promise.resolve();
+  await Promise.resolve();
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.service.connected(), true, 'le second onglet peut se connecter après résolution réelle du setup précédent');
+  await secondTab.service.disconnect();
+});
