@@ -1,4 +1,5 @@
 import { summarizeDataQuality, buildDataQualityMessage } from './data-quality.js';
+import { filterAnalyticallyEligibleRecords, getKnownAnalysisExclusion } from './analysis-exclusions.js';
 import { isRawDateEligible } from './history.js';
 import { MIN_VALID } from './date-utils.js';
 
@@ -21,7 +22,8 @@ import { MIN_VALID } from './date-utils.js';
  */
 export function buildDataOverview(input = {}) {
   const history = Array.isArray(input.history) ? input.history : [];
-  const analysisHistory = Array.isArray(input.analysisHistory) ? input.analysisHistory : [];
+  const candidateAnalysisHistory = Array.isArray(input.analysisHistory) ? input.analysisHistory : [];
+  const analysisHistory = filterAnalyticallyEligibleRecords(candidateAnalysisHistory);
   const sourceArchives = Array.isArray(input.sourceArchives) ? input.sourceArchives : [];
   const liveSamples = Array.isArray(input.liveSamples) ? input.liveSamples : [];
   const stateTelemetry = Array.isArray(input.stateTelemetry) ? input.stateTelemetry : [];
@@ -50,8 +52,10 @@ export function buildDataOverview(input = {}) {
   }
 
   const eligibleRecords = new Set(analysisHistory);
+  const rawDateEligibleRecords = new Set(candidateAnalysisHistory);
   const exclusionReasons = {
     factoryTestCount: 0,
+    knownAnalysisExclusionCount: 0,
     rawDateIneligibleCount: 0,
     invalidTimestampCount: 0,
     otherCount: 0
@@ -60,6 +64,8 @@ export function buildDataOverview(input = {}) {
     if (eligibleRecords.has(record)) continue;
     if (record?.factoryTest === true) {
       exclusionReasons.factoryTestCount++;
+    } else if (rawDateEligibleRecords.has(record) && getKnownAnalysisExclusion(record)) {
+      exclusionReasons.knownAnalysisExclusionCount++;
     } else if (typeof record?.t !== 'number' || !Number.isFinite(record.t) ||
         !Number.isFinite(new Date(record.t).getTime()) ||
         record.t < MIN_VALID || record.t > now) {
