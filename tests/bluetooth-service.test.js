@@ -14,7 +14,8 @@ function createFakeLockManager() {
       } finally {
         held = false;
       }
-    }
+    },
+    isHeld: () => held
   };
 }
 
@@ -1288,7 +1289,10 @@ test('conserve le verrou inter-onglets après déconnexion si startNotifications
   assert.equal(secondTab.connectCalls, 0, 'la déconnexion radio ne libère pas le verrou tant que la promesse GATT est pendante');
 
   resolveTelemetry();
-  await new Promise(resolve => setImmediate(resolve));
+  for (let attempt = 0; attempt < 10 && locks.isHeld(); attempt++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(locks.isHeld(), false, 'la résolution réelle du setup doit libérer le verrou');
   await secondTab.service.connectBLE();
   assert.equal(secondTab.service.connected(), true, 'le second onglet peut se connecter après résolution réelle du setup précédent');
   await secondTab.service.disconnect();
