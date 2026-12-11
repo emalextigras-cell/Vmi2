@@ -40,7 +40,7 @@ test('la sonde ne chevauche pas une opération CCCD en attente et affiche les oc
   );
   assert.match(html, /const MAX_RAW_FRAME_LOGS = 20/);
   assert.match(html, /new Uint8Array\(dataView\.buffer, dataView\.byteOffset, dataView\.byteLength\)/);
-  assert.match(html, /octets GATT=/);
+  assert.match(html, /octets de la valeur caractéristique=/);
   assert.match(html, /XOR=/);
   assert.match(html, /ATT\/HCI de bas niveau restent masqués/);
 });
