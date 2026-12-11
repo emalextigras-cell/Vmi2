@@ -27,6 +27,7 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  * }} deps
  */
 export function createBluetoothService(deps) {
+  /** @type {{ bluetooth?: { requestDevice: Function, getDevices?: Function }, locks?: { request: Function } }} */
   const navigatorRef = deps.navigatorRef ?? globalThis.navigator;
   const storageRef = deps.storageRef ?? globalThis.localStorage;
   const now = deps.now ?? Date.now;
@@ -732,7 +733,7 @@ export function createBluetoothService(deps) {
         const messages = {
           busy: 'Une autre page VMI2 ou le test BLE utilise déjà la liaison. Ferme ou déconnecte cette page avant de réessayer.',
           unsupported: 'Coordination multi-onglet indisponible : ce navigateur ne fournit pas Web Locks. Connexion BLE refusée pour éviter deux sessions concurrentes.',
-          error: 'Impossible de réserver la liaison Bluetooth entre les onglets : ' + (tabLock.error?.message || 'erreur inconnue') + '.'
+          error: 'Impossible de réserver la liaison Bluetooth entre les onglets : ' + (tabLock.error instanceof Error ? tabLock.error.message : String(tabLock.error ?? 'erreur inconnue')) + '.'
         };
         deps.setStatus(messages[tabLock.status] || messages.error);
         return;
