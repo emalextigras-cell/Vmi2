@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from '../js/modules/dataio.js';
+import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from '../js/modules/dataio.js';
 import { historyToCsv } from '../js/modules/history-csv.js';
 
 test('parse les champs CSV entre guillemets contenant une virgule décimale',()=>{
@@ -356,4 +356,10 @@ test('interprète les dates textuelles selon le format source sans toucher aux d
     [serialDate.getFullYear(), serialDate.getMonth() + 1, serialDate.getDate()],
     [2026, 11, 6]
   );
+});
+
+test('interprète aussi la date d’installation selon le format du fichier source', () => {
+  const rows = [['Install', '11/06/2026']];
+  assert.equal(parseVmiInstallDate(rows, null, { dateOrder: 'month-first' }), '2026-11-06');
+  assert.equal(parseVmiInstallDate(rows, null, { dateOrder: 'day-first' }), '2026-06-11');
 });
