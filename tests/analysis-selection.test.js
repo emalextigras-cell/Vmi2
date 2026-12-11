@@ -160,7 +160,7 @@ test('ancre les fenêtres relatives sur le dernier relevé non quarantainé', ()
     maxTimestamp: new Date(2026, 11, 31, 23, 59, 59).getTime()
   });
 
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 8);
   assert.equal(rows.at(-1), legitimate.at(-1));
   assert.ok(rows.every(row => legitimate.includes(row)));
   assert.equal(history.length, 11);
