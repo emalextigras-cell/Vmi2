@@ -28,3 +28,14 @@ test('la sonde inspecte le CCCD en lecture seule avant startNotifications', () =
   assert.match(html, /startNotifications\(\)/);
   assert.doesNotMatch(html, /descriptor\.writeValue\(/);
 });
+
+
+test('la sonde partage le verrou BLE multi-onglet de VMI2 avant toute connexion GATT', () => {
+  const html = readFileSync(new URL('../docs/ble-notification-probe.html', import.meta.url), 'utf8');
+
+  assert.match(html, /BLE_TAB_LOCK_NAME = 'vmi2-purevent-ble-session'/);
+  assert.match(html, /navigator\.locks\.request/);
+  assert.match(html, /await acquireBleTabLock\(\)/);
+  assert.ok(html.indexOf('await acquireBleTabLock()') < html.indexOf('device.gatt.connect()'));
+  assert.match(html, /releaseBleTabLockLease\(\)/);
+});
