@@ -144,16 +144,18 @@
       }
       function updateButtons() {
         const connected = Boolean(device && device.gatt && device.gatt.connected);
-        connectButton.disabled = !window.isSecureContext || !navigator.bluetooth || !navigator.bluetooth.requestDevice || connected;
+        connectButton.disabled = !window.isSecureContext || !navigator.bluetooth || !navigator.bluetooth.requestDevice || connected || activationPending;
         disconnectButton.disabled = !connected;
       }
       function onDisconnected() {
+        const setupStillPending = activationPending;
         session++;
         stopElapsedTimer();
-        activationPending = false;
+        if (!setupStillPending) releaseBleTabLockLease();
         characteristic = null;
-        releaseBleTabLockLease();
-        setStatus('Périphérique déconnecté.');
+        setStatus(setupStillPending
+          ? 'Périphérique déconnecté ; activation GATT toujours en attente.'
+          : 'Périphérique déconnecté.');
         log('Événement gattserverdisconnected.');
         updateButtons();
       }
@@ -240,6 +242,9 @@
             const elapsed = Math.round(performance.now() - activationStartedAt);
             if (thisSession !== session) {
               log('Résolution tardive de startNotifications() après ' + elapsed + ' ms, session déjà terminée.');
+              activationPending = false;
+              releaseBleTabLockLease();
+              updateButtons();
               return;
             }
             activationPending = false;
@@ -251,6 +256,9 @@
             const elapsed = Math.round(performance.now() - activationStartedAt);
             if (thisSession !== session) {
               log('Rejet tardif de startNotifications() après ' + elapsed + ' ms (' + (error && error.name ? error.name : 'Error') + '), session déjà terminée.');
+              activationPending = false;
+              releaseBleTabLockLease();
+              updateButtons();
               return;
             }
             activationPending = false;
@@ -269,10 +277,10 @@
       }
       function disconnect() {
         if (!device || !device.gatt || !device.gatt.connected) {
+          const setupStillPending = activationPending;
           session++;
           stopElapsedTimer();
-          activationPending = false;
-          releaseBleTabLockLease();
+          if (!setupStillPending) releaseBleTabLockLease();
           updateButtons();
           return;
         }
