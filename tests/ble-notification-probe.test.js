@@ -18,3 +18,13 @@ test('le sélecteur BLE accepte les périphériques sans service annoncé', () =
   assert.match(html, /optionalServices: \[SERVICE_TELEMETRY\]/);
   assert.doesNotMatch(html, /filters: \[\s*\{\s*services:/);
 });
+
+test('la sonde inspecte le CCCD en lecture seule avant startNotifications', () => {
+  const html = readFileSync(new URL('../docs/ble-notification-probe.html', import.meta.url), 'utf8');
+
+  assert.match(html, /const CCCD_UUID = '00002902-0000-1000-8000-00805f9b34fb'/);
+  assert.match(html, /characteristic\.getDescriptor\(CCCD_UUID\)/);
+  assert.match(html, /descriptor\.readValue\(\)/);
+  assert.match(html, /startNotifications\(\)/);
+  assert.doesNotMatch(html, /descriptor\.writeValue\(/);
+});
