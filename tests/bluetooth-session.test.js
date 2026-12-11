@@ -95,13 +95,7 @@ function makeBluetoothFixture() {
     navigatorRef: {
       bluetooth: { requestDevice: async () => device, getDevices: async () => [device] },
       locks: {
-        async request(_name, _options, callback) {
-          let release;
-          const held = new Promise(resolve => { release = resolve; });
-          const result = await callback({ name: 'vmi2-purevent-ble-session' });
-          await held;
-          return result;
-        }
+        request: async (_name, _options, callback) => callback({ name: 'vmi2-purevent-ble-session' })
       }
     },
     storageRef: { getItem: () => '', setItem: () => {} },
