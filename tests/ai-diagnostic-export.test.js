@@ -166,3 +166,85 @@ test('ΔHA respecte HA intérieure moins HA air entrant et préserve les valeurs
   assert.equal(calculateDiagnosticDeltaHA(null, 0), null);
   assert.equal(calculateDiagnosticDeltaHA(0, undefined), null);
 });
+
+
+test('la projection snapshot → quatre rapports conserve les contrats, les résultats métier et masque le nom Bluetooth', () => {
+  const bluetoothName = 'VMI Maison - Atelier';
+  const precomputedAnalysis = {
+    calculationId: 'analysis-context-already-built-2026-12-11',
+    hygrometricDiagnosis: { deltaHA: 7.25, conclusion: 'air entrant plus sec' },
+    energy: { estimatedDailyWh: 123.45 },
+    speedLevels: { groups: [{ speed: 2, sampleCount: 17 }] }
+  };
+  const snapshot = buildAiDiagnosticSnapshot({
+    generatedAt: '2026-12-11T12:00:00.000Z',
+    app: { name: 'VMI Purevent', version: '24' },
+    environment: { online: true },
+    connection: {
+      available: true,
+      connected: true,
+      deviceName: bluetoothName,
+      status: 'Connecté à ' + bluetoothName,
+      bleState: 'connected'
+    },
+    history: [{ t: 1000, te: 99, he: 1 }],
+    liveSamples: [{ t: 2000, te: 98 }],
+    stateTelemetry: [{ t: 3000, rawSpeed: 2 }],
+    sourceArchives: [{ id: 'd'.repeat(64), fileName: 'historique.csv' }],
+    dataQuality: { quality: { completeHygrometricRecords: 42 }, knownAnalysisExclusions: { count: 3 } },
+    scientific: {
+      period: { period: '7d' },
+      analysisContext: precomputedAnalysis,
+      assistantSummary: { recommendations: [{ id: 'recommendation-precomputed' }] }
+    },
+    diagnostic: {
+      technicalState: { status: 'fresh' },
+      ble: { totalEvents: 12 },
+      gatt: { services: [{ uuid: 'service-uuid' }], crc: { finalXor: 19 } },
+      registerObservations: { register24: { rawValue: 1 }, register25: { boost: false }, register26: { remainingDays: 0 } },
+      liveCapture: { active: false },
+      storage: { sourceArchiveIndexLoaded: true },
+      historySync: { integrityGap: false },
+      backfill: { outcome: 'complete' },
+      metadata: { lastSync: 1000 },
+      currentMeasurements: { salon: { temperature: 20, relativeHumidity: 50 } },
+      analysis: { speedAnalysis: 'résultat métier pré-calculé' },
+      errors: [],
+      logs: ['Connexion à [nom appareil masqué]'],
+      commandStatus: 'aucune commande automatique'
+    }
+  });
+
+  const reports = {
+    full: buildAiDiagnosticExport(snapshot, 'full'),
+    technical: buildAiDiagnosticExport(snapshot, 'technical'),
+    reliability: buildAiDiagnosticExport(snapshot, 'reliability'),
+    scientific: buildAiDiagnosticExport(snapshot, 'scientific')
+  };
+
+  const expectedTopLevelKeys = {
+    full: ['schema', 'schemaVersion', 'diagnosticType', 'generatedAt', 'app', 'environment', 'connection', 'inventory', 'dataQuality', 'scientific', 'formulaMetadata', 'datasets', 'diagnostic', 'conventions', 'privacy'],
+    technical: ['schema', 'schemaVersion', 'diagnosticType', 'generatedAt', 'app', 'environment', 'connection', 'inventory', 'diagnostic', 'formulaMetadata', 'conventions', 'privacy', 'limitations'],
+    reliability: ['schema', 'schemaVersion', 'diagnosticType', 'generatedAt', 'app', 'inventory', 'dataQuality', 'synchronization', 'sourceArchiveFailures', 'datasets', 'formulaMetadata', 'conventions', 'privacy', 'limitations'],
+    scientific: ['schema', 'schemaVersion', 'diagnosticType', 'generatedAt', 'app', 'inventory', 'dataQuality', 'scientific', 'diagnostic', 'datasets', 'formulaMetadata', 'conventions', 'privacy', 'limitations']
+  };
+
+  for (const [type, report] of Object.entries(reports)) {
+    assert.equal(report.diagnosticType, type);
+    for (const key of expectedTopLevelKeys[type]) {
+      assert.ok(Object.hasOwn(report, key), type + ' : clé attendue "' + key + '" absente');
+    }
+    const serialized = JSON.stringify(report);
+    assert.doesNotMatch(serialized, new RegExp(bluetoothName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+
+  assert.equal(reports.full.datasets.history.length, 1);
+  assert.equal(reports.technical.diagnostic.technicalState.status, 'fresh');
+  assert.equal(reports.technical.diagnostic.gatt.crc.finalXor, 19);
+  assert.equal(reports.reliability.dataQuality.quality.completeHygrometricRecords, 42);
+  assert.equal(reports.reliability.synchronization.historySync.integrityGap, false);
+  assert.deepEqual(reports.scientific.scientific.analysisContext, precomputedAnalysis);
+  assert.equal(reports.scientific.diagnostic.analysis.speedAnalysis, 'résultat métier pré-calculé');
+  assert.equal(reports.scientific.datasets.history[0].te, 99);
+  assert.equal(reports.scientific.formulaMetadata.psychrometry.method, 'Magnus');
+});
