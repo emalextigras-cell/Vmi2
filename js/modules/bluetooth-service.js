@@ -138,6 +138,11 @@ export function createBluetoothService(deps) {
     releaseBleTabLock?.();
   }
 
+  function maybeReleaseBleTabLock() {
+    // Une déconnexion radio ne suffit pas si une promesse GATT de setup est encore pendante.
+    if (!connected() && !pendingSetup?.device && !closingDevice) releaseBleTabLockLease();
+  }
+
   function describeWriteOperation(payload) {
     if (!(payload instanceof Uint8Array) || payload.length < 6 ||
         payload[0] !== 0xA5 || payload[1] !== 0xB6) {
@@ -363,7 +368,7 @@ export function createBluetoothService(deps) {
     if (closeStatusMessage) deps.setStatus(closeStatusMessage);
     closeStatusMessage = null;
     deps.onSessionEnd?.();
-    releaseBleTabLockLease();
+    maybeReleaseBleTabLock();
     const resolve = closeResolve;
     closeResolve = null;
     closePromise = null;
@@ -375,7 +380,7 @@ export function createBluetoothService(deps) {
     const targetDevice = device;
     if (!targetDevice?.gatt) {
       cleanupConnection();
-      releaseBleTabLockLease();
+      maybeReleaseBleTabLock();
       deps.onSessionEnd?.();
       deps.setStatus(statusMessage);
       return Promise.resolve(true);
@@ -617,6 +622,7 @@ export function createBluetoothService(deps) {
           pendingSetup = null;
           deps.onSetupSettled?.();
         }
+        maybeReleaseBleTabLock();
       };
       setupRecord.stallTimer = setTimeoutFn(() => {
         if (pendingSetup !== setupRecord || setupRecord.stalled) return;
@@ -679,7 +685,7 @@ export function createBluetoothService(deps) {
     if (!wasIntentional) deps.onDiagnostic?.('gatt_disconnect_unexpected', {});
     intentionalDisconnect = false;
     cleanupConnection();
-    releaseBleTabLockLease();
+    maybeReleaseBleTabLock();
     if (wasIntentional) {
       deps.setStatus('Synchronisation terminée. Bluetooth déconnecté.');
       return;
