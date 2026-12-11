@@ -3,8 +3,8 @@
  * de séquences inter-archives à dates calendaires contradictoires.
  *
  * Les enregistrements, leurs dates, les archives sources et les sauvegardes
- * ne sont jamais modifiés. Cette règle est limitée à l'archive et aux lignes
- * explicitement vérifiées dans l'audit M3 du 04/12/2026.
+ * ne sont jamais modifiés. Cette règle cible l'archive et les lignes explicitement
+ * vérifiées dans l'audit des 77 copies XLSX du 04/12/2026.
  */
 const KNOWN_ANALYSIS_EXCLUSIONS = Object.freeze([
   Object.freeze({
@@ -43,7 +43,7 @@ export function getKnownAnalysisExclusion(record) {
 }
 
 /**
- * Filtre les relevés quarantainés pour les seules analyses.
+ * Filtre les relevés quarantainés pour les consommateurs analytiques.
  * @template {object} T
  * @param {T[]} records Relevés candidats.
  * @returns {T[]} Nouvel array ; les objets sources restent inchangés.
