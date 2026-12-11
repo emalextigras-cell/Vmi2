@@ -39,5 +39,5 @@ test('la sonde partage le verrou BLE multi-onglet de VMI2 avant toute connexion 
   assert.ok(html.indexOf('await acquireBleTabLock()') < html.indexOf('device.gatt.connect()'));
   assert.match(html, /releaseBleTabLockLease\(\)/);
   assert.match(html, /const setupStillPending = activationPending/);
-  assert.match(html, /activationPending = false;\\s*releaseBleTabLockLease\(\)/);
+  assert.match(html, /activationPending = false;\s*releaseBleTabLockLease\(\)/);
 });
