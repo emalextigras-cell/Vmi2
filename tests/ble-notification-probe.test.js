@@ -28,3 +28,19 @@ test('la sonde inspecte le CCCD en lecture seule avant startNotifications', () =
   assert.match(html, /startNotifications\(\)/);
   assert.doesNotMatch(html, /descriptor\.writeValue\(/);
 });
+
+test('la sonde ne chevauche pas une opération CCCD en attente et affiche les octets reçus', () => {
+  const html = readFileSync(new URL('../docs/ble-notification-probe.html', import.meta.url), 'utf8');
+
+  assert.match(html, /let inspectionTimedOut = false/);
+  assert.match(html, /if \(inspectionTimedOut\)/);
+  assert.ok(
+    html.indexOf('if (inspectionTimedOut)') < html.indexOf('characteristic.startNotifications()'),
+    'startNotifications ne doit pas démarrer si une opération GATT précédente a expiré.'
+  );
+  assert.match(html, /const MAX_RAW_FRAME_LOGS = 20/);
+  assert.match(html, /new Uint8Array\(dataView\.buffer, dataView\.byteOffset, dataView\.byteLength\)/);
+  assert.match(html, /octets GATT=/);
+  assert.match(html, /XOR=/);
+  assert.match(html, /ATT\/HCI de bas niveau restent masqués/);
+});
