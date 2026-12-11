@@ -290,6 +290,8 @@ async function main() {
     assert.equal(await page.locator('#aiDiagnosticExportStatus').getAttribute('data-state'), 'warning');
 
     await page.getByRole('link', { name: 'Historique', exact: true }).click();
+    const chronologyPanel = page.locator('#historyChronologyPanel');
+    if (!(await chronologyPanel.getAttribute('open'))) await chronologyPanel.locator(':scope > summary').click();
     await page.locator('#historySourceFilter').selectOption('imports');
     await page.waitForFunction(fileName => document.querySelector('#historyChronology')?.textContent?.includes(fileName), archiveFixtureFileName);
     assert.ok(
