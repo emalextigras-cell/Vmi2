@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 const cliPath = process.env.PLAYWRIGHT_CLI;
 assert.ok(cliPath, 'PLAYWRIGHT_CLI doit pointer vers le binaire Playwright installé par npm exec.');
@@ -209,6 +210,21 @@ async function main() {
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
     assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
 
+    const archiveFixtureFileName = 'vmi2-diagnostic-optin-fixture.csv';
+    const archiveFixtureContent = 'Date;Température;Humidité\n11/12/2026 10:00;20;50\n';
+    const seededArchive = await page.evaluate(async ({ fileName, content }) => {
+      const [{ createStore }, { saveSourceArchive }] = await Promise.all([
+        import('/js/modules/store.js'),
+        import('/js/modules/source-archive.js')
+      ]);
+      const store = createStore({ databaseName: 'VMI_PUREVENT_DB_TEST', storeName: 'data' });
+      const file = new File([content], fileName, { type: 'text/csv', lastModified: Date.now() });
+      const saved = await saveSourceArchive(file, store, { importedAt: new Date().toISOString() });
+      return { id: saved.id, sha256: saved.metadata.sha256, size: saved.metadata.size };
+    }, { fileName: archiveFixtureFileName, content: archiveFixtureContent });
+    await page.locator('#refreshSourceArchives').evaluate(button => button.click());
+    await page.waitForFunction(() => document.querySelector('#sourceArchiveSummary')?.textContent?.includes('1 fichier(s) source original(aux) archivé(s)'));
+
     await page.locator('#diagnostic .diagnosis-export > summary').click();
     const jsonDownloadPromise = page.waitForEvent('download');
     await page.locator('#exportAiDiagnostic').click();
@@ -222,8 +238,90 @@ async function main() {
     assert.ok(Array.isArray(diagnosticJson.datasets.history));
     assert.equal(diagnosticJson.inventory.history.count, diagnosticJson.datasets.history.length);
     assert.deepEqual(diagnosticJson.datasets.sourceArchiveContents, []);
+    assert.equal(diagnosticJson.inventory.sourceArchives.count, 1);
+    assert.equal(diagnosticJson.inventory.sourceArchives.includedOriginalContents, 0);
     await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Export terminé'));
     assert.match(await page.locator('#aiDiagnosticExportStatus').textContent(), /Export terminé/);
+
+    await page.locator('#includeAiDiagnosticSources').check();
+    const optedInFullDownloadPromise = page.waitForEvent('download');
+    await page.locator('#exportAiDiagnostic').click();
+    const optedInFullDownload = await optedInFullDownloadPromise;
+    const optedInFullJson = JSON.parse(fs.readFileSync(await optedInFullDownload.path(), 'utf8'));
+    assert.equal(optedInFullJson.datasets.sourceArchiveContents.length, 1, 'Le dossier complet doit inclure l’archive après opt-in.');
+    assert.equal(optedInFullJson.datasets.sourceArchiveContents[0].fileName, archiveFixtureFileName);
+    assert.equal(optedInFullJson.datasets.sourceArchiveContents[0].contentBase64, Buffer.from(archiveFixtureContent, 'utf8').toString('base64'));
+    assert.equal(optedInFullJson.datasets.sourceArchiveContents[0].sha256, createHash('sha256').update(archiveFixtureContent, 'utf8').digest('hex'));
+    assert.equal(optedInFullJson.inventory.sourceArchives.includedOriginalContents, 1);
+    await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Archives originales incluses : 1'));
+
+    await page.locator('#aiDiagnosticType').selectOption('reliability');
+    assert.equal(await page.locator('#includeAiDiagnosticSources').isEnabled(), true);
+    assert.equal(await page.locator('#includeAiDiagnosticSources').isChecked(), true);
+    const optedInReliabilityDownloadPromise = page.waitForEvent('download');
+    await page.locator('#exportAiDiagnostic').click();
+    const optedInReliabilityDownload = await optedInReliabilityDownloadPromise;
+    const optedInReliabilityJson = JSON.parse(fs.readFileSync(await optedInReliabilityDownload.path(), 'utf8'));
+    assert.equal(optedInReliabilityJson.diagnosticType, 'reliability');
+    assert.equal(optedInReliabilityJson.datasets.sourceArchiveContents.length, 1, 'Le diagnostic de fiabilité doit aussi autoriser l’opt-in.');
+    assert.equal(optedInReliabilityJson.datasets.sourceArchiveContents[0].sha256, seededArchive.sha256);
+
+    await page.locator('#aiDiagnosticType').selectOption('full');
+    await page.evaluate(() => {
+      window.__originalArchiveIndexGet = IDBObjectStore.prototype.get;
+      const originalGet = window.__originalArchiveIndexGet;
+      IDBObjectStore.prototype.get = function (key) {
+        if (key === 'sourceArchive:index') {
+          throw new DOMException('Échec simulé de lecture de l’index', 'UnknownError');
+        }
+        return originalGet.call(this, key);
+      };
+    });
+    const indexFailureDownloadPromise = page.waitForEvent('download');
+    await page.locator('#exportAiDiagnostic').click();
+    const indexFailureDownload = await indexFailureDownloadPromise;
+    const indexFailureJson = JSON.parse(fs.readFileSync(await indexFailureDownload.path(), 'utf8'));
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.get = window.__originalArchiveIndexGet;
+      delete window.__originalArchiveIndexGet;
+    });
+    assert.ok(indexFailureJson.sourceArchiveFailures.some(item => item.fileName === 'Index des archives'));
+    assert.equal(indexFailureJson.inventory.sourceArchives.includedOriginalContents, 0);
+    assert.equal(await page.locator('#aiDiagnosticExportStatus').getAttribute('data-state'), 'warning');
+
+    await page.getByRole('link', { name: 'Historique', exact: true }).click();
+    await page.locator('#historySourceFilter').selectOption('imports');
+    await page.waitForFunction(fileName => document.querySelector('#historyChronology')?.textContent?.includes(fileName), archiveFixtureFileName);
+    assert.ok(
+      (await page.locator('#historyChronology').textContent()).includes(archiveFixtureFileName),
+      'Un échec de lecture pendant l’export ne doit pas faire disparaître les archives de la chronologie.'
+    );
+
+    await page.evaluate(async ({ id }) => {
+      const { createStore } = await import('/js/modules/store.js');
+      const store = createStore({ databaseName: 'VMI_PUREVENT_DB_TEST', storeName: 'data' });
+      const key = 'sourceArchive:' + id;
+      const record = await store.get(key);
+      window.__originalSourceArchiveRecord = record;
+      const damagedBytes = new Uint8Array(record.size);
+      damagedBytes.fill(0);
+      await store.set(key, { ...record, blob: new Blob([damagedBytes], { type: record.mimeType }) });
+    }, { id: seededArchive.id });
+    await page.getByRole('link', { name: 'Diagnostic', exact: true }).click();
+    await page.locator('#aiDiagnosticType').selectOption('full');
+    const damagedArchiveDownloadPromise = page.waitForEvent('download');
+    await page.locator('#exportAiDiagnostic').click();
+    const damagedArchiveDownload = await damagedArchiveDownloadPromise;
+    const damagedArchiveJson = JSON.parse(fs.readFileSync(await damagedArchiveDownload.path(), 'utf8'));
+    assert.equal(damagedArchiveJson.datasets.sourceArchiveContents.length, 0, 'Une archive dont le SHA-256 ne correspond plus ne doit pas être exportée.');
+    assert.ok(damagedArchiveJson.sourceArchiveFailures.some(item => item.fileName === archiveFixtureFileName && /SHA-256/.test(item.error)));
+    assert.equal(await page.locator('#aiDiagnosticExportStatus').getAttribute('data-state'), 'warning');
+    await page.evaluate(async ({ id }) => {
+      const { createStore } = await import('/js/modules/store.js');
+      const store = createStore({ databaseName: 'VMI_PUREVENT_DB_TEST', storeName: 'data' });
+      await store.set('sourceArchive:' + id, window.__originalSourceArchiveRecord);
+      delete window.__originalSourceArchiveRecord;
+    }, { id: seededArchive.id });
 
     const specializedExports = [
       { type: 'technical', title: /Diagnostic technique de l’application VMI2/, verify: json => {
@@ -263,6 +361,11 @@ async function main() {
       assert.ok(specializedDownload.suggestedFilename().endsWith('.json'));
       const specializedJson = JSON.parse(fs.readFileSync(await specializedDownload.path(), 'utf8'));
       assert.equal(specializedJson.diagnosticType, item.type);
+      assert.equal(specializedJson.inventory.sourceArchives.includedOriginalContents, 0);
+      if (item.type === 'technical' || item.type === 'scientific') {
+        assert.equal(await page.locator('#includeAiDiagnosticSources').isDisabled(), true);
+        assert.equal(await page.locator('#includeAiDiagnosticSources').isChecked(), false);
+      }
       assert.match(specializedJson.markdownSummary, item.title);
       item.verify(specializedJson);
       await page.waitForFunction(() => document.querySelector('#aiDiagnosticExportStatus')?.textContent?.includes('Export terminé'));

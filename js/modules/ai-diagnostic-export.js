@@ -1,6 +1,7 @@
 const SENSITIVE_KEY_PATTERN = /(?:mac(?:address)?|device(?:id|address|name)|serial(?:number)?|password|token|secret|raw(?:Frame|Payload)|stateFrame|payload|frameBytes)/i;
 const MAC_ADDRESS_PATTERN = /\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi;
 const HEX_PAYLOAD_PATTERN = /\b(?:0x)?[0-9a-f]{2}(?:[\s,;:]+(?:0x)?[0-9a-f]{2}){7,}\b/gi;
+const BLE_UI_STATES = new Set(['disconnected', 'connecting', 'connected', 'syncing', 'disconnecting', 'error']);
 
 export const AI_DIAGNOSTIC_SCHEMA = 'vmi2-ai-diagnostic';
 export const AI_DIAGNOSTIC_SCHEMA_VERSION = 1;
@@ -71,7 +72,7 @@ export function buildAiDiagnosticSnapshot(input = {}) {
   const connection = {
     available: typeof connectionInput.available === 'boolean' ? connectionInput.available : null,
     connected: typeof connectionInput.connected === 'boolean' ? connectionInput.connected : null,
-    bleState: typeof connectionInput.bleState === 'string' ? sanitizeAiDiagnosticText(connectionInput.bleState) : null,
+    bleState: typeof connectionInput.bleState === 'string' && BLE_UI_STATES.has(connectionInput.bleState) ? connectionInput.bleState : null,
     lastSeen: cloneSafe(connectionInput.lastSeen || {})
   };
   const diagnostic = cloneSafe(input.diagnostic || {});
