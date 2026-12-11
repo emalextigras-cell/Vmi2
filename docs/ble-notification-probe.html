@@ -26,9 +26,9 @@
   <div class="notice">
     <strong>Avant le test</strong>
     <ul>
-      <li>Fermer complètement VMI+ et tout autre onglet/application connecté à la VMI.</li>
+      <li>Fermer complètement VMI+ et toute application Bluetooth externe connectée à la VMI.</li>
       <li>Utiliser Chrome Android sur le téléphone qui rencontre le problème.</li>
-      <li>Ne pas lancer VMI2 en parallèle : la VMI n'accepte qu'une connexion à la fois.</li>
+      <li>VMI2 et cette sonde partagent un verrou entre onglets : une seule page du site peut prendre la liaison BLE à la fois.</li>
     </ul>
   </div>
   <dl>
@@ -55,6 +55,7 @@
       const SERVICE_TELEMETRY = '0003cab5-0000-1000-8000-00805f9b0131';
       const CHARACTERISTIC_TELEMETRY = '0003caa2-0000-1000-8000-00805f9b0131';
       const CCCD_UUID = '00002902-0000-1000-8000-00805f9b34fb';
+      const BLE_TAB_LOCK_NAME = 'vmi2-purevent-ble-session';
       const connectButton = document.querySelector('#connect');
       const disconnectButton = document.querySelector('#disconnect');
       const clearButton = document.querySelector('#clear');
@@ -70,6 +71,7 @@
       let notificationCount = 0;
       let elapsedTimer = null;
       let thirtySecondNoticeWritten = false;
+      let releaseBleTabLock = null;
 
       secureNode.textContent = window.isSecureContext ? 'oui' : 'non — HTTPS requis';
       bluetoothNode.textContent = navigator.bluetooth && navigator.bluetooth.requestDevice ? 'disponible' : 'indisponible';
@@ -96,6 +98,50 @@
         });
         return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
       }
+      async function acquireBleTabLock() {
+        if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+          throw new Error('Coordination multi-onglet indisponible : Web Locks n’est pas pris en charge.');
+        }
+        let resolveAcquired;
+        let settled = false;
+        let requestError = null;
+        const acquiredPromise = new Promise(resolve => { resolveAcquired = resolve; });
+        const lockTask = Promise.resolve().then(() => navigator.locks.request(
+          BLE_TAB_LOCK_NAME,
+          { mode: 'exclusive', ifAvailable: true },
+          async lock => {
+            if (!lock) {
+              settled = true;
+              resolveAcquired(false);
+              return;
+            }
+            let release;
+            const held = new Promise(resolve => { release = resolve; });
+            releaseBleTabLock = release;
+            settled = true;
+            resolveAcquired(true);
+            await held;
+            if (releaseBleTabLock === release) releaseBleTabLock = null;
+          }
+        ));
+        lockTask.catch(error => {
+          requestError = error;
+          if (!settled) {
+            settled = true;
+            resolveAcquired(false);
+          }
+          log('Erreur du verrou multi-onglet : ' + (error && error.message ? error.message : error));
+        });
+        const acquired = await acquiredPromise;
+        if (!acquired) {
+          await lockTask.catch(() => {});
+          if (requestError) throw requestError;
+          throw new Error('Une autre page VMI2 ou le test BLE utilise déjà la liaison. Déconnecte-la avant de réessayer.');
+        }
+      }
+      function releaseBleTabLockLease() {
+        releaseBleTabLock?.();
+      }
       function updateButtons() {
         const connected = Boolean(device && device.gatt && device.gatt.connected);
         connectButton.disabled = !window.isSecureContext || !navigator.bluetooth || !navigator.bluetooth.requestDevice || connected;
@@ -106,6 +152,7 @@
         stopElapsedTimer();
         activationPending = false;
         characteristic = null;
+        releaseBleTabLockLease();
         setStatus('Périphérique déconnecté.');
         log('Événement gattserverdisconnected.');
         updateButtons();
@@ -125,6 +172,12 @@
             optionalServices: [SERVICE_TELEMETRY]
           });
           if (thisSession !== session) return;
+          await acquireBleTabLock();
+          if (thisSession !== session) {
+            releaseBleTabLockLease();
+            return;
+          }
+          log('Verrou BLE multi-onglet acquis.');
           device.addEventListener('gattserverdisconnected', onDisconnected);
           setStatus('Connexion GATT…');
           const server = await device.gatt.connect();
@@ -208,6 +261,7 @@
           });
         } catch (error) {
           if (thisSession !== session) return;
+          if (!device || !device.gatt || !device.gatt.connected) releaseBleTabLockLease();
           setStatus('Échec : ' + (error && error.name ? error.name : 'Error'));
           log('Erreur pendant ' + (error && error.name ? error.name : 'Error') + ' : ' + (error && error.message ? error.message : 'aucun détail') + '.');
           updateButtons();
@@ -218,6 +272,7 @@
           session++;
           stopElapsedTimer();
           activationPending = false;
+          releaseBleTabLockLease();
           updateButtons();
           return;
         }
