@@ -311,9 +311,10 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null, opti
  * Formats acceptés : JJ/MM/AAAA, AAAA-MM-JJ et date Excel si SheetJS est disponible.
  * @param {unknown[][]} rows Lignes complètes du fichier importé.
  * @param {SpreadsheetDateParser|null} [spreadsheet] Parseur Excel facultatif.
+ * @param {{dateOrder?:'day-first'|'month-first'}} [options] Ordre des dates textuelles selon le fichier source.
  * @returns {string|null} Date ISO YYYY-MM-DD, ou null si absente/invalide.
  */
-export function parseVmiInstallDate(rows, spreadsheet = null) {
+export function parseVmiInstallDate(rows, spreadsheet = null, options = {}) {
   if (!Array.isArray(rows)) return null;
   for (const row of rows.slice(0, 20)) {
     if (!Array.isArray(row)) continue;
@@ -329,10 +330,14 @@ export function parseVmiInstallDate(rows, spreadsheet = null) {
       year = value.getFullYear(); month = value.getMonth() + 1; day = value.getDate();
     } else if (typeof value === 'string') {
       const text = value.trim();
-      const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T].*)?$/.exec(text);
+      const delimited = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T].*)?$/.exec(text);
       const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(text);
-      if (french) [, day, month, year] = french.map(Number);
-      else if (iso) [, year, month, day] = iso.map(Number);
+      if (delimited) {
+        const first = Number(delimited[1]), second = Number(delimited[2]);
+        day = options.dateOrder === 'month-first' ? second : first;
+        month = options.dateOrder === 'month-first' ? first : second;
+        year = Number(delimited[3]);
+      } else if (iso) [, year, month, day] = iso.map(Number);
       else continue;
     } else continue;
     if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) continue;
