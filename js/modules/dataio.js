@@ -176,7 +176,7 @@ function localDateTimeCandidates(year, month, day, hour, minute, second) {
 }
 
 /** Extrait les composantes civiles d'une cellule CSV ou tableur. */
-function getCellDateParts(value, spreadsheet) {
+function getCellDateParts(value, spreadsheet, dateOrder = 'day-first') {
   if (typeof value === 'number' && value > 30000 && spreadsheet?.SSF?.parse_date_code) {
     const c = spreadsheet.SSF.parse_date_code(value);
     if (!c) return null;
@@ -193,8 +193,11 @@ function getCellDateParts(value, spreadsheet) {
   if (typeof value !== 'string') return null;
   const match = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (!match) return null;
+  const first = Number(match[1]), second = Number(match[2]);
   const parts = {
-    day: Number(match[1]), month: Number(match[2]), year: Number(match[3]),
+    day: dateOrder === 'month-first' ? second : first,
+    month: dateOrder === 'month-first' ? first : second,
+    year: Number(match[3]),
     hour: Number(match[4]), minute: Number(match[5]), second: Number(match[6] || 0)
   };
   const wall = wallClockUtc(parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second);
@@ -208,8 +211,8 @@ function getCellDateParts(value, spreadsheet) {
 }
 
 /** Indique si une cellule représente une heure civile inexistante lors du saut DST. */
-function isNonexistentLocalDateTime(value, spreadsheet) {
-  const parts = getCellDateParts(value, spreadsheet);
+function isNonexistentLocalDateTime(value, spreadsheet, dateOrder = 'day-first') {
+  const parts = getCellDateParts(value, spreadsheet, dateOrder);
   if (!parts) return false;
   return localDateTimeCandidates(parts.year, parts.month, parts.day,
     parts.hour, parts.minute, parts.second).length === 0;
@@ -218,10 +221,11 @@ function isNonexistentLocalDateTime(value, spreadsheet) {
 /** Convertit une cellule en heure locale ; les heures répétées sont résolues par le parseur en lot.
  * @param {unknown} value Valeur brute de la cellule.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
+ * @param {{dateOrder?:'day-first'|'month-first'}} [options] Ordre des composantes pour les dates textuelles.
  * @returns {ParsedCell|null} Date convertie, ou null si la cellule est invalide/inexistante.
  */
-export function parseCell(value, spreadsheet = /** @type {SpreadsheetDateParser|null} */ (globalThis.XLSX)) {
-  const parts = getCellDateParts(value, spreadsheet);
+export function parseCell(value, spreadsheet = /** @type {SpreadsheetDateParser|null} */ (globalThis.XLSX), options = {}) {
+  const parts = getCellDateParts(value, spreadsheet, options.dateOrder ?? 'day-first');
   if (!parts) return null;
   const candidates = localDateTimeCandidates(parts.year, parts.month, parts.day,
     parts.hour, parts.minute, parts.second);
@@ -251,11 +255,12 @@ function parseNumericCell(value) {
  * @param {unknown[]} row Ligne de données.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
  * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
+ * @param {{dateOrder?:'day-first'|'month-first'}} [options] Ordre des composantes pour les dates textuelles.
  * @returns {Partial<VmiRecord>|null} Relevé construit, ou null si inexploitable.
  */
-export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
+export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null, options = {}) {
   const columns = mapping || FALLBACK_COLUMN;
-  const parsed = parseCell(row[columns.date ?? 0], spreadsheet);
+  const parsed = parseCell(row[columns.date ?? 0], spreadsheet, options);
   if (!parsed) return null;
   const record = {
     t: parsed.t, rk: parsed.rk,
@@ -306,9 +311,10 @@ export function recFrom(row, spreadsheet = globalThis.XLSX, mapping = null) {
  * Formats acceptés : JJ/MM/AAAA, AAAA-MM-JJ et date Excel si SheetJS est disponible.
  * @param {unknown[][]} rows Lignes complètes du fichier importé.
  * @param {SpreadsheetDateParser|null} [spreadsheet] Parseur Excel facultatif.
+ * @param {{dateOrder?:'day-first'|'month-first'}} [options] Ordre des dates textuelles selon le fichier source.
  * @returns {string|null} Date ISO YYYY-MM-DD, ou null si absente/invalide.
  */
-export function parseVmiInstallDate(rows, spreadsheet = null) {
+export function parseVmiInstallDate(rows, spreadsheet = null, options = {}) {
   if (!Array.isArray(rows)) return null;
   for (const row of rows.slice(0, 20)) {
     if (!Array.isArray(row)) continue;
@@ -324,10 +330,14 @@ export function parseVmiInstallDate(rows, spreadsheet = null) {
       year = value.getFullYear(); month = value.getMonth() + 1; day = value.getDate();
     } else if (typeof value === 'string') {
       const text = value.trim();
-      const french = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T].*)?$/.exec(text);
+      const delimited = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T].*)?$/.exec(text);
       const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(text);
-      if (french) [, day, month, year] = french.map(Number);
-      else if (iso) [, year, month, day] = iso.map(Number);
+      if (delimited) {
+        const first = Number(delimited[1]), second = Number(delimited[2]);
+        day = options.dateOrder === 'month-first' ? second : first;
+        month = options.dateOrder === 'month-first' ? first : second;
+        year = Number(delimited[3]);
+      } else if (iso) [, year, month, day] = iso.map(Number);
       else continue;
     } else continue;
     if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) continue;
@@ -342,7 +352,7 @@ export function parseVmiInstallDate(rows, spreadsheet = null) {
  * @param {unknown[][]} rows Lignes de données.
  * @param {SpreadsheetDateParser|null} [spreadsheet] API de tableur optionnelle.
  * @param {Record<string, number>|null} [mapping] Correspondance des colonnes.
- * @param {{sourceRowOffset?:number}} [options] Numéro de la première ligne physique (base 1) pour tracer les relevés.
+ * @param {{sourceRowOffset?:number,dateOrder?:'day-first'|'month-first'}} [options] Numéro de ligne physique et ordre des dates textuelles.
  * @returns {{records:Partial<VmiRecord>[],rowCount:number,blankRows:number,invalidDateRows:number,nonexistentLocalTimeRows:number,nonexistentLocalTimeSourceRows:number[],ambiguousLocalTimeRows:number,unresolvedAmbiguousDateRows:number,unresolvedAmbiguousSourceRows:number[],dstAdjustedRows:number,noMeasurementRows:number,duplicateTimestampCount:number,conflictingTimestampCount:number,conflictingTimestamps:number[]}} Résultats et compteurs d'import.
  */
 export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, options = {}) {
@@ -364,7 +374,7 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
       result.blankRows++;
       continue;
     }
-    const record = recFrom(row, spreadsheet, mapping);
+    const record = recFrom(row, spreadsheet, mapping, options);
     if (record) {
       if (Number.isSafeInteger(options.sourceRowOffset) && options.sourceRowOffset > 0) {
         record.sourceRow = options.sourceRowOffset + index;
@@ -379,14 +389,14 @@ export function parseVmiImportRows(rows, spreadsheet = null, mapping = null, opt
       if (candidates.length > 1) result.ambiguousLocalTimeRows++;
       parsedRows.push({ record, index, parts, candidates });
     } else {
-      if (isNonexistentLocalDateTime(row[dateColumn], spreadsheet)) {
+      if (isNonexistentLocalDateTime(row[dateColumn], spreadsheet, options.dateOrder ?? 'day-first')) {
         result.nonexistentLocalTimeRows++;
         result.invalidDateRows++;
         result.nonexistentLocalTimeSourceRows.push(
           Number.isSafeInteger(options.sourceRowOffset) && options.sourceRowOffset > 0
             ? options.sourceRowOffset + index : index + 1
         );
-      } else if (!parseCell(row[dateColumn], spreadsheet)) result.invalidDateRows++;
+      } else if (!parseCell(row[dateColumn], spreadsheet, options)) result.invalidDateRows++;
       else result.noMeasurementRows++;
     }
   }

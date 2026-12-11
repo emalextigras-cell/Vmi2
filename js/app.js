@@ -967,9 +967,10 @@ $('fx').onchange=async e=>{
    const headerIndex=findVmiHeaderRowIndex(rows);
    if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
    const columnMapping=getColumnMapping(rows[headerIndex],rows[headerIndex-1]);
-   const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet);
+   const dateOrder=isCsvFile(sourceFile.name)?'day-first':'month-first';
+   const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet,{dateOrder});
    const installDate=parsedInstallDate||meta.vmiInstallDate||null;
-   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping,{sourceRowOffset:headerIndex+2});
+   const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping,{sourceRowOffset:headerIndex+2,dateOrder});
    const records=parsed.records.map(record=>({
     ...record,
     sourceArchiveId:sourceArchive.id,
@@ -1877,6 +1878,7 @@ function renderDataOverview(){
  const reasons=overview.exclusionReasons;
  const reasonParts=[];
  if(reasons.factoryTestCount)reasonParts.push(reasons.factoryTestCount+' essai(s) d’usine');
+ if(reasons.knownAnalysisExclusionCount)reasonParts.push(reasons.knownAnalysisExclusionCount+' doublon(s) inter-archives en quarantaine analytique réversible');
  if(reasons.rawDateIneligibleCount)reasonParts.push(reasons.rawDateIneligibleCount+' date(s) brute(s) non admissible(s)');
  if(reasons.invalidTimestampCount)reasonParts.push(reasons.invalidTimestampCount+' horodatage(s) invalide(s) ou hors période');
  if(reasons.otherCount)reasonParts.push(reasons.otherCount+' autre(s) exclusion(s)');
@@ -1990,7 +1992,7 @@ function render(){
   const item=document.createElement('li');
   item.textContent='Quarantaine analytique réversible sur l’historique complet : '+archive.count+
    ' relevé(s) du fichier '+archive.fileName+' (lignes source '+archive.firstSourceRow+' à '+archive.lastSourceRow+
-   ') exclus des analyses M3, car une séquence strictement identique a été retrouvée dans une archive CSV à une date différente. Les relevés, les dates et les archives originales restent inchangés.';
+   ') exclus des analyses, graphiques, exports analytiques et indicateurs globaux d’éligibilité/qualité, car une séquence strictement identique a été retrouvée dans une archive CSV à une date différente. Les relevés, les dates et les archives originales restent inchangés et consultables dans l’historique brut.';
   qualityList.append(item);
  }
  qualityDetails.append(qualitySummaryLabel,qualityList);

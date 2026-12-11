@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from '../js/modules/dataio.js';
+import { parseCsvRows, getColumnMapping, recFrom, parseVmiImportRows, parseVmiInstallDate, isCsvFile, partitionConflictingImportRecords, partitionEligibleImportRecords } from '../js/modules/dataio.js';
 import { historyToCsv } from '../js/modules/history-csv.js';
 
 test('parse les champs CSV entre guillemets contenant une virgule décimale',()=>{
@@ -316,4 +316,50 @@ test('résout aussi l’heure répétée lorsque le CSV VMI+ est trié du plus r
   assert.equal(result.dstAdjustedRows, 3);
   assert.equal(result.records[2].t - result.records[5].t, 3600000);
   assert.ok(result.records.every((record, index, records) => index === 0 || record.t <= records[index - 1].t));
+});
+
+test('interprète les dates textuelles selon le format source sans toucher aux dates Excel numériques', () => {
+  const mapping = getColumnMapping(['Date', 'Mode', 'Debit']);
+  const dateText = '11/06/2026 07:55:16';
+  const xlsx = parseVmiImportRows([[dateText, '1', '121']], null, mapping, {
+    sourceRowOffset: 5,
+    dateOrder: 'month-first'
+  });
+  const csv = parseVmiImportRows([[dateText, '1', '121']], null, mapping, {
+    sourceRowOffset: 2,
+    dateOrder: 'day-first'
+  });
+
+  const xlsxDate = new Date(xlsx.records[0].t);
+  const csvDate = new Date(csv.records[0].t);
+  assert.deepEqual(
+    [xlsxDate.getFullYear(), xlsxDate.getMonth() + 1, xlsxDate.getDate()],
+    [2026, 11, 6]
+  );
+  assert.equal(xlsx.records[0].rk, '06/11/2026 07:55:16');
+  assert.deepEqual(
+    [csvDate.getFullYear(), csvDate.getMonth() + 1, csvDate.getDate()],
+    [2026, 6, 11]
+  );
+  assert.equal(csv.records[0].rk, '11/06/2026 07:55:16');
+
+  const spreadsheet = {
+    SSF: {
+      parse_date_code: () => ({ y: 2026, m: 11, d: 6, H: 7, M: 55, S: 16 })
+    }
+  };
+  const excelSerial = parseVmiImportRows([[46000, '1', '121']], spreadsheet, mapping, {
+    dateOrder: 'month-first'
+  });
+  const serialDate = new Date(excelSerial.records[0].t);
+  assert.deepEqual(
+    [serialDate.getFullYear(), serialDate.getMonth() + 1, serialDate.getDate()],
+    [2026, 11, 6]
+  );
+});
+
+test('interprète aussi la date d’installation selon le format du fichier source', () => {
+  const rows = [['Install', '11/06/2026']];
+  assert.equal(parseVmiInstallDate(rows, null, { dateOrder: 'month-first' }), '2026-11-06');
+  assert.equal(parseVmiInstallDate(rows, null, { dateOrder: 'day-first' }), '2026-06-11');
 });

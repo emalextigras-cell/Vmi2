@@ -87,3 +87,40 @@ test('un historique vide ne fabrique ni période ni mesure', () => {
   assert.equal(result.quality.total, 0);
   assert.match(result.qualityMessage.text, /Aucun relevé historique/);
 });
+
+test('retire les lignes en quarantaine des compteurs et bornes globaux sans toucher à leur provenance', () => {
+  const quarantined = {
+    t: new Date(2026, 5, 11, 0, 47, 33).getTime(),
+    rk: '11/06/2026 00:47:33',
+    sourceArchiveId: '6192a3f4e9f5a0b4abbecaeb8e784155c9b9d4f914093073a97ebe51de6d016a',
+    sourceFileName: '00_A0_50_48_B4_A3-2026-11-08-21_06.xlsx',
+    sourceRow: 5,
+    sh: 50, st: 20, he: 60, te: 10
+  };
+  const legitimate = {
+    t: new Date(2026, 9, 18, 6, 33, 12).getTime(),
+    rk: '18/10/2026 06:33:12',
+    sh: 51, st: 20, he: 58, te: 10
+  };
+  const history = [quarantined, legitimate];
+  const before = history.map(row => ({ ...row }));
+  const result = buildDataOverview({
+    history,
+    analysisHistory: history,
+    sourceArchives: [{
+      id: quarantined.sourceArchiveId,
+      fileName: quarantined.sourceFileName
+    }],
+    now: new Date(2026, 11, 31).getTime()
+  });
+
+  assert.equal(result.storedCount, 2);
+  assert.equal(result.eligibleCount, 1);
+  assert.equal(result.excludedCount, 1);
+  assert.equal(result.exclusionReasons.knownAnalysisExclusionCount, 1);
+  assert.equal(result.periodStart, legitimate.t);
+  assert.equal(result.periodEnd, legitimate.t);
+  assert.equal(result.quality.total, 1);
+  assert.equal(result.recordsWithArchiveReferenceCount, 1);
+  assert.deepEqual(history, before);
+});
