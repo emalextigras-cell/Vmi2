@@ -967,9 +967,9 @@ $('fx').onchange=async e=>{
    const headerIndex=findVmiHeaderRowIndex(rows);
    if(headerIndex<0)throw new Error('En-tête VMI+ introuvable : les colonnes Date, mode et Debit doivent être présentes dans les 20 premières lignes. Aucun relevé n’a été importé.');
    const columnMapping=getColumnMapping(rows[headerIndex],rows[headerIndex-1]);
-   const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet);
-   const installDate=parsedInstallDate||meta.vmiInstallDate||null;
    const dateOrder=isCsvFile(sourceFile.name)?'day-first':'month-first';
+   const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet,{dateOrder});
+   const installDate=parsedInstallDate||meta.vmiInstallDate||null;
    const parsed=parseVmiImportRows(rows.slice(headerIndex+1),spreadsheet,columnMapping,{sourceRowOffset:headerIndex+2,dateOrder});
    const records=parsed.records.map(record=>({
     ...record,
