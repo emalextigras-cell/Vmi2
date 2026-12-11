@@ -210,6 +210,7 @@ async function main() {
     assert.equal(await page.locator('#liveCaptureStatus[role="status"][aria-live="polite"]').count(), 1);
     assert.equal(await page.locator('#unverifiedAdvancedCommands p.note').count(), 1);
 
+    // Intégration : opt-in IndexedDB, vérification SHA-256 et isolation des échecs.
     const archiveFixtureFileName = 'vmi2-diagnostic-optin-fixture.csv';
     const archiveFixtureContent = 'Date;Température;Humidité\n11/12/2026 10:00;20;50\n';
     const seededArchive = await page.evaluate(async ({ fileName, content }) => {
