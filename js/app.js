@@ -3,7 +3,7 @@ import { pruneHistory, mergeImportedHistory, filterRawDateHistory, markFactoryTe
 import { commitHistorySync } from './modules/history-sync-commit.js';
 import { createBackupSnapshot, createBackupSnapshotV2, createBackupSnapshotV3, mergeBackupData, validateBackupPayload } from './modules/backup.js';
 import { assertImportFileSize, assertXlsxArchiveBudget } from './modules/import-limits.js';
-import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, verifySourceArchive } from './modules/source-archive.js';
+import { getSourceArchive, listSourceArchives, prepareSourceArchiveRestoreEntries, serializeSourceArchiveForBackup, verifySourceArchive } from './modules/source-archive.js';
 import { $, sleep, APP_VERSION } from './modules/core.js';
 import { createStore, normalizeStoreSnapshot } from './modules/store.js';
 import { requestPersistentStorage } from './modules/storage-persistence.js';
@@ -13,6 +13,7 @@ import { buildVmiAnalysisContext } from './modules/analysis-context.js';
 import { minMax } from './modules/numeric-utils.js';
 import { renderCharts, resetChartViews } from './modules/charts.js';
 import { createBluetoothService } from './modules/bluetooth-service.js';
+import { SVC_C, CH_C, SVC_T, CH_T } from './modules/bluetooth-protocol.js';
 import { createConnectionStatusTracker } from './modules/connection-status.js';
 import { createPureventNotificationHandler } from './modules/bluetooth-notification-adapter.js';
 import { createHistoryStreamState, markHistoryRows } from './modules/bluetooth-history-stream.js';
@@ -29,7 +30,7 @@ import { renderHygrometricPeriods as renderHygrometricPeriodsView } from './modu
 
 
 import { createLiveMeasurementFilters } from './modules/measurement-filter.js';
-import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample, escapeLiveSensorCsvCell } from './modules/live-sensor-capture.js';
+import { LIVE_SENSOR_CAPTURE_INTERVAL_MS, LIVE_SENSOR_MAX_AGE_MS, getLiveSensorCaptureReadiness, createLiveSensorSample, normalizeLiveSensorSamples, appendLiveSensorSample, escapeLiveSensorCsvCell } from './modules/live-sensor-capture.js';
 import { applyAdvancedCommand } from './modules/bluetooth-advanced-commands.js';
 import { createStateTelemetryRecord, appendStateTelemetry, normalizeStateTelemetry } from './modules/bluetooth-state-telemetry.js';
 import { renderStateTelemetryChart, renderOperatingProfile } from './modules/bluetooth-telemetry-chart.js';
@@ -49,7 +50,8 @@ import { selectAnalysisRange } from './modules/analysis-selection.js';
 import { filterAnalyticallyEligibleRecords, summarizeKnownAnalysisExclusions } from './modules/analysis-exclusions.js';
 import { buildHistoryChronology } from './modules/history-chronology.js';
 import { renderHistoryChronology as renderHistoryChronologyView } from './modules/history-chronology-renderer.js';
-import { renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
+import { buildTechnicalDiagnosticSnapshot, renderTechnicalDiagnostic } from './modules/technical-diagnostic.js';
+import { buildAiDiagnosticSnapshot, buildAiDiagnosticExport, formatAiDiagnosticMarkdown, calculateDiagnosticDeltaHA } from './modules/ai-diagnostic-export.js';
 import { createBleDiagnosticTracker, formatBleDiagnosticSnapshot } from './modules/bluetooth-diagnostics.js';
 import { renderHistoryFreshness, renderRecommendation, renderSeasonalAdvice } from './modules/history-advice-renderer.js';
 import { renderFanEnergyEstimate, renderDailyEnergyClimateContext, renderWeeklyDiagnostic } from './modules/energy-analysis-renderer.js';
@@ -1349,6 +1351,200 @@ $('diagCopy').onclick=async()=>{
  catch(e){showError('Copie impossible : sélectionne le texte du diagnostic puis copie-le à la main.')}
 };
 
+async function exportAiDiagnostic(){
+ const button=/** @type {HTMLButtonElement} */ ($('exportAiDiagnostic'));
+ const status=$('aiDiagnosticExportStatus');
+ const diagnosticType=/** @type {'full'|'technical'|'reliability'|'scientific'} */ (
+  (/** @type {HTMLSelectElement|null} */ ($('aiDiagnosticType')))?.value||'full'
+ );
+ const includeSourcesRequested=/** @type {HTMLInputElement} */ ($('includeAiDiagnosticSources')).checked;
+ const includeSources=includeSourcesRequested&&['full','reliability'].includes(diagnosticType);
+ button.disabled=true;
+ status.textContent='Préparation du diagnostic sélectionné…';
+ status.dataset.state='pending';
+ const now=Date.now(),sourceArchiveContents=[],sourceArchiveFailures=[];
+ let exportSourceArchives=[],exportSourceArchivesLoaded=false;
+ const connectedDeviceName=bluetoothService?.getDevice?.()?.name;
+ const sanitizeDeviceText=value=>{
+  const text=String(value??'');
+  return typeof connectedDeviceName==='string'&&connectedDeviceName.length>1
+   ? text.split(connectedDeviceName).join('[nom appareil masqué]')
+   : text;
+ };
+ try{
+  try{
+   exportSourceArchives=await listSourceArchives(dbStore);
+   exportSourceArchivesLoaded=true;
+  }catch(error){
+   exportSourceArchivesLoaded=false;
+   exportSourceArchives=[];
+   sourceArchiveFailures.push({fileName:'Index des archives',error:error?.message||String(error)});
+  }
+  if(includeSources){
+   if(!exportSourceArchivesLoaded){
+    sourceArchiveFailures.push({fileName:'Archives sources',error:'Index des archives indisponible ; aucun fichier original inclus.'});
+   }else{
+    for(const entry of exportSourceArchives){
+     try{
+      const archive=await getSourceArchive(dbStore,entry.id);
+      if(!archive)throw new Error('Archive absente du stockage local.');
+      sourceArchiveContents.push(await serializeSourceArchiveForBackup(archive));
+     }catch(error){
+      sourceArchiveFailures.push({fileName:entry.fileName,error:error?.message||String(error)});
+     }
+    }
+   }
+  }
+  const analysisHistory=filterRawDateHistory(hist,MIN_VALID,now);
+  const dataOverview=buildDataOverview({
+   history:hist,analysisHistory,sourceArchives:exportSourceArchives,sourceArchivesLoaded:exportSourceArchivesLoaded,liveSamples,stateTelemetry,
+   now,formatNumber:fmt,formatTimestamp:fmtLocal
+  });
+  const dataQualitySnapshot={...dataOverview,knownAnalysisExclusions:summarizeKnownAnalysisExclusions(hist)};
+  const analysisIds=[
+   'diagnosisPeriod','coverageDescription','diagnosisStatus','diagnosisEvidence',
+   'diagnosisAdditionalRecommendations','diagnosisLimits','hygroAdvice','hygroPeriods',
+   'seasonalAdvice','rapidChanges','recommendation','speedAnalysis','fanEnergyEstimate',
+   'fanEnergyByMode','dailyEnergyClimateContext','weeklyDiagnostic','energyReadiness','dataQuality'
+  ];
+  const analysis=Object.fromEntries(analysisIds.map(id=>[id,$(id)?.textContent?.trim()||null]));
+  const measurementFreshness=timestamp=>({
+   receivedAt:Number.isFinite(timestamp)?timestamp:null,
+   ageMs:Number.isFinite(timestamp)?Math.max(0,now-timestamp):null,
+   fresh:Number.isFinite(timestamp)&&timestamp<=now&&now-timestamp<=LIVE_SENSOR_MAX_AGE_MS,
+   freshnessLimitMs:LIVE_SENSOR_MAX_AGE_MS
+  });
+  const livePsychrometry=psychro({st:cur.sal_t,sh:cur.sal_h,te:cur.s2_t,he:cur.s2_h});
+  const currentMeasurements={
+   source:'Dernières notifications Bluetooth reçues ; ces valeurs ne sont pas nécessairement persistées.',
+   salon:{
+    temperature:cur.sal_t??null,relativeHumidity:cur.sal_h??null,
+    temperatureRaw:cur.sal_t_raw??null,humidityRaw:cur.sal_h_raw??null,
+    temperatureValid:Number.isFinite(cur.sal_t)&&isPlausibleTemperature(cur.sal_t),
+    humidityValid:Number.isFinite(cur.sal_h)&&isPlausibleHumidity(cur.sal_h),
+    ...measurementFreshness(lastSeen.salon)
+   },
+   resistanceProbe:{
+    temperature:cur.s1_t??null,relativeHumidity:cur.s1_h??null,
+    temperatureRaw:cur.s1_t_raw??null,humidityRaw:cur.s1_h_raw??null,
+    temperatureValid:Number.isFinite(cur.s1_t)&&isPlausibleTemperature(cur.s1_t),
+    humidityValid:Number.isFinite(cur.s1_h)&&isPlausibleHumidity(cur.s1_h),
+    ...measurementFreshness(lastSeen.probes)
+   },
+   incomingAir:{
+    temperature:cur.s2_t??null,relativeHumidity:cur.s2_h??null,
+    temperatureRaw:cur.s2_t_raw??null,humidityRaw:cur.s2_h_raw??null,
+    temperatureValid:Number.isFinite(cur.s2_t)&&isPlausibleTemperature(cur.s2_t),
+    humidityValid:Number.isFinite(cur.s2_h)&&isPlausibleHumidity(cur.s2_h),
+    ...measurementFreshness(lastSeen.probes)
+   },
+   psychrometric:{
+    ...livePsychrometry,
+    deltaHA:calculateDiagnosticDeltaHA(livePsychrometry.haIn,livePsychrometry.haOut)
+   }
+  };
+  const bleSnapshot=bleDiagnosticTracker.snapshot();
+  const fullPayload=buildAiDiagnosticSnapshot({
+   generatedAt:new Date(now).toISOString(),
+   app:{name:'VMI Purevent',version:APP_VERSION,mode:'supervision consultative'},
+   environment:{
+    userAgent:navigator.userAgent||null,language:navigator.language||null,
+    online:typeof navigator.onLine==='boolean'?navigator.onLine:null,
+    serviceWorkerAvailable:'serviceWorker' in navigator,
+    serviceWorkerControlled:'serviceWorker' in navigator?Boolean(navigator.serviceWorker.controller):false,
+    serviceWorkerControllerUrl:'serviceWorker' in navigator?(navigator.serviceWorker.controller?.scriptURL||null):null,
+    sheetJsLoaded:Boolean(window.XLSX)
+   },
+   connection:{
+    available:Boolean(bluetoothService?.isAvailable?.()),connected:connected(),
+    status:connected()?'connected':'disconnected',bleState:$('bleState')?.dataset?.state||null,
+    lastSeen:{salon:lastSeen.salon??null,probes:lastSeen.probes??null,state:lastSeen.state??null}
+   },
+   history:hist,liveSamples,stateTelemetry,sourceArchives:exportSourceArchives,
+   sourceArchiveContents,sourceArchiveFailures,
+   dataQuality:dataQualitySnapshot,
+   diagnostic:{
+    currentMeasurements,
+    technicalState:buildTechnicalDiagnosticSnapshot({cur,lastSeen,connected:connected(),now}),
+    ble:bleSnapshot,
+    gatt:{
+     protocol:'Services et caractéristiques attendus du protocole Purevent ; état de notifications observé dans les événements BLE.',
+     frame:{header:[0xA5,0xB6],commandType:0x10,timeType:0x1A},
+     crc:{implementation:'crc(data) dans js/modules/bluetooth-protocol.js',initialValue:0,feedbackXor:0x01,finalXor:0x13},
+     services:[
+      {name:'Canal commande',uuid:SVC_C,characteristic:{name:'Caractéristique commande',uuid:CH_C,role:'écriture des requêtes et canal de réponse/notification facultatif'}},
+      {name:'Canal télémétrie',uuid:SVC_T,characteristic:{name:'Caractéristique télémétrie',uuid:CH_T,role:'notifications de mesures et états'}}
+     ],
+     notificationEvents:bleSnapshot.events.filter(event=>String(event.category).startsWith('gatt_notifications_')),
+     writeQueue:{
+      manualCommandPending:Boolean(manualCommandPending),
+      policy:'File FIFO ; writeValueWithResponse si la propriété write est disponible, sinon writeValueWithoutResponse si writeWithoutResponse est disponible, puis repli historique writeValue.',
+      defaultDelayMs:350,
+      defaultTimeoutMs:5000
+     }
+    },
+    registerObservations:{
+     register24:{rawValue:Number.isFinite(cur.vit)?cur.vit-1:null,displaySpeed:cur.vit??null,rawRange:[0,2],label:'Code vitesse brut distinct du niveau affiché et du champ Mode VMI+.'},
+     register25:{boost:typeof cur.boost==='boolean'?cur.boost:null},
+     register26:{vacationActive:typeof cur.hol==='boolean'?cur.hol:null,remainingDays:cur.holidayDays??null}
+    },
+    liveCapture:{active:Boolean(liveCaptureState.active),startedAt:liveCaptureState.startedAt??null,nextSampleAt:liveCaptureState.nextSampleAt??null,pending:Boolean(liveCaptureState.pending)},
+    storage:{indexedDbAvailable:typeof indexedDB!=='undefined',databaseName:DB,storeName:STORE,persistentStorageStatus:$('storageProtection')?.textContent||null,sourceArchiveIndexLoaded:exportSourceArchivesLoaded},
+    backfill:{outcome:$('backfillOutcomeNote')?.textContent||null,candidateDetails:$('backfillCandidateDiagnosticsContent')?.textContent||null},
+    historySync:{
+     active:download.on,mode:download.mode||null,announcedTotalRows:download.announcedTotalRows??null,
+     framesReceived:dlFrames,diagnostics:download.diagnostics||{},collectedRows:download.rows?.length??0,
+     pendingRows:download.on?download.rows:[],candidateDiagnostics:download.candidateDiagnostics||[],
+     lastAcceptedHistoryFragment:download.lastAcceptedHistoryFragment||null,
+     integrityGap:Boolean(download.integrityGap),stopReason:download.stopReason||null,
+     startedAt:download.startedAt??null,finishedAt:download.finishedAt??null,status:$('dlp')?.textContent||null
+    },
+    metadata:{lastSync:meta.lastSync??null,lastBackupAt:meta.lastBackupAt??null},
+    display:{selectedDate:selectedDate||null,daysSetting,analysisPeriod,analysisCustomStart,analysisCustomEnd},
+    analysis,errors:errors.slice(-100).map(sanitizeDeviceText),logs:logLines.slice(-300).map(sanitizeDeviceText),
+    commandStatus:$('cmdResult')?.textContent||null,
+    sourceArchiveIndexError:sourceArchiveFailures.find(item=>item.fileName==='Index des archives')?.error||null
+   },
+   scientific:{
+    period:latestAnalysisMetadata,
+    analysisContext:latestAnalysisContext,
+    assistantSummary:latestAssistantSummary
+   }
+  });
+  const payload=buildAiDiagnosticExport(fullPayload,diagnosticType);
+  const markdownSummary=formatAiDiagnosticMarkdown(payload);
+  payload.markdownSummary=markdownSummary;
+  const stamp=new Date(now).toISOString().replace(/[:.]/g,'-');
+  const exportNames={full:'complet',technical:'technique',reliability:'fiabilite-donnees',scientific:'scientifique'};
+  downloadText(JSON.stringify(payload,null,2),'vmi2-diagnostic-'+exportNames[diagnosticType]+'-'+stamp+'.json','application/json;charset=utf-8',false);
+  const failed=sourceArchiveFailures.length;
+  status.textContent='Export terminé ('+({full:'complet',technical:'technique',reliability:'fiabilité des données',scientific:'scientifique et analytique'}[diagnosticType])+') : JSON avec résumé Markdown intégré. '+payload.inventory.history.count+' relevé(s), '+payload.inventory.liveSamples.count+' capture(s), '+payload.inventory.stateTelemetry.count+' transition(s).'+
+   (includeSources?' Archives originales incluses : '+sourceArchiveContents.length+'.':' Fichiers originaux non inclus.')+
+   (failed?' '+failed+' élément(s) source non exporté(s), détaillés dans le JSON.':'');
+  status.dataset.state=failed?'warning':'success';
+ }catch(error){
+  status.textContent='Export impossible : '+(error?.message||String(error));
+  status.dataset.state='error';
+ }finally{
+  button.disabled=false;
+ }
+}
+const aiDiagnosticType=/** @type {HTMLSelectElement|null} */ ($('aiDiagnosticType'));
+const includeAiDiagnosticSources=/** @type {HTMLInputElement|null} */ ($('includeAiDiagnosticSources'));
+function refreshAiDiagnosticExportControls(){
+ const type=aiDiagnosticType?.value||'full';
+ const sourcesAllowed=['full','reliability'].includes(type);
+ if(includeAiDiagnosticSources){
+  includeAiDiagnosticSources.disabled=!sourcesAllowed;
+  if(!sourcesAllowed)includeAiDiagnosticSources.checked=false;
+ }
+ const button=$('exportAiDiagnostic');
+ if(button)button.textContent='Exporter le diagnostic '+({full:'complet',technical:'technique',reliability:'de fiabilité des données',scientific:'scientifique et analytique'}[type]||'complet')+' (JSON)';
+}
+aiDiagnosticType?.addEventListener('change',refreshAiDiagnosticExportControls);
+refreshAiDiagnosticExportControls();
+$('exportAiDiagnostic').addEventListener('click',()=>void exportAiDiagnostic());
+
 /* ---------- Graphiques SVG ---------- */
 /* Le direct reste une vue facultative ; toutes les analyses utilisent l’historique importé/téléchargé. */
 function selectedData(){return selectDataRange(hist,{selectedDate,daysSetting})}
@@ -1363,6 +1559,7 @@ function selectedHistoryPeriodBounds(data){
  return {periodStart:daysSetting?latest-daysSetting*DAY:MIN_VALID,periodEnd:latest};
 }
 let analysisSelectionCache={history:null,period:null,customStart:null,customEnd:null,data:null};
+let latestAnalysisContext=null,latestAssistantSummary=null,latestAnalysisMetadata=null;
 function selectedHistoricalData(){
  if(analysisSelectionCache.history===hist&&analysisSelectionCache.period===analysisPeriod&&
     analysisSelectionCache.customStart===analysisCustomStart&&analysisSelectionCache.customEnd===analysisCustomEnd){
@@ -1730,6 +1927,9 @@ function render(){
   const analysisContext=buildVmiAnalysisContext(analysisData,analysisOptions);
   const dashboardDiagnosis=analysisContext.hygrometricDiagnosis;
   const assistantSummary=buildVmiAssistantSummary(analysisData,analysisOptions,analysisContext);
+  latestAnalysisContext=analysisContext;
+  latestAssistantSummary=assistantSummary;
+  latestAnalysisMetadata={period:analysisPeriod,customStart:analysisCustomStart||null,customEnd:analysisCustomEnd||null,options:analysisOptions,periodLabel:analysisPeriodStatus.textContent||null};
   const dashboardSummary=buildDashboardDecisionSummary({
    history:filterRawDateHistory(hist,MIN_VALID),
    analysisData,
