@@ -48,12 +48,13 @@
   </div>
   <h2>Journal du test</h2>
   <pre id="log" aria-live="polite">Aucun événement pour le moment.</pre>
-  <p class="small">Confidentialité : aucun identifiant Bluetooth, nom de périphérique, octet, contenu de trame ou valeur de capteur n'est affiché ni transmis. Seuls les étapes, durées, propriétés de la caractéristique et compteurs d'événements sont consignés localement dans cette page.</p>
+  <p class="small">Confidentialité : aucun identifiant Bluetooth, nom de périphérique, octet, contenu de trame ou valeur de capteur n'est affiché ni transmis. Seuls les étapes, durées, propriétés de la caractéristique, présence/lecture du CCCD et compteurs d'événements sont consignés localement dans cette page.</p>
   <script>
     (() => {
       'use strict';
       const SERVICE_TELEMETRY = '0003cab5-0000-1000-8000-00805f9b0131';
       const CHARACTERISTIC_TELEMETRY = '0003caa2-0000-1000-8000-00805f9b0131';
+      const CCCD_UUID = '00002902-0000-1000-8000-00805f9b34fb';
       const connectButton = document.querySelector('#connect');
       const disconnectButton = document.querySelector('#disconnect');
       const clearButton = document.querySelector('#clear');
@@ -84,6 +85,16 @@
       function stopElapsedTimer() {
         if (elapsedTimer !== null) clearInterval(elapsedTimer);
         elapsedTimer = null;
+      }
+      function withTimeout(promise, timeoutMs, operation) {
+        let timer = null;
+        const timeout = new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(Object.assign(
+            new Error(operation + ' toujours en attente après ' + timeoutMs + ' ms.'),
+            { name: 'TimeoutError' }
+          )), timeoutMs);
+        });
+        return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
       }
       function updateButtons() {
         const connected = Boolean(device && device.gatt && device.gatt.connected);
@@ -131,6 +142,28 @@
           if (properties.notify !== true && properties.indicate !== true) {
             throw new Error('La caractéristique ne déclare ni notify ni indicate.');
           }
+          log('Inspection CCCD en lecture seule (UUID 0x2902) — aucune écriture.');
+          const descriptorStartedAt = performance.now();
+          try {
+            const descriptor = await withTimeout(
+              characteristic.getDescriptor(CCCD_UUID), 5000, 'Découverte du descripteur CCCD'
+            );
+            log('Descripteur CCCD découvert en ' + Math.round(performance.now() - descriptorStartedAt) + ' ms.');
+            try {
+              const descriptorValue = await withTimeout(descriptor.readValue(), 5000, 'Lecture du descripteur CCCD');
+              const bytes = [];
+              for (let i = 0; i < descriptorValue.byteLength; i++) {
+                bytes.push(descriptorValue.getUint8(i).toString(16).padStart(2, '0'));
+              }
+              const flags = descriptorValue.byteLength > 0 ? descriptorValue.getUint8(0) : 0;
+              log('Lecture CCCD réussie en ' + Math.round(performance.now() - descriptorStartedAt) + ' ms : [' + bytes.join(' ') + '], notifications=' + ((flags & 0x01) ? 'ON' : 'OFF') + ', indications=' + ((flags & 0x02) ? 'ON' : 'OFF') + '.');
+            } catch (error) {
+              log('CCCD présent, mais lecture impossible : ' + (error && error.name ? error.name : 'Error') + ' — ' + (error && error.message ? error.message : 'aucun détail') + '.');
+            }
+          } catch (error) {
+            log('Découverte CCCD impossible : ' + (error && error.name ? error.name : 'Error') + ' — ' + (error && error.message ? error.message : 'aucun détail') + '.');
+          }
+          if (thisSession !== session || !device.gatt.connected) return;
           characteristic.addEventListener('characteristicvaluechanged', () => {
             notificationCount++;
             log('Événement de notification reçu (compteur=' + notificationCount + '). Valeur ignorée.');
