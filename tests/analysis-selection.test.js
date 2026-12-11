@@ -137,6 +137,8 @@ test('la quarantaine analytique est aussi appliquée aux graphiques et à l’ex
 
   assert.match(app, /history:data,sourceArchives,liveSamples,stateTelemetry,metadata:meta/);
   assert.match(app, /renderCharts\(filterAnalyticallyEligibleRecords\(data\),selectedDate,\$\);/);
+  assert.match(app, /const dateOrder=isCsvFile\(sourceFile\.name\)\?'day-first':'month-first';/);
+  assert.match(app, /parseVmiImportRows\(rows\.slice\(headerIndex\+1\),spreadsheet,columnMapping,\{sourceRowOffset:headerIndex\+2,dateOrder\}\)/);
 
   const exportStart = app.indexOf("$('expHist').onclick=");
   const exportEnd = app.indexOf('async function exportBackup()', exportStart);
