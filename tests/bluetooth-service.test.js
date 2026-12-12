@@ -2,7 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBluetoothService } from '../js/modules/bluetooth-service.js';
 
-function makeService({ server, disconnectError = null, connectError = null, disconnectEvent = true, disconnectStaysConnected = false, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, disconnectTimeoutMs = 5000, setupStallTimeoutMs = 45000, setTimeoutFn = null, clearTimeoutFn = () => {}, setIntervalFn = null, now = Date.now, getLastStateAt = () => 0, isCommandPending = () => false, sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
+function createFakeLockManager() {
+  let held = false;
+  return {
+    async request(_name, options, callback) {
+      if (held && options?.ifAvailable) return callback(null);
+      if (held) throw new Error('Verrou déjà détenu.');
+      held = true;
+      try {
+        return await callback({ name: 'vmi2-purevent-ble-session' });
+      } finally {
+        held = false;
+      }
+    },
+    isHeld: () => held
+  };
+}
+
+function makeService({ server, disconnectError = null, connectError = null, disconnectEvent = true, disconnectStaysConnected = false, writeTimeoutMs = 5000, connectionTimeoutMs = 30000, disconnectTimeoutMs = 5000, setupStallTimeoutMs = 45000, setTimeoutFn = null, clearTimeoutFn = () => {}, setIntervalFn = null, now = Date.now, getLastStateAt = () => 0, isCommandPending = () => false, lockManager = createFakeLockManager(), sessionStorageRef = { getItem: () => null, setItem: () => {}, removeItem: () => {} } } = {}) {
   const listeners = new Map();
   const scheduledTimeouts = [];
   const intervals = [];
@@ -53,7 +70,7 @@ function makeService({ server, disconnectError = null, connectError = null, disc
     }
   };
   const service = createBluetoothService({
-    navigatorRef: { bluetooth: { requestDevice: async () => device } },
+    navigatorRef: { bluetooth: { requestDevice: async () => device }, locks: lockManager },
     storageRef: { getItem: () => null, setItem: () => {} },
     sleep: async () => {},
     setStatus: status => statuses.push(status),
@@ -811,8 +828,7 @@ test('un timeout avec opération GATT toujours pendante impose un rechargement a
   });
 
   const firstAttempt = h.service.connectBLE();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   const watchdog = timers.find(timer => timer.delay === 30000);
   assert.ok(watchdog, 'le watchdog de connexion doit être armé après le choix de l’appareil');
   watchdog.callback();
@@ -873,7 +889,7 @@ test('une connexion GATT qui se résout après expiration est immédiatement ref
   };
 
   const attempt = h.service.connectBLE();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   const watchdog = timers.find(timer => timer.delay === 15000);
   assert.ok(watchdog, 'le watchdog doit être armé pendant gatt.connect()');
   watchdog.callback();
@@ -1155,4 +1171,129 @@ test('une déconnexion inattendue conserve le verrou jusqu’à la fin de l’an
   await h.service.connectBLE();
   assert.equal(h.connectCalls, 2, 'la résolution de l’ancienne opération autorise la reprise');
   assert.equal(h.service.connected(), true);
+});
+
+
+test('réserve la liaison BLE entre onglets et libère le verrou après déconnexion confirmée', async () => {
+  const locks = createFakeLockManager();
+  const makeServer = () => {
+    let serviceCalls = 0;
+    const command = {
+      properties: { write: true, notify: true },
+      addEventListener() {},
+      removeEventListener() {},
+      async startNotifications() {},
+      async writeValueWithResponse() {}
+    };
+    const telemetry = {
+      properties: { notify: true },
+      addEventListener() {},
+      removeEventListener() {},
+      async startNotifications() {}
+    };
+    return {
+      async getPrimaryService() {
+        serviceCalls++;
+        return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+      }
+    };
+  };
+
+  const firstTab = makeService({ server: makeServer(), lockManager: locks });
+  const secondTab = makeService({ server: makeServer(), lockManager: locks });
+
+  await firstTab.service.connectBLE();
+  assert.equal(firstTab.service.connected(), true);
+
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.connectCalls, 0, 'le second onglet ne doit pas appeler gatt.connect()');
+  assert.match(secondTab.statuses.at(-1), /autre page VMI2|test BLE/);
+
+  await firstTab.service.disconnect();
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.service.connected(), true, 'le second onglet peut se connecter après libération confirmée');
+  await secondTab.service.disconnect();
+});
+
+test('refuse la connexion si Web Locks est indisponible', async () => {
+  const characteristic = {
+    properties: { write: true, notify: true },
+    addEventListener() {},
+    removeEventListener() {},
+    async startNotifications() {},
+    async writeValueWithResponse() {}
+  };
+  const server = {
+    async getPrimaryService() {
+      return { getCharacteristic: async () => characteristic };
+    }
+  };
+  const h = makeService({ server, lockManager: null });
+
+  await h.service.connectBLE();
+
+  assert.equal(h.connectCalls, 0);
+  assert.match(h.statuses.at(-1), /Web Locks/);
+});
+
+
+test('conserve le verrou inter-onglets après déconnexion si startNotifications reste réellement pendante', async () => {
+  const locks = createFakeLockManager();
+  let resolveTelemetry;
+  let signalTelemetryStarted;
+  const telemetryStarted = new Promise(resolve => { signalTelemetryStarted = resolve; });
+  const makeServer = (hangTelemetry = false) => {
+    let serviceCalls = 0;
+    const command = {
+      properties: { write: true, notify: true },
+      addEventListener() {},
+      removeEventListener() {},
+      async startNotifications() {},
+      async writeValueWithResponse() {}
+    };
+    const telemetry = {
+      properties: { notify: true },
+      addEventListener() {},
+      removeEventListener() {},
+      startNotifications() {
+        if (!hangTelemetry) return Promise.resolve();
+        signalTelemetryStarted();
+        return new Promise(resolve => { resolveTelemetry = resolve; });
+      }
+    };
+    return {
+      async getPrimaryService() {
+        serviceCalls++;
+        return { getCharacteristic: async () => serviceCalls === 1 ? command : telemetry };
+      }
+    };
+  };
+
+  const firstTab = makeService({ server: makeServer(true), lockManager: locks });
+  const secondTab = makeService({ server: makeServer(false), lockManager: locks });
+
+  const firstConnection = firstTab.service.connectBLE();
+  await telemetryStarted;
+  assert.equal(firstTab.connectCalls, 1);
+
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.connectCalls, 0, 'le verrou doit empêcher le second onglet de se connecter');
+
+  const setupTimeout = firstTab.scheduledTimeouts.find(timer => timer.delay === 30000);
+  assert.ok(setupTimeout, 'le watchdog de connexion doit être programmé');
+  setupTimeout.callback();
+  await firstConnection;
+  assert.equal(firstTab.device.gatt.connected, false, 'le watchdog ferme la liaison GATT');
+
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.connectCalls, 0, 'la déconnexion radio ne libère pas le verrou tant que la promesse GATT est pendante');
+
+  resolveTelemetry();
+  for (let attempt = 0; attempt < 10 && locks.isHeld(); attempt++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(locks.isHeld(), false, 'la résolution réelle du setup doit libérer le verrou');
+  await secondTab.service.connectBLE();
+  assert.equal(secondTab.service.connected(), true, 'le second onglet peut se connecter après résolution réelle du setup précédent');
+  await secondTab.service.disconnect();
 });

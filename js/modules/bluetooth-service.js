@@ -27,6 +27,7 @@ import { runBleSessionSequence } from './bluetooth-session.js';
  * }} deps
  */
 export function createBluetoothService(deps) {
+  /** @type {{ bluetooth?: { requestDevice: Function, getDevices?: Function }, locks?: { request: Function } }} */
   const navigatorRef = deps.navigatorRef ?? globalThis.navigator;
   const storageRef = deps.storageRef ?? globalThis.localStorage;
   const now = deps.now ?? Date.now;
@@ -40,6 +41,8 @@ export function createBluetoothService(deps) {
     ? deps.setupStallTimeoutMs : 45000;
   const disconnectTimeoutMs = Number.isFinite(deps.disconnectTimeoutMs) && deps.disconnectTimeoutMs > 0
     ? deps.disconnectTimeoutMs : 5000;
+  const bleTabLockName = 'vmi2-purevent-ble-session';
+  let releaseBleTabLock = null;
   const setIntervalFn = deps.setIntervalFn ?? setInterval;
   const clearIntervalFn = deps.clearIntervalFn ?? clearInterval;
 
@@ -79,6 +82,67 @@ export function createBluetoothService(deps) {
   const connected = () => !!(
     characteristicCommand && device && device.gatt && device.gatt.connected
   );
+
+  /**
+   * Réserve la liaison BLE pour cette page sur toute la durée de la session.
+   * Web Locks coordonne les onglets et workers du même origin.
+   * @returns {Promise<{status:'acquired'|'busy'|'unsupported'|'error', error?:unknown}>}
+   */
+  async function acquireBleTabLock() {
+    const lockManager = navigatorRef.locks;
+    if (!lockManager || typeof lockManager.request !== 'function') {
+      return { status: 'unsupported' };
+    }
+
+    let resolveAcquired;
+    let acquisitionSettled = false;
+    let requestError = null;
+    const acquiredPromise = new Promise(resolve => { resolveAcquired = resolve; });
+    const lockTask = Promise.resolve().then(() => lockManager.request(
+      bleTabLockName,
+      { mode: 'exclusive', ifAvailable: true },
+      async lock => {
+        if (!lock) {
+          acquisitionSettled = true;
+          resolveAcquired(false);
+          return;
+        }
+        let release;
+        const held = new Promise(resolve => { release = resolve; });
+        releaseBleTabLock = release;
+        acquisitionSettled = true;
+        resolveAcquired(true);
+        await held;
+        if (releaseBleTabLock === release) releaseBleTabLock = null;
+      }
+    ));
+
+    lockTask.catch(error => {
+      requestError = error;
+      if (!acquisitionSettled) {
+        acquisitionSettled = true;
+        resolveAcquired(false);
+      }
+      deps.log('Erreur du verrou multi-onglet BLE : ' + (error?.message || error));
+    });
+
+    const acquired = await acquiredPromise;
+    if (!acquired) {
+      await lockTask.catch(() => {});
+      return requestError ? { status: 'error', error: requestError } : { status: 'busy' };
+    }
+    return { status: 'acquired' };
+  }
+
+  function releaseBleTabLockLease() {
+    // Le callback Web Locks libère réellement le verrou lorsqu'il se termine.
+    releaseBleTabLock?.();
+  }
+
+  function maybeReleaseBleTabLock() {
+    // Une déconnexion radio ne suffit pas si une promesse GATT de setup est encore pendante.
+    if (!connected() && !pendingSetup?.device && !closingDevice) releaseBleTabLockLease();
+  }
 
   function describeWriteOperation(payload) {
     if (!(payload instanceof Uint8Array) || payload.length < 6 ||
@@ -305,6 +369,7 @@ export function createBluetoothService(deps) {
     if (closeStatusMessage) deps.setStatus(closeStatusMessage);
     closeStatusMessage = null;
     deps.onSessionEnd?.();
+    maybeReleaseBleTabLock();
     const resolve = closeResolve;
     closeResolve = null;
     closePromise = null;
@@ -316,6 +381,7 @@ export function createBluetoothService(deps) {
     const targetDevice = device;
     if (!targetDevice?.gatt) {
       cleanupConnection();
+      maybeReleaseBleTabLock();
       deps.onSessionEnd?.();
       deps.setStatus(statusMessage);
       return Promise.resolve(true);
@@ -557,6 +623,7 @@ export function createBluetoothService(deps) {
           pendingSetup = null;
           deps.onSetupSettled?.();
         }
+        maybeReleaseBleTabLock();
       };
       setupRecord.stallTimer = setTimeoutFn(() => {
         if (pendingSetup !== setupRecord || setupRecord.stalled) return;
@@ -619,6 +686,7 @@ export function createBluetoothService(deps) {
     if (!wasIntentional) deps.onDiagnostic?.('gatt_disconnect_unexpected', {});
     intentionalDisconnect = false;
     cleanupConnection();
+    maybeReleaseBleTabLock();
     if (wasIntentional) {
       deps.setStatus('Synchronisation terminée. Bluetooth déconnecté.');
       return;
@@ -654,6 +722,22 @@ export function createBluetoothService(deps) {
       });
       if (intent !== connectionIntent) return;
       rememberDevice(selected);
+
+      // Le sélecteur reste dans le geste utilisateur ; le verrou est pris avant gatt.connect().
+      const tabLock = await acquireBleTabLock();
+      if (intent !== connectionIntent) {
+        if (tabLock.status === 'acquired') releaseBleTabLockLease();
+        return;
+      }
+      if (tabLock.status !== 'acquired') {
+        const messages = {
+          busy: 'Une autre page VMI2 ou le test BLE utilise déjà la liaison. Ferme ou déconnecte cette page avant de réessayer.',
+          unsupported: 'Coordination multi-onglet indisponible : ce navigateur ne fournit pas Web Locks. Connexion BLE refusée pour éviter deux sessions concurrentes.',
+          error: 'Impossible de réserver la liaison Bluetooth entre les onglets : ' + (tabLock.error instanceof Error ? tabLock.error.message : String(tabLock.error ?? 'erreur inconnue')) + '.'
+        };
+        deps.setStatus(messages[tabLock.status] || messages.error);
+        return;
+      }
       await connectDevice(selected, intent);
     } catch (error) {
       if (intent === connectionIntent) {
@@ -661,6 +745,9 @@ export function createBluetoothService(deps) {
         if (!closingDevice) deps.setStatus('Connexion impossible.');
       }
     } finally {
+      if (!connected() && !closingDevice && !pendingSetup?.device) {
+        releaseBleTabLockLease();
+      }
       if (intent === connectionIntent) {
         connectionRequestPending = false;
         deps.onManualConnectSettled(connected());
