@@ -92,7 +92,12 @@ function makeBluetoothFixture() {
   let service;
   const calls = { connected: 0, cleanup: 0, notifications: 0 };
   service = createBluetoothService({
-    navigatorRef: { bluetooth: { requestDevice: async () => device, getDevices: async () => [device] } },
+    navigatorRef: {
+      bluetooth: { requestDevice: async () => device, getDevices: async () => [device] },
+      locks: {
+        request: async (_name, _options, callback) => callback({ name: 'vmi2-purevent-ble-session' })
+      }
+    },
     storageRef: { getItem: () => '', setItem: () => {} },
     sleep: async () => {},
     setStatus: () => {},
