@@ -29,6 +29,10 @@ export function selectAnalysisRange(records, {
   customEnd = '',
   maxTimestamp = Date.now()
 } = {}) {
+  // Appliquer la quarantaine avant la sélection : une ligne exclue ne doit
+  // jamais déplacer l'ancrage des fenêtres relatives (24 h, 7 j ou 30 j).
+  const eligibleRecords = filterAnalyticallyEligibleRecords(records);
+
   if (period === 'custom') {
     const start = localDayStart(customStart);
     const endStart = localDayStart(customEnd);
@@ -37,14 +41,14 @@ export function selectAnalysisRange(records, {
     end.setDate(end.getDate() + 1);
     const endExclusive = end.getTime();
     if (!Number.isFinite(endExclusive) || endExclusive <= start) return [];
-    return filterAnalyticallyEligibleRecords(selectDataRange(records, { daysSetting: 0, maxTimestamp })
-      .filter(row => row.t >= start && row.t < endExclusive));
+    return selectDataRange(eligibleRecords, { daysSetting: 0, maxTimestamp })
+      .filter(row => row.t >= start && row.t < endExclusive);
   }
 
   const daysByPeriod = { '24h': 1, '7d': 7, '30d': 30, season: 0 };
   if (!Object.hasOwn(daysByPeriod, period)) return [];
-  return filterAnalyticallyEligibleRecords(selectDataRange(records, {
+  return selectDataRange(eligibleRecords, {
     daysSetting: daysByPeriod[period],
     maxTimestamp
-  }));
+  });
 }

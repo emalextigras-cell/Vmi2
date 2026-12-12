@@ -129,7 +129,37 @@ test('les explications longues sont repliables et les informations essentielles 
   assert.ok(assistant.includes('renderVmiAnalysisExplanations'));
 
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("vmi-test-v24-cache-47"));
+  assert.ok(sw.includes("vmi-test-v24-cache-49"));
   assert.doesNotMatch(sw, /info-tooltips/, 'Le module supprimé ne doit plus être précaché.');
   assert.ok(sw.includes("./js/modules/hygrometric-periods-renderer.js"));
+});
+
+
+
+test('l’export de diagnostic IA est accessible, versionné et précaché hors ligne', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const exporter = await readFile(new URL('../js/modules/ai-diagnostic-export.js', import.meta.url), 'utf8');
+
+  assert.ok(html.includes('id="exportAiDiagnostic"'));
+  assert.ok(html.includes('id="aiDiagnosticType"'));
+  assert.ok(['full', 'technical', 'reliability', 'scientific'].every(type => html.includes('value="' + type + '"')));
+  assert.ok(html.includes('id="includeAiDiagnosticSources"'));
+  assert.ok(html.includes('résumé Markdown intégré'));
+  assert.ok(app.includes("from './modules/ai-diagnostic-export.js'"));
+  assert.ok(app.includes('serializeSourceArchiveForBackup'));
+  assert.ok(app.includes('buildTechnicalDiagnosticSnapshot'));
+  assert.ok(app.includes('formatAiDiagnosticMarkdown(payload)'));
+  assert.ok(app.includes('buildAiDiagnosticExport(fullPayload,diagnosticType)'));
+  const exportBlock = app.slice(app.indexOf('async function exportAiDiagnostic(){'), app.indexOf('/* ---------- Graphiques SVG ---------- */'));
+  assert.ok(exportBlock.includes('let exportSourceArchives=[],exportSourceArchivesLoaded=false;'));
+  assert.ok(!exportBlock.includes('sourceArchives=[];'), 'Un échec d’export ne doit pas vider les archives partagées.');
+  assert.ok(!exportBlock.includes('sourceArchivesLoaded=false;'), 'Un échec d’export ne doit pas modifier l’état global des archives.');
+  assert.ok(exporter.includes('formulaMetadata'));
+  assert.ok(sw.includes("'./js/modules/ai-diagnostic-export.js'"));
+  assert.ok(sw.includes('vmi-test-v24-cache-49'));
+  assert.ok(exporter.includes('AI_DIAGNOSTIC_SCHEMA_VERSION = 1'));
+  assert.ok(exporter.includes('ΔHA = HA intérieure − HA air entrant'));
+  assert.ok(exporter.includes('ne constitue pas une sauvegarde restaurable'));
 });

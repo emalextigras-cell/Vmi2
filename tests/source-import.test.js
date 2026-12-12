@@ -104,7 +104,8 @@ test('le gestionnaire d’import réel archive avant le parseur et l’ingestion
   const handler = app.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('await sourceFile.text()') || handler.includes('await sourceFile.arrayBuffer()'));
   assert.ok(handler.includes('partitionConflictingImportRecords(records,parsed.conflictingTimestamps)'));
-  assert.ok(handler.includes('const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet)'));
+  assert.ok(handler.includes("const dateOrder=isCsvFile(sourceFile.name)?'day-first':'month-first'"));
+  assert.ok(handler.includes('const parsedInstallDate=parseVmiInstallDate(rows,spreadsheet,{dateOrder})'));
   assert.ok(handler.includes("await ingest(records,'Import',Date.now(),{installDate,excludedRecords:conflictPartition.conflictingRecords})"));
   assert.ok(handler.includes('getColumnMapping(rows[headerIndex],rows[headerIndex-1])'));
   assert.ok(handler.includes('sourceArchiveId:sourceArchive.id'));
