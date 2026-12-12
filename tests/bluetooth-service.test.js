@@ -1207,7 +1207,7 @@ test('réserve la liaison BLE entre onglets et libère le verrou après déconne
 
   await secondTab.service.connectBLE();
   assert.equal(secondTab.connectCalls, 0, 'le second onglet ne doit pas appeler gatt.connect()');
-  assert.match(secondTab.statuses.at(-1), /autre page VMI2|test BLE/);
+  assert.match(secondTab.statuses.at(-1), /autre page VMI2 utilise déjà la liaison/);
 
   await firstTab.service.disconnect();
   await secondTab.service.connectBLE();

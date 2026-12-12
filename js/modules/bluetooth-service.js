@@ -731,7 +731,7 @@ export function createBluetoothService(deps) {
       }
       if (tabLock.status !== 'acquired') {
         const messages = {
-          busy: 'Une autre page VMI2 ou le test BLE utilise déjà la liaison. Ferme ou déconnecte cette page avant de réessayer.',
+          busy: 'Une autre page VMI2 utilise déjà la liaison. Ferme ou déconnecte cette page avant de réessayer.',
           unsupported: 'Coordination multi-onglet indisponible : ce navigateur ne fournit pas Web Locks. Connexion BLE refusée pour éviter deux sessions concurrentes.',
           error: 'Impossible de réserver la liaison Bluetooth entre les onglets : ' + (tabLock.error instanceof Error ? tabLock.error.message : String(tabLock.error ?? 'erreur inconnue')) + '.'
         };
